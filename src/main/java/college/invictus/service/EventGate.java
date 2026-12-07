@@ -13,9 +13,12 @@ public class EventGate {
     private final EventStore store;
     private final Clock clock;
     public EventGate(JdbcTemplate db, EventStore store, Clock clock) { this.db=db; this.store=store; this.clock=clock; }
-    public EventStore.Event mutable() {
+    public EventStore.Event locked() {
         db.queryForObject("select id from event_state where id=1 for update",Integer.class);
-        var event=store.event();
+        return store.event();
+    }
+    public EventStore.Event mutable() {
+        var event=locked();
         if (event.published()!=null) throw new EventRuleException("Final results are published. The event record is closed.");
         return event;
     }
@@ -23,3 +26,4 @@ public class EventGate {
         if (!clock.instant().isBefore(mutable().deadline())) throw new EventRuleException("The event deadline has passed.");
     }
 }
+

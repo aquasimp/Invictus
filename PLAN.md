@@ -36,20 +36,20 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 - [x] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
 - [x] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
 - [x] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
-- [ ] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
+- [x] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
 - [ ] 5. Verification and handoff: automated tests, browser journey for all roles, README and final clean build.
 
 ## Run and test
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-The project gallery, immutable submission receipts, stale-revision checks, judge queue, weighted rubric, shared ranks and public auto-refresh standings are complete. Organisers can post announcements and change or close the deadline with a reason. The packaged app successfully saved a second judge's scorecard and served updated standings.
+All event stages now run. Finalisation requires the deadline to pass and two or more common-panel judges to review every current project. Publication snapshots checked-in contributors, freezes writes and issues verifiable credentials in one transaction. Verified a full HTTP publication journey through PDF, EML with attached PDF, public reference lookup and organiser batch ZIP.
 
 ## Next three steps
-1. Implement publication readiness, transactionally frozen certificate snapshots and public verification.
-2. Generate individual PDF and downloadable email drafts with the PDF attached.
-3. Package, smoke-test publication, update this file and commit phase 4.
+1. Add unit and integration tests for access, roster capacity, deadline edges, revisions, judging, ties, publication and exports.
+2. Start a separate QA event and click through participant, judge and organiser in a real browser. Inspect desktop and mobile rendering.
+3. Write README with Mermaid, OOP map, 15 viva answers and run instructions. Run final tests, commit phase 5 and package the project.
 
 ## Known issues
-- Credential issue and verification, full tests, role-by-role browser exercise and README remain.
-- Git metadata is Invictus.git here. Maven builds offline.
+- Browser pass and automated tests are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client; no SMTP credentials are needed.
+- Git metadata is Invictus.git in this workspace. Build with the included wrapper, using -o here.
