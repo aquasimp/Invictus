@@ -33,7 +33,7 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 - Workspace started empty. Java 21, Maven 3.9.9, Spring Boot 4.2.0, H2 and OpenPDF are cached. Maven Central DNS is unavailable in this environment. Choose compatible available libraries and document any implementation adaptations.
 
 ## Phases
-- [ ] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
+- [x] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
 - [ ] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
 - [ ] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
 - [ ] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
@@ -43,13 +43,13 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-Planning complete. No application code exists yet. The project root is the current working directory. Initialise Git and commit this plan, then build the phases in order. Each phase must end runnable, update this file and have its own commit. Keep seed data idempotent.
+Phase 1 packaged successfully and returned HTTP 200 with a seeded in-memory database. The shared overview, schedule and announcements run. Maven wrapper scripts and pinned plugins work offline. Git metadata lives in Invictus.git because the workspace blocks writes to the default .git location. Use `git --git-dir=Invictus.git --work-tree=. <command>` here.
 
 ## Next three steps
-1. Initialise Git and commit this plan.
-2. Implement and start the phase 1 application with the cached dependencies.
-3. Confirm the overview responds, update this file, commit phase 1 and proceed to phase 2.
+1. Implement role sessions, registration, team matching and event desk.
+2. Verify participant pass, check-in and CSV. Update this file and commit phase 2.
+3. Add revision-aware submissions and the common-panel score queue.
 
 ## Known issues
-- Dependency downloads are unavailable from the local shell. Inspect locally available Java libraries before adding new coordinates.
-- Git and browser verification are pending. Record any actual environment blockers here as they arise.
+- External Maven downloads are unavailable in this session. Cached versions in pom.xml build offline.
+- Default .git creation is denied. The alternative Git directory contains the real branch and commits.
