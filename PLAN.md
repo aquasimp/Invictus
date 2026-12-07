@@ -35,7 +35,7 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 ## Phases
 - [x] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
 - [x] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
-- [ ] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
+- [x] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
 - [ ] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
 - [ ] 5. Verification and handoff: automated tests, browser journey for all roles, README and final clean build.
 
@@ -43,13 +43,13 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-Roles, password registration, CSRF-protected sessions, team directory and skill profiles are implemented. Participant pass generation, organiser check-in, adding judges and CSV export work. Packaged and smoke-tested registration, organiser demo sign-in, attendance CSV and QR retrieval using a fresh in-memory event.
+The project gallery, immutable submission receipts, stale-revision checks, judge queue, weighted rubric, shared ranks and public auto-refresh standings are complete. Organisers can post announcements and change or close the deadline with a reason. The packaged app successfully saved a second judge's scorecard and served updated standings.
 
 ## Next three steps
-1. Implement immutable project revisions, judge queue and score policy.
-2. Wire announcements, audited deadline updates and provisional standings.
-3. Test these workflows, refresh this handoff and commit phase 3.
+1. Implement publication readiness, transactionally frozen certificate snapshots and public verification.
+2. Generate individual PDF and downloadable email drafts with the PDF attached.
+3. Package, smoke-test publication, update this file and commit phase 4.
 
 ## Known issues
-- Standings, submission, judging, publication and certificates are the pending phases.
-- Use `git --git-dir=Invictus.git --work-tree=.` for all Git commands in this workspace. Maven runs offline here.
+- Credential issue and verification, full tests, role-by-role browser exercise and README remain.
+- Git metadata is Invictus.git here. Maven builds offline.

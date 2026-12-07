@@ -1,0 +1,61 @@
+package college.invictus.service;
+
+import college.invictus.data.*;
+import college.invictus.domain.*;
+import java.time.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CompetitionService {
+    private final JdbcTemplate db;
+    private final Directory people;
+    private final ProjectStore projects;
+    private final Clock clock;
+    private final EventGate gate;
+    public CompetitionService(JdbcTemplate db,Directory people,ProjectStore projects,Clock clock,EventGate gate) {
+        this.db=db; this.people=people; this.projects=projects; this.clock=clock; this.gate=gate;
+    }
+
+    @Transactional public ProjectStore.Project submit(Participant actor,int expected,String title,String pitch,String link) {
+        gate.accepting();
+        Long team=people.member(actor.id()).teamId();
+        if(team==null) throw new EventRuleException("Join a team before submitting a project.");
+        title=Rules.text(title,"Project title",100); pitch=Rules.text(pitch,"Pitch",1000); link=Rules.projectLink(link);
+        var history=projects.history(team);
+        int current=history.isEmpty()?0:history.getFirst().revision();
+        if(current!=expected) {
+            if(current==expected+1 && current>0) {
+                var last=history.getFirst();
+                if(last.title().equals(title) && last.pitch().equals(pitch) && last.link().equals(link)) return last;
+            }
+            throw new EventRuleException("A teammate submitted a new revision. Reopen your submission and review it first.");
+        }
+        db.update("insert into project(team_id,revision,title,pitch,link,received_at,author_id) values(?,?,?,?,?,?,?)",
+            team,current+1,title,pitch,link,clock.millis(),actor.id());
+        return projects.history(team).getFirst();
+    }
+    @Transactional public void review(Judge actor,long receipt,Scorecard score) {
+        gate.mutable();
+        var project=projects.project(receipt);
+        if(projects.history(project.teamId()).getFirst().id()!=receipt) throw new EventRuleException("This revision was superseded. Reopen the latest project from your queue.");
+        db.update("merge into review(project_id,judge_id,impact,execution,originality,feedback) key(project_id,judge_id) values(?,?,?,?,?,?)",
+            receipt,actor.id(),score.impact(),score.execution(),score.originality(),score.feedback());
+    }
+    @Transactional public void announce(Organiser actor,String title,String body) {
+        gate.mutable();
+        post(Rules.text(title,"Title",100),Rules.text(body,"Announcement",600),"Update");
+    }
+    @Transactional public void deadline(Organiser actor,long expected,Instant newTime,String reason) {
+        var event=gate.mutable();
+        if(event.deadline().toEpochMilli()!=expected) throw new EventRuleException("The deadline has changed. Review the current time and try again.");
+        if(newTime.isBefore(event.opens())) throw new EventRuleException("Choose a deadline after check-in opened.");
+        reason=Rules.text(reason,"Reason",280);
+        db.update("update event_state set deadline=? where id=1",newTime.toEpochMilli());
+        post("Submission deadline changed","Previous: "+event.deadline()+". New: "+newTime+". "+reason+" — "+actor.name(),"Deadline");
+    }
+    private void post(String title,String body,String category) {
+        db.update("insert into bulletin(title,body,posted_at,category) values(?,?,?,?)",title,body,clock.millis(),category);
+    }
+}
