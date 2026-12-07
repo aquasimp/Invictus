@@ -14,6 +14,11 @@ public final class Rules {
     public static String email(String raw) {
         String value=text(raw,"Email",180).toLowerCase(Locale.ROOT);
         if (!value.matches("[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+")) throw new EventRuleException("Enter a valid email address.");
+        try {
+            new jakarta.mail.internet.InternetAddress(value, true).validate();
+        } catch (jakarta.mail.internet.AddressException ex) {
+            throw new EventRuleException("Enter a valid email address.");
+        }
         return value;
     }
     public static String projectLink(String raw) {

@@ -41,6 +41,6 @@ public class EventController {
         ws.flash("Deadline changed and recorded in the feed."); return go("/organiser/event");
     }
     @PostMapping("/organiser/close") public ResponseEntity<Void> close(@RequestParam long expected,@RequestParam String reason) {
-        service.deadline(ws.require(Organiser.class),expected,clock.instant(),reason); ws.flash("Submissions closed."); return go("/organiser/event");
+        service.closeSubmissions(ws.require(Organiser.class),expected,reason); ws.flash("Submissions closed."); return go("/organiser/event");
     }
 }

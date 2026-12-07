@@ -19,7 +19,7 @@ public class CompetitionService {
     }
 
     @Transactional public ProjectStore.Project submit(Participant actor,int expected,String title,String pitch,String link) {
-        gate.accepting();
+        var received = gate.accepting();
         Long team=people.member(actor.id()).teamId();
         if(team==null) throw new EventRuleException("Join a team before submitting a project.");
         title=Rules.text(title,"Project title",100); pitch=Rules.text(pitch,"Pitch",1000); link=Rules.projectLink(link);
@@ -33,7 +33,7 @@ public class CompetitionService {
             throw new EventRuleException("A teammate submitted a new revision. Reopen your submission and review it first.");
         }
         db.update("insert into project(team_id,revision,title,pitch,link,received_at,author_id) values(?,?,?,?,?,?,?)",
-            team,current+1,title,pitch,link,clock.millis(),actor.id());
+            team,current+1,title,pitch,link,received.toEpochMilli(),actor.id());
         return projects.history(team).getFirst();
     }
     @Transactional public void review(Judge actor,long receipt,Scorecard score) {
@@ -49,11 +49,21 @@ public class CompetitionService {
     }
     @Transactional public void deadline(Organiser actor,long expected,Instant newTime,String reason) {
         var event=gate.mutable();
+        if(!newTime.isAfter(clock.instant())) throw new EventRuleException("Choose a future cutoff, or use Close submissions now.");
+        changeDeadline(actor, event, expected, newTime, reason);
+    }
+    @Transactional public void closeSubmissions(Organiser actor, long expected, String reason) {
+        var event = gate.mutable();
+        if(!clock.instant().isBefore(event.deadline())) throw new EventRuleException("Submissions are already closed.");
+        changeDeadline(actor, event, expected, clock.instant(), reason);
+    }
+    private void changeDeadline(Organiser actor, EventStore.Event event, long expected, Instant newTime, String reason) {
         if(event.deadline().toEpochMilli()!=expected) throw new EventRuleException("The deadline has changed. Review the current time and try again.");
-        if(newTime.isBefore(event.opens())) throw new EventRuleException("Choose a deadline after check-in opened.");
         reason=Rules.text(reason,"Reason",280);
         db.update("update event_state set deadline=? where id=1",newTime.toEpochMilli());
-        post("Submission deadline changed","Previous: "+event.deadline()+". New: "+newTime+". "+reason+" — "+actor.name(),"Deadline");
+        var format = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss 'IST'", java.util.Locale.ENGLISH)
+            .withZone(ZoneId.of("Asia/Kolkata"));
+        post("Submission deadline changed","Previous: "+format.format(event.deadline())+". New: "+format.format(newTime)+". "+reason+" — "+actor.name(),"Deadline");
     }
     private void post(String title,String body,String category) {
         db.update("insert into bulletin(title,body,posted_at,category) values(?,?,?,?)",title,body,clock.millis(),category);

@@ -38,7 +38,7 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 - [x] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
 - [x] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
 - [x] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
-- [ ] 5. Harden event timing and exports, exercise the domain and persistence rules with automated tests, and run the app.
+- [x] 5. Harden event timing and exports, exercise the domain and persistence rules with automated tests, and run the app.
 - [ ] 6. Move the server-rendered pages into Thymeleaf, improve day-of navigation and check each page on a running build.
 - [ ] 7. Walk through every role in a browser, inspect phone layout, finish README and viva guide, run a clean package, verify the archive and commit.
 
@@ -46,13 +46,13 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-Phases 1–4 are committed and include the full event journey. On resuming the handoff, restored normal Git discovery using a .git pointer to the existing history and ran git init. A review found the pass encoder and message builder can now use standard libraries. The cutoff check and receipt must use the same server instant.
+Phases 1–5 are complete. Ten tests pass, including two concurrent joins for the last seat, exact cutoff rejection, revision and publication rules, QR decoding and MIME parsing. The runnable JAR served the overview with HTTP 200 on a disposable database. QR uses ZXing, email uses Jakarta Mail, and attendance/pass and certificate routes retain their existing contract.
 
 ## Next three steps
-1. Complete phase 5. Test score ties, capacity, deadline edges, stale submissions, review coverage, idempotent publication and the actual export formats.
-2. Complete phase 6. Preserve form actions and role checks while moving page markup out of controllers. Keep the public overview and role workspaces responsive.
-3. Complete phase 7 on a disposable database. Register, form a team, check in, revise, score as both judges, close, publish, collect and verify. Leave a fresh seeded event available for demonstration.
+1. Move page markup out of controllers into Thymeleaf. Preserve access checks, output escaping, POST forms and navigation.
+2. Exercise the new pages and commit phase 6. Show actionable panel coverage and help solo builders find and contact teammates.
+3. Complete phase 7 on a disposable database. Register, form a team, check in, revise, score as both judges, close, publish, collect and verify. Write README and leave a fresh seeded event available.
 
 ## Known issues
-- Browser pass and automated tests are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client.
+- The real browser walk and README are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client.
 - Git metadata is Invictus.git in this workspace. Use ordinary git commands from the root.
