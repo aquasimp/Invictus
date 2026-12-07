@@ -16,7 +16,7 @@ Make the Java object model, tests and server-rendered interface easy to run, dem
 - Seeded organiser, participants, judges, teams, projects and scores. Optional demo access can be disabled. Responsive pages, core tests, one-command runner and viva README.
 
 ## Architecture and package layout
-Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven, embedded Tomcat and file-backed H2. Java-rendered HTML views with shared components, local CSS and minimal browser scripting. Use Spring JDBC for explicit SQL, transactions and constraints.
+Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven, embedded Tomcat and file-backed H2. Server-rendered HTML with shared components, local CSS and minimal browser scripting. Use Spring JDBC for explicit SQL, transactions and constraints.
 - `domain` holds role-specific account subclasses, value objects, rubric, ranking policy and business exceptions.
 - `service` holds event, team, submission, scoring and credential workflows with injected Clock. Centralise writes and enforce role, event-state and ownership checks.
 - `data` holds schema, JDBC mapping and repeat-safe demo provisioning.
@@ -30,26 +30,29 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 - A revision supersedes earlier reviews. Preserve old receipts and reviews, and count only the latest revision. Freeze edits after publication.
 - Use local persistence, downloadable files and email previews so the full demonstration works without third-party accounts.
 - Start with a seeded public workspace overview. Role access is explicit. Dates are stored as instants and displayed in Asia/Kolkata.
-- Workspace started empty. Java 21, Maven 3.9.9, Spring Boot 4.2.0, H2 and OpenPDF are cached. Maven Central DNS is unavailable in this environment. Choose compatible available libraries and document any implementation adaptations.
+- The first four phases used cached dependencies. Maven Central is reachable again. Use ZXing for passes and Jakarta Mail for portable email drafts. Retain the H2 CSV writer and OpenPDF.
+- Keep Java focused on event rules and HTTP orchestration. Move HTML into Thymeleaf templates so the views can be read and edited independently of the role workflows.
 
 ## Phases
 - [x] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
 - [x] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
 - [x] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
 - [x] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
-- [ ] 5. Verification and handoff: automated tests, browser journey for all roles, README and final clean build.
+- [ ] 5. Harden event timing and exports, exercise the domain and persistence rules with automated tests, and run the app.
+- [ ] 6. Move the server-rendered pages into Thymeleaf, improve day-of navigation and check each page on a running build.
+- [ ] 7. Walk through every role in a browser, inspect phone layout, finish README and viva guide, run a clean package, verify the archive and commit.
 
 ## Run and test
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-All event stages now run. Finalisation requires the deadline to pass and two or more common-panel judges to review every current project. Publication snapshots checked-in contributors, freezes writes and issues verifiable credentials in one transaction. Verified a full HTTP publication journey through PDF, EML with attached PDF, public reference lookup and organiser batch ZIP.
+Phases 1–4 are committed and include the full event journey. On resuming the handoff, restored normal Git discovery using a .git pointer to the existing history and ran git init. A review found the pass encoder and message builder can now use standard libraries. The cutoff check and receipt must use the same server instant.
 
 ## Next three steps
-1. Add unit and integration tests for access, roster capacity, deadline edges, revisions, judging, ties, publication and exports.
-2. Start a separate QA event and click through participant, judge and organiser in a real browser. Inspect desktop and mobile rendering.
-3. Write README with Mermaid, OOP map, 15 viva answers and run instructions. Run final tests, commit phase 5 and package the project.
+1. Complete phase 5. Test score ties, capacity, deadline edges, stale submissions, review coverage, idempotent publication and the actual export formats.
+2. Complete phase 6. Preserve form actions and role checks while moving page markup out of controllers. Keep the public overview and role workspaces responsive.
+3. Complete phase 7 on a disposable database. Register, form a team, check in, revise, score as both judges, close, publish, collect and verify. Leave a fresh seeded event available for demonstration.
 
 ## Known issues
-- Browser pass and automated tests are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client; no SMTP credentials are needed.
-- Git metadata is Invictus.git in this workspace. Build with the included wrapper, using -o here.
+- Browser pass and automated tests are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client.
+- Git metadata is Invictus.git in this workspace. Use ordinary git commands from the root.
