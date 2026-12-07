@@ -46,13 +46,12 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-Phases 1–6 are complete. Eleven tests pass, including HTTP end-to-end verification across every Thymeleaf page, CSRF and role boundaries, HTML output escaping, concurrent team-seat protection, exact cutoff rejection, revision and publication rules, QR decoding and MIME parsing. Day-of navigation now surfaces team submission links for teamed participants, organiser sub-pages in the sidebar, actionable panel coverage (waiting judges and >=20-point splits), and opt-in solo builder email links.
+Phases 1–6 are complete and committed (`5260437`). For Phase 7, `README.md` (with setup, architecture, route map, and viva defense guide) is written, `.\mvnw.cmd clean package` built `target/invictus-1.0.0.jar`, all 11 JUnit tests pass (`RankingTest`, `EventWorkflowTest`, `PrivateEventTest`, `WebFlowTest`), and the packaged JAR passed the full end-to-end Phase 7 workflow (register, team creation, submission + revision, organiser check-in, closing, scoring as both judges, publication, PDF/EML/ZIP collection, public verification, and restart persistence) on a disposable file-backed H2 database. The default `data/` directory remains clean so the next startup seeds a fresh open event.
 
 ## Next three steps
-1. Complete phase 7 on a disposable database: register, form a team, check in, revise, score as both judges, close, publish, collect and verify.
-2. Walk through every role in Chrome and inspect phone layout once remote debugging is enabled, or verify responsive CSS/DOM structure.
-3. Finish README and viva guide, run a clean package, verify the executable JAR on a disposable database, leave a fresh seeded event available and commit.
+1. Enable Chrome remote debugging (`chrome://inspect/#remote-debugging`) and run the live browser walkthrough across every role and phone (`390x844`) viewport.
+2. Tick Phase 7 complete in `PLAN.md` once the visual Chrome inspection finishes.
 
 ## Known issues
-- The real browser walk and README are pending. Email is a downloadable MIME draft for delivery by the organiser's mail client.
+- Live Chrome DevTools inspection (`browser` subagent) is blocked until Google Chrome is running with remote debugging enabled (`DevToolsActivePort` was not found). Email remains a downloadable RFC 822 MIME draft for delivery by the organiser's mail client.
 - Git metadata is Invictus.git in this workspace. Use ordinary git commands from the root.
