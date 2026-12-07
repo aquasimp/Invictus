@@ -1,0 +1,3 @@
+<section th:fragment="content" class="panel narrow"><h2>Assigned projects</h2><p th:if="${projects.isEmpty()}">No projects submitted yet.</p>
+  <a class="rowlink" th:each="p : ${projects}" th:href="|/judge/project/${p.id}|"><div><strong th:text="${p.title}"></strong><small th:text="|${p.team} · ${p.receipt()}|"></small></div><span class="pill" th:text="${scored.contains(p.id) ? 'Scored' : 'To review'}"></span></a>
+</section>

@@ -1,0 +1,30 @@
+<th:block th:fragment="content">
+  <form class="searchbar" method="get" action="/teams"><label class="field"><span class="sr-only">Search teams and skills</span><input type="search" name="q" th:value="${query}" placeholder="Search teams, tracks or skills"></label><button>Search</button><a th:if="${!query.isBlank()}" class="textlink" href="/teams">Clear</a></form>
+  <div class="grid">
+    <section class="card" th:each="team : ${teams}"><span class="pill" th:text="${team.track}"></span><h3 th:text="${team.name}"></h3>
+      <p><strong>Skills wanted</strong><br><span th:text="${team.wanted}"></span></p>
+      <small th:text="|${team.members} / 4 members · ${team.submitted ? 'Roster fixed' : team.places() + ' open places'}|"></small>
+      <small th:if="${viewer != null and teammates[team.id] != null}" th:text="${teammates[team.id]}"></small>
+      <th:block th:if="${own != null and own.teamId == team.id}"><p><b>Your team</b></p><a class="textlink" href="/submission">Team submission →</a>
+        <form th:if="${!team.submitted and open}" method="post" action="/teams/leave"><input th:replace="~{fragments :: token}"><button class="secondary">Leave team</button></form>
+      </th:block>
+      <form th:if="${own != null and own.teamId == null and open and team.places() > 0 and !team.submitted}" method="post" action="/teams/join">
+        <input th:replace="~{fragments :: token}"><input type="hidden" name="team" th:value="${team.id}"><button th:text="|Join ${team.name}|"></button>
+      </form>
+    </section>
+  </div>
+  <p class="empty" th:if="${teams.isEmpty()}">No matching teams.</p>
+  <section th:if="${own != null and own.teamId == null and open}" class="panel section-space narrow"><h2>Create a team</h2>
+    <form class="form" method="post" action="/teams/create"><input th:replace="~{fragments :: token}">
+      <label class="field">Team name<input name="name" maxlength="60" required></label><label class="field">Track<input name="track" maxlength="60" required></label>
+      <label class="field">Skills wanted<input name="wanted" maxlength="180" required></label><button>Create team</button>
+    </form>
+  </section>
+  <th:block th:if="${viewer != null}"><div class="section-head"><h2>Looking for a team</h2></div>
+    <div class="grid"><div class="card" th:each="person : ${solo}"><strong th:text="${person.name}"></strong><p th:text="${person.skills}"></p>
+      <a class="textlink" th:if="${person.contactEmail != null}" th:href="|mailto:${person.contactEmail}|" th:text="|Contact ${person.name} ↗|"></a>
+      <small th:if="${person.contactEmail == null}">Email hidden until opt-in</small></div></div>
+    <p class="empty" th:if="${solo.isEmpty()}">No matching solo participants.</p>
+  </th:block>
+  <p th:if="${viewer == null and open}"><a class="textlink" href="/register">Register to join a team →</a></p>
+</th:block>

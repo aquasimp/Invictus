@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${title} · Invictus|">Invictus</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<input type="checkbox" id="menutoggle" class="menutoggle" aria-label="Toggle navigation" aria-controls="sidebar">
+<aside id="sidebar">
+  <a class="brand" href="/" aria-label="Invictus overview"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>Invictus<span class="brand-dot">.</span></a>
+  <div class="event-switch"><span class="event-icon"><svg th:replace="~{fragments :: icon('flag')}"></svg></span><div><strong>Campus Hackathon</strong><small>Event workspace</small></div></div>
+  <nav class="navscroll" aria-label="Event navigation">
+    <div class="navlabel">Workspace</div>
+    <a th:replace="~{fragments :: nav('/', 'overview', 'Overview')}"></a>
+    <a th:replace="~{fragments :: nav('/teams', 'teams', 'Teams')}"></a>
+    <a th:replace="~{fragments :: nav('/projects', 'projects', 'Projects')}"></a>
+    <a th:replace="~{fragments :: nav('/leaderboard', 'board', 'Leaderboard')}"></a>
+    <div class="navlabel">Event desk</div>
+    <a th:replace="~{fragments :: nav('/schedule', 'calendar', 'Schedule')}"></a>
+    <a th:replace="~{fragments :: nav('/announcements', 'notice', 'Announcements')}"></a>
+    <a th:replace="~{fragments :: nav('/certificates', 'award', 'Certificates')}"></a>
+    <th:block th:if="${viewer != null}">
+      <div class="navlabel">My account</div>
+      <a th:replace="~{fragments :: nav(${viewer.deskPath()}, 'settings', ${viewer.deskLabel()})}"></a>
+      <th:block th:if="${hasTeam}"><a th:replace="~{fragments :: nav('/submission', 'bolt', 'Team submission')}"></a></th:block>
+      <th:block th:if="${viewer.roleLabel() == 'Organiser'}">
+        <a th:replace="~{fragments :: nav('/organiser/event', 'clock', 'Event & deadline')}"></a>
+        <a th:replace="~{fragments :: nav('/organiser/results', 'check', 'Results gate')}"></a>
+      </th:block>
+    </th:block>
+  </nav>
+  <div class="identity"><svg th:replace="~{fragments :: icon('user')}"></svg><div><strong th:text="${viewer == null ? 'Guest access' : viewer.name()}"></strong><small th:text="${viewer == null ? 'Public workspace' : viewer.roleLabel()}"></small></div></div>
+</aside>
+<label class="scrim" for="menutoggle" aria-label="Close navigation"></label>
+<div class="workspace">
+  <header><label class="menu" for="menutoggle" aria-label="Open navigation"><svg th:replace="~{fragments :: icon('menu')}"></svg></label>
+    <span class="breadcrumb">Workspace <b>/</b> <strong th:text="${section}"></strong></span>
+    <a th:if="${viewer == null}" class="btn secondary" href="/login">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <form th:if="${viewer != null}" method="post" action="/logout"><input th:replace="~{fragments :: token}"><button class="secondary">Sign out</button></form>
+  </header>
+  <main id="main">
+    <div class="pageheading"><div><h1 th:text="${title}"></h1><p th:if="${subtitle}" th:text="${subtitle}"></p></div></div>
+    <div class="flash" role="status" th:if="${flash}" th:text="${flash}"></div>
+    <th:block th:replace="~{__${template}__ :: content}"></th:block>
+  </main>
+  <footer>Invictus <span>Campus hackathon workspace</span></footer>
+</div>
+</body>
+</html>

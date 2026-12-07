@@ -1,0 +1,13 @@
+<div th:fragment="content" class="columns">
+  <section class="panel"><span class="pill" th:text="${project.receipt()}"></span><h2 th:text="${project.title}"></h2><p class="prose" th:text="${project.pitch}"></p><a class="btn secondary" rel="noreferrer" th:href="${project.link}">Open project ↗</a>
+    <h3>Rubric anchors</h3><dl class="rubric"><dt>Impact · 40%</dt><dd>Value to the intended users.</dd><dt>Execution · 40%</dt><dd>How well the prototype works.</dd><dt>Originality · 20%</dt><dd>Distinctiveness of the approach.</dd></dl>
+    <p>Use 0 for no evidence, 5 for a partial demonstration and 10 for convincing evidence.</p>
+    <p><a class="textlink" href="/judge">← Back to judge queue</a></p>
+  </section>
+  <section class="panel"><h2>Your scorecard</h2><form th:if="${editable}" class="form" method="post" th:action="|/judge/project/${project.id}|"><input th:replace="~{fragments :: token}">
+    <label class="field">Impact · 40%<input name="impact" required type="number" min="0" max="10" th:value="${score?.impact}"></label>
+    <label class="field">Execution · 40%<input name="execution" required type="number" min="0" max="10" th:value="${score?.execution}"></label>
+    <label class="field">Originality · 20%<input name="originality" required type="number" min="0" max="10" th:value="${score?.originality}"></label>
+    <label class="field">Evidence and feedback<textarea name="feedback" required maxlength="600" th:text="${score?.feedback}"></textarea></label><button>Save scorecard</button>
+  </form><th:block th:unless="${editable}"><p>Scoring is closed for this revision.</p><div th:if="${score != null}"><strong th:text="|Your score: ${score.weighted()} / 100|"></strong><p th:text="${score.feedback}"></p></div></th:block></section>
+</div>

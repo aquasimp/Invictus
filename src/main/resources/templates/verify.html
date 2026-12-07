@@ -1,0 +1,7 @@
+<section th:fragment="content" class="panel narrow">
+  <th:block th:if="${credential != null}"><span class="pill">Verified</span><h2 th:text="${credential.holder}"></h2><p th:text="|${credential.team} · ${credential.project}|"></p>
+    <p th:text="|Final rank #${credential.rank} · Issued ${time.format(credential.issued, 'dd MMM yyyy')}|"></p><small class="mono" th:text="${credential.code}"></small></th:block>
+  <th:block th:if="${credential == null}"><h2>No matching certificate</h2><p>Check the reference on your PDF and try again.</p>
+    <form class="form" method="get" action="/verify"><label class="field">Certificate reference<input required name="code" maxlength="40"></label><button>Verify certificate</button></form>
+  </th:block><p><a class="textlink" href="/certificates">Back to certificates →</a></p>
+</section>

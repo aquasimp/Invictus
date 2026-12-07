@@ -1,0 +1,19 @@
+<th:block th:fragment="content">
+<div class="columns" th:if="${event.published == null}">
+  <section class="panel"><h2>Publish an announcement</h2><form class="form" method="post" action="/organiser/announce"><input th:replace="~{fragments :: token}">
+    <label class="field">Title<input required name="title" maxlength="100"></label><label class="field">Message<textarea required name="body" maxlength="600"></textarea></label><button>Post announcement</button>
+  </form></section>
+  <section class="panel"><h2>Submission deadline</h2><p>Current cutoff <b th:text="|${time.format(event.deadline, 'dd MMM yyyy, HH:mm:ss')} IST|"></b>. Each change appears in the event feed with your reason.</p>
+    <form class="form" method="post" action="/organiser/deadline"><th:block th:replace="~{event :: stamp}"></th:block>
+      <label class="field">New cutoff · IST<input required type="datetime-local" name="when" step="1" th:value="${time.format(event.deadline, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}"></label>
+      <label class="field">Reason for change<input required name="reason" maxlength="280"></label><button>Change deadline</button>
+    </form>
+    <details th:if="${open}"><summary>Close submissions now</summary><form class="form" method="post" action="/organiser/close"><th:block th:replace="~{event :: stamp}"></th:block>
+      <label class="field">Reason for closing<input name="reason" required maxlength="280"></label><button>Close submissions now</button>
+    </form></details>
+  </section>
+</div>
+<p th:if="${event.published != null}">Results are published and the event record is closed.</p>
+<div class="section-head"><h2>Event feed</h2></div><section class="panel"><th:block th:replace="~{fragments :: notices}"></th:block></section>
+</th:block>
+<th:block th:fragment="stamp"><input th:replace="~{fragments :: token}"><input type="hidden" name="expected" th:value="${event.deadline.toEpochMilli()}"></th:block>

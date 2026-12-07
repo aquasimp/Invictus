@@ -1,0 +1,5 @@
+<section th:fragment="content" class="panel narrow"><h2>Participant details</h2>
+  <form class="form" method="post" action="/register"><input th:replace="~{fragments :: token}"><th:block th:replace="~{fragments :: accountFields}"></th:block>
+    <label class="field">Skills you can contribute<input name="skills" required maxlength="160" placeholder="e.g. Java, interface design"></label><button>Register participant</button>
+  </form>
+</section>

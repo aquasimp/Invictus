@@ -1,0 +1,5 @@
+<div th:fragment="content" class="grid"><section class="card" th:each="p : ${projects}">
+  <span class="pill" th:text="${p.team}"></span><h3 th:text="${p.title}"></h3><p class="prose" th:text="${p.pitch}"></p>
+  <a class="textlink" rel="noreferrer" th:href="${p.link}">Project link <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+  <small class="receipt" th:text="|${p.receipt()} · ${time.format(p.received, 'dd MMM, HH:mm')} IST|"></small>
+</section><p class="empty" th:if="${projects.isEmpty()}">Submitted projects will appear here.</p></div>

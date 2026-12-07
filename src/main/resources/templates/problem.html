@@ -1,0 +1,1 @@
+<section th:fragment="content" class="panel narrow"><a class="btn secondary" th:href="${viewer == null ? '/login' : viewer.deskPath()}" th:text="${viewer == null ? 'Go to sign in' : 'Return to my workspace'}"></a></section>

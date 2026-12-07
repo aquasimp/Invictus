@@ -1,0 +1,30 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+<svg th:fragment="icon(name)" class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><use th:href="|/icons.svg#${name}|"></use></svg>
+<a th:fragment="nav(path, symbol, label)" class="nav" th:classappend="${section == label ? 'selected' : ''}" th:attr="aria-current=${section == label ? 'page' : null}" th:href="${path}">
+  <svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span>
+</a>
+<input th:fragment="token" type="hidden" name="_csrf" th:value="${csrf}">
+<th:block th:fragment="accountFields">
+  <label class="field">Display name<input required name="name" maxlength="80" autocomplete="name"></label>
+  <label class="field">Email<input required type="email" name="email" maxlength="180" autocomplete="email"></label>
+  <label class="field">Password (10 or more characters)<input required type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password"></label>
+</th:block>
+<div th:fragment="stat(symbol, color, value, label)" class="stat"><span class="tile" th:classappend="${color}"><svg th:replace="~{fragments :: icon(${symbol})}"></svg></span><div><strong th:text="${value}"></strong><span th:text="${label}"></span></div></div>
+<div th:fragment="step(state, label, detail, badge)" class="step" th:classappend="${state}">
+  <i><th:block th:if="${state == 'done'}"><svg th:replace="~{fragments :: icon('check')}"></svg></th:block></i>
+  <div><strong th:text="${label}"></strong><small th:text="${detail}"></small></div><span class="stepbadge" th:text="${badge}"></span>
+</div>
+<div th:fragment="timeline" class="timeline">
+  <div th:replace="~{fragments :: step('done','Check-in opens',|${time.format(event.opens, 'dd MMM · h:mm a')} IST|,'Complete')}"></div>
+  <div th:replace="~{fragments :: step(${open ? 'current' : 'done'},'Build sprint','Teams design, build and submit',${open ? 'In progress' : 'Complete'})}"></div>
+  <div th:replace="~{fragments :: step(${open ? '' : 'done'},'Submission deadline',|${time.format(event.deadline, 'dd MMM · h:mm a')} IST|,${open ? 'Upcoming' : 'Complete'})}"></div>
+  <div th:replace="~{fragments :: step(${event.published != null ? 'done' : (open ? '' : 'current')},'Results & certificates',${event.published == null ? (open ? 'After panel review' : 'Judging & publication in progress') : time.format(event.published, 'dd MMM · h:mm a') + ' IST'},${event.published == null ? (open ? 'Pending' : 'In progress') : 'Published'})}"></div>
+</div>
+<th:block th:fragment="notices">
+  <article class="notice" th:each="item : ${notices}">
+    <div class="notice-meta"><span class="tag" th:text="${item.category}"></span><time th:text="${time.format(item.posted,'dd MMM · h:mm a')}"></time></div>
+    <h3 th:text="${item.title}"></h3><p class="prose" th:text="${item.body}"></p>
+  </article>
+  <p class="empty" th:if="${notices.isEmpty()}">The organising desk has not posted an update yet.</p>
+</th:block>
+</th:block>

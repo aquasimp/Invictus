@@ -1,0 +1,16 @@
+<div th:fragment="content" class="columns">
+  <section class="panel"><h2>Verify a certificate</h2><p>Enter the reference printed on an Invictus certificate.</p>
+    <form class="form" method="get" action="/verify"><label class="field">Certificate reference<input required name="code" maxlength="40"></label><button>Verify certificate</button></form></section>
+  <section th:if="${issued != null}" class="panel"><div class="panel-head"><h2>Issued certificates</h2><span class="pill" th:text="|${issued.size()} issued|"></span></div>
+    <th:block th:if="${issued.isEmpty()}"><p>Publication creates the individual records.</p><a class="textlink" href="/organiser/results">Review publication checks →</a></th:block>
+    <th:block th:unless="${issued.isEmpty()}"><p><a class="btn secondary" href="/organiser/certificates.zip">Download all PDFs</a></p>
+      <th:block th:each="item : ${issued}"><article th:replace="~{certificates :: certificate(${item},true)}"></article></th:block></th:block>
+  </section>
+  <section th:if="${viewer?.roleLabel() == 'Participant'}" class="panel"><h2>My certificate</h2>
+    <th:block th:if="${personal != null}"><article th:replace="~{certificates :: certificate(${personal},false)}"></article></th:block>
+    <p th:if="${personal == null}" th:text="${published ? 'No certificate was issued to this account. Ask the event desk about your attendance and team submission.' : 'After publication, checked-in members of teams with a submitted project can collect their certificate here.'}"></p></section>
+</div>
+<article th:fragment="certificate(c, staff)" class="notice"><strong th:text="${c.holder}"></strong><small th:text="|${c.team} · Rank #${c.rank}|"></small>
+  <div class="actions"><a class="textlink" th:href="|/certificates/${c.code}.pdf|">Download PDF</a><a class="textlink" th:href="@{/verify(code=${c.code})}">Verify</a>
+    <a class="textlink" th:if="${staff}" th:href="|/certificates/${c.code}.eml|">Email draft</a></div>
+</article>

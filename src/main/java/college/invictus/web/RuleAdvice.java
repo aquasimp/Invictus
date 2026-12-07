@@ -1,22 +1,42 @@
 package college.invictus.web;
 
 import college.invictus.domain.EventRuleException;
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
 
-@RestControllerAdvice
+@ControllerAdvice
 public class RuleAdvice {
-    private final Workspace workspace;
-    public RuleAdvice(Workspace workspace) { this.workspace=workspace; }
-    @ExceptionHandler(EventRuleException.class)
-    public ResponseEntity<String> rule(EventRuleException error) { return explain(422,error.getMessage()); }
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<String> access(ResponseStatusException error) { return explain(error.getStatusCode().value(),error.getReason()); }
-    private ResponseEntity<String> explain(int status,String reason) {
-        var actor=workspace.viewer();
-        String back=actor==null?"/login":actor.deskPath();
-        String body="<section class='panel narrow'><p>"+Ui.esc(reason)+"</p><a class='btn secondary' href='"+back+"'>"+(actor==null?"Go to sign in":"Return to my workspace")+"</a></section>";
-        return ResponseEntity.status(status).contentType(MediaType.TEXT_HTML).body(workspace.page("Event desk","Action needs attention","",body));
-    }
+  private final Workspace ws;
+
+  public RuleAdvice(Workspace ws) {
+    this.ws = ws;
+  }
+
+  @ExceptionHandler(EventRuleException.class)
+  public ModelAndView rule(EventRuleException problem) {
+    return explain(HttpStatus.UNPROCESSABLE_CONTENT, problem.getMessage());
+  }
+
+  @ExceptionHandler({
+    MissingServletRequestParameterException.class,
+    MethodArgumentTypeMismatchException.class
+  })
+  public ModelAndView invalidInput() {
+    return explain(HttpStatus.BAD_REQUEST, "Check the submitted fields and try again.");
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ModelAndView access(ResponseStatusException problem) {
+    return explain(HttpStatus.valueOf(problem.getStatusCode().value()), problem.getReason());
+  }
+
+  private ModelAndView explain(HttpStatus status, String reason) {
+    var page = ws.page("problem", "Event desk", "Action needs attention", reason);
+    page.setStatus(status);
+    return page;
+  }
 }

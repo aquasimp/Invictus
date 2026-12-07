@@ -1,0 +1,21 @@
+<div th:fragment="content" class="columns">
+  <section class="panel"><h2>Project details</h2><p>Deadline <strong th:text="|${time.format(event.deadline,'dd MMM yyyy, HH:mm:ss')} IST|"></strong></p>
+    <th:block th:if="${open}"><p>Your first receipt fixes the roster. Each new revision needs a fresh review from every judge.</p>
+    <form class="form" method="post" action="/submission"><input th:replace="~{fragments :: token}"><input type="hidden" name="expected" th:value="${latest?.revision ?: 0}">
+      <label class="field">Project title<input name="title" required maxlength="100" th:value="${latest?.title}"></label>
+      <label class="field">Project pitch<textarea name="pitch" required maxlength="1000" th:text="${latest?.pitch}"></textarea></label>
+      <label class="field">Project URL (HTTPS)<input name="link" required type="url" maxlength="600" th:value="${latest?.link}" placeholder="https://"></label><button>Submit revision</button>
+    </form></th:block><p th:unless="${open}">Submissions are closed.</p>
+  </section>
+  <div class="stack">
+    <section class="panel"><h2>Submission receipts</h2><p th:if="${history.isEmpty()}">Your first submission creates a timestamped receipt.</p>
+      <article class="notice" th:each="p : ${history}"><span class="pill" th:text="${p.receipt()}"></span><h3 th:text="${p.title}"></h3><p class="prose" th:text="${p.pitch}"></p>
+        <a class="textlink" th:href="${p.link}" rel="noreferrer">Submitted link ↗</a><small th:text="|${p.author} · ${time.format(p.received,'dd MMM yyyy, HH:mm:ss.SSS')} IST|"></small></article>
+    </section>
+    <section class="panel" th:if="${reviews != null}"><h2>Panel feedback</h2>
+      <article class="notice" th:each="r : ${reviews}"><strong th:text="|${r.score.weighted()} / 100|"></strong>
+        <small th:text="|Impact ${r.score.impact}/10 · Execution ${r.score.execution}/10 · Originality ${r.score.originality}/10|"></small>
+        <p class="prose" th:text="${r.score.feedback}"></p></article>
+    </section>
+  </div>
+</div>

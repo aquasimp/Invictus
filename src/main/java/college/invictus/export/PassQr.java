@@ -10,17 +10,17 @@ import java.io.UncheckedIOException;
 
 /** The pass encodes only its opaque reference. Scanning it never changes attendance. */
 public final class PassQr {
-    private PassQr() {}
+  private PassQr() {}
 
-    public static byte[] png(String reference) {
-        try (var output = new ByteArrayOutputStream()) {
-            var matrix = new QRCodeWriter().encode(reference, BarcodeFormat.QR_CODE, 232, 232);
-            MatrixToImageWriter.writeToStream(matrix, "PNG", output);
-            return output.toByteArray();
-        } catch (WriterException e) {
-            throw new IllegalArgumentException("Invalid pass reference", e);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+  public static byte[] png(String reference) {
+    try (var output = new ByteArrayOutputStream()) {
+      var matrix = new QRCodeWriter().encode(reference, BarcodeFormat.QR_CODE, 232, 232);
+      MatrixToImageWriter.writeToStream(matrix, "PNG", output);
+      return output.toByteArray();
+    } catch (WriterException e) {
+      throw new IllegalArgumentException("Invalid pass reference", e);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
+  }
 }
