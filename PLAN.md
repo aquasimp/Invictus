@@ -34,7 +34,7 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 
 ## Phases
 - [x] 1. Runnable foundation: Maven runner, schema, demo event, shared layout and public overview.
-- [ ] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
+- [x] 2. Registration and team operations: role sessions, event-day roster, QR passes, team matching and CSV.
 - [ ] 3. Project and judging workflows: receipts, deadlines, announcements, scorecards and provisional standings.
 - [ ] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
 - [ ] 5. Verification and handoff: automated tests, browser journey for all roles, README and final clean build.
@@ -43,13 +43,13 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
 
 ## Current status
-Phase 1 packaged successfully and returned HTTP 200 with a seeded in-memory database. The shared overview, schedule and announcements run. Maven wrapper scripts and pinned plugins work offline. Git metadata lives in Invictus.git because the workspace blocks writes to the default .git location. Use `git --git-dir=Invictus.git --work-tree=. <command>` here.
+Roles, password registration, CSRF-protected sessions, team directory and skill profiles are implemented. Participant pass generation, organiser check-in, adding judges and CSV export work. Packaged and smoke-tested registration, organiser demo sign-in, attendance CSV and QR retrieval using a fresh in-memory event.
 
 ## Next three steps
-1. Implement role sessions, registration, team matching and event desk.
-2. Verify participant pass, check-in and CSV. Update this file and commit phase 2.
-3. Add revision-aware submissions and the common-panel score queue.
+1. Implement immutable project revisions, judge queue and score policy.
+2. Wire announcements, audited deadline updates and provisional standings.
+3. Test these workflows, refresh this handoff and commit phase 3.
 
 ## Known issues
-- External Maven downloads are unavailable in this session. Cached versions in pom.xml build offline.
-- Default .git creation is denied. The alternative Git directory contains the real branch and commits.
+- Standings, submission, judging, publication and certificates are the pending phases.
+- Use `git --git-dir=Invictus.git --work-tree=.` for all Git commands in this workspace. Maven runs offline here.

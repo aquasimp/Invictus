@@ -1,0 +1,27 @@
+package college.invictus.web;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+public class RequestBoundary extends OncePerRequestFilter {
+    @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)
+            throws ServletException, IOException {
+        response.setHeader("X-Content-Type-Options","nosniff");
+        response.setHeader("Referrer-Policy","same-origin");
+        response.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self'; img-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        response.setHeader("Cache-Control","no-store");
+        if(request.getMethod().equals("POST")) {
+            var session=request.getSession(false);
+            Object expected=session==null?null:session.getAttribute("token");
+            if(expected==null || !expected.equals(request.getParameter("_csrf"))) {
+                response.sendError(403,"Reload the form and try again.");
+                return;
+            }
+        }
+        chain.doFilter(request,response);
+    }
+}
