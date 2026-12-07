@@ -1,10 +1,10 @@
-# Invictus — College Hackathon Operations Platform
+# Invictus
 
-Invictus is a self-contained Spring Boot 4 / Java 21 web application for running a campus hackathon end to end: participant registration and team matching, QR-assisted event-day check-in, versioned project submissions, common-panel rubric judging, atomic result publication, and verifiable individual PDF certificates.
+**A Java workspace for running a college hackathon from registration to final certificate.** Organisers run the event desk, participants build teams and submit projects, and judges review the same set of current submissions.
 
-All state is stored locally in file-backed H2 via Spring JDBC, and all views are server-rendered with Thymeleaf and static CSS/SVG assets with zero external CDN or third-party service dependencies.
+![Invictus event overview with the sprint status, attendance, team counts and schedule](docs/overview.png)
 
----
+[Run the demo](#quick-start) · [Class diagram](#class-diagram) · [OOP choices](#oop-choices) · [15 viva questions](#15-likely-viva-questions)
 
 ## Quick Start
 
@@ -25,7 +25,7 @@ From the project root:
 ./mvnw spring-boot:run
 ```
 
-Open **http://localhost:8080**.  
+Open [Invictus](http://localhost:8080), select **Sign in** and choose a demo role.
 With cached Maven dependencies, you can add `-o` for offline runs (`.\mvnw.cmd -o spring-boot:run`).
 
 On first launch against an empty database, `SeedData` creates an open 24-hour event window (`opens_at = now - 2h`, `deadline = now + 22h`) with seeded teams, solo builders, submitted projects, partial judge reviews, announcements, and one-click demo logins on `/login`.
@@ -55,18 +55,18 @@ Settings live in `src/main/resources/application.properties` and can be overridd
 | `INVICTUS_DEMO` | `true` | Enables demo seed data & `/demo` quick sign-in buttons |
 | `INVICTUS_ORGANISER_PASSWORD` | *(empty)* | Organiser login password (`>= 12` chars required when `INVICTUS_DEMO=false`) |
 
-To launch a **private / production-like event** without demo participants or `/demo` quick logins:
+To launch a **private campus event** without demo participants or `/demo` quick logins:
 
 ```powershell
 $env:INVICTUS_DEMO="false"
-$env:INVICTUS_ORGANISER_PASSWORD="change-to-a-strong-passphrase"
+$env:INVICTUS_ORGANISER_PASSWORD = [Net.NetworkCredential]::new("", (Read-Host "Organiser passphrase" -AsSecureString)).Password
 $env:INVICTUS_DB="jdbc:h2:file:./data/live-event"
 java -jar target/invictus-1.0.0.jar
 ```
 
 Sign in at `/login` using email `organiser@invictus.test` and your configured passphrase.
 
-To reset to a fresh seeded demo event at any time, stop the application and delete the `data/` directory (`Remove-Item -Recurse -Force data` on Windows or `rm -rf data` on macOS/Linux).
+To start another demo while retaining the previous event, choose a fresh file name in `INVICTUS_DB` before restarting. Each database holds one event.
 
 ---
 
@@ -99,6 +99,46 @@ Everything lives under `college.invictus`:
 
 ---
 
+### Class diagram
+
+```mermaid
+classDiagram
+    class Account {
+        <<abstract>>
+        -long id
+        -String name
+        -String email
+        +deskPath() String
+    }
+    Account <|-- Organiser
+    Account <|-- Participant
+    Account <|-- Judge
+    Workspace ..> Account : resolves signed-in role
+    class RankingPolicy {
+        <<interface>>
+        +rank(entries) List
+    }
+    RankingPolicy <|.. CommonPanelRanking
+    PublicationService --> RankingPolicy : ranks current revisions
+    PublicationService --> EventGate : locks event
+    CompetitionService --> EventGate : checks cutoff
+    CompetitionService ..> Scorecard : records review
+    Scorecard ..> EventRuleException : rejects invalid dimensions
+    RuleAdvice ..> EventRuleException : renders rejection
+    CertificateEmail --> CertificatePdf : attaches credential
+```
+
+### OOP choices
+
+| Concept | Where to read the code | Why Invictus uses it |
+| --- | --- | --- |
+| Inheritance | [Account and its three permitted roles](src/main/java/college/invictus/domain/Account.java) | A shared identity carries the same fields for all roles. Each subclass supplies its own workspace. |
+| Polymorphism | [AccountController](src/main/java/college/invictus/web/AccountController.java) | After authentication, the controller calls `actor.deskPath()`. Java dispatches to the signed-in role. |
+| Encapsulation | [Scorecard](src/main/java/college/invictus/domain/Scorecard.java) | Its constructor enforces score bounds and required feedback. Its scoring method owns the weights. |
+| Interface and Strategy | [RankingPolicy](src/main/java/college/invictus/domain/RankingPolicy.java) and [CommonPanelRanking](src/main/java/college/invictus/domain/CommonPanelRanking.java) | Both the live board and publication use the same injected ranking algorithm. |
+| Composition | [CertificateEmail](src/main/java/college/invictus/export/CertificateEmail.java) | The mail draft uses the PDF generator to attach the same certificate a participant can download. |
+| Custom exception | [EventRuleException](src/main/java/college/invictus/domain/EventRuleException.java) and [RuleAdvice](src/main/java/college/invictus/web/RuleAdvice.java) | A service can reject an event rule and roll back the transaction. The web layer turns the reason into an actionable response. |
+
 ## Routes & Role Workflows
 
 - **Public**: `/` (overview), `/teams` (directory & search), `/projects` (latest revisions gallery), `/leaderboard` (auto-reloads every 30s via `live.js` until published), `/schedule`, `/announcements`, `/certificates`, `/verify?code=...`, `/register`, `/login`.
@@ -119,18 +159,20 @@ Everything lives under `college.invictus`:
 6. **Common-Panel Judging (`/judge` → `/judge/project/{id}`)**: Sign in as Judge 1 (`Dev Shah`) and Judge 2 (`Nila Rao`) to score remaining current projects. Deliberately enter a `>= 20`-point difference on one project, then return to **Results gate** (`/organiser/results`) as Organiser to show waiting judge status and the split-score discussion alert.
 7. **Atomic Publication & Verification (`/organiser/results` → `/certificates` → `/verify`)**: Finish any remaining scorecards, tick confirmation, and publish. Download a PDF (`/certificates/{code}.pdf`), an offline `.eml` draft (`/certificates/{code}.eml`), and the bulk ZIP (`/organiser/certificates.zip`), verify the code publicly at `/verify`, and confirm that unchecked-in contributors did not receive certificates and all edits/reviews are frozen.
 
-### Key Questions You Can Defend
-1. **How do you prevent race conditions when two participants claim the 4th team seat simultaneously?**  
-   Every mutating transaction calls `EventGate.locked()` / `accepting()`, which executes `select id from event_state where id=1 for update` on H2 inside `@Transactional`. Concurrent joins serialize at the database lock, so the second transaction sees `places() == 0` and throws `EventRuleException`. (`PrivateEventTest#concurrentJoinsCannotOverbookTheFourthSeat`)
-2. **Why store timestamps as epoch milliseconds in UTC and format in `Asia/Kolkata`?**  
-   All deadline comparisons (`accepting()`) use an injected UTC `Clock` on the server—client clocks are never trusted—while `EventTime` renders consistent IST (`UTC+05:30`) timestamps for campus operations. (`EventWorkflowTest#cutoffIsExclusiveAuditedAndCannotBeBackdated`)
-3. **How do you prevent ties from suffering floating-point rounding bugs or unequal-panel bias?**  
-   `CommonPanelRanking` compares rational means via integer cross-multiplication (`b.total() * aCount` vs `a.total() * bCount`) and applies the exact same cross-multiplication to `impact` and `execution` tie-breakers. (`RankingTest`)
-4. **How do revisions interact with judge reviews?**  
-   Revisions insert a new row into `project` with `revision = current + 1`. `ProjectStore.current()` selects `max(revision)` per team, and `review` keys on `(project_id, judge_id)`, so previous receipts and reviews stay intact in history while judges must explicitly score the new revision before publication is permitted.
-5. **How is the app protected against XSS, CSRF, open redirects, and CSV formula injection?**  
-   - Thymeleaf `th:text` escapes all output by default; `Rules` strips control chars and requires `https://` URLs with no userinfo.
-   - `RequestBoundary` applies strict CSP (`default-src 'self'`), `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and verifies a session-bound `_csrf` token on every `POST`.
-   - `RosterCsv` prefixes leading `=`, `+`, `@`, or `-` characters with `'` before CSV serialization.
-6. **Why does QR scanning not auto-check-in when scanned by a regular camera?**  
-   The QR code encodes only the opaque pass token (`PassQr`), not an action URL. Only an authenticated `Organiser` submitting `POST /organiser/check-in` with a valid CSRF token can record attendance.
+### 15 likely viva questions
+
+1. **Where does Invictus use inheritance?** `Organiser`, `Participant` and `Judge` extend the sealed `Account` class. Each inherits identity and supplies its role-specific workspace.
+2. **Where does runtime polymorphism occur?** After login, `actor.deskPath()` sends an organiser to `/organiser`, a judge to `/judge` and a participant to `/participant`. The caller holds an `Account` reference.
+3. **What does a scorecard encapsulate?** Three integer scores between 0 and 10 plus feedback. Its constructor validates them and `weighted()` produces the total out of 100.
+4. **Why make ranking an interface?** Both the leaderboard and publication depend on `RankingPolicy`. A different rubric ordering can implement the same contract.
+5. **Why a custom exception?** `EventRuleException` describes recoverable problems such as a full team or expired cutoff. Spring rolls back the transaction and `RuleAdvice` returns a readable explanation.
+6. **What happens when two people claim the last team place?** Both transactions lock the event row before checking capacity. The second sees the first join and rejects the extra participant.
+7. **Which clock decides whether a project arrived in time?** The server samples its injected `Clock` after obtaining the event lock. A receipt must be strictly earlier than the deadline. The interface displays the timestamp in IST.
+8. **How are deadline disputes resolved?** Every accepted revision has a timestamped receipt. A deadline change records the former and new cutoff, the organiser and a reason in the event feed.
+9. **How do you protect a teammate’s recent edit?** Submission forms carry the revision the author saw. A stale, conflicting edit is rejected. An identical retry in the open window returns the existing receipt.
+10. **Why does a revision need fresh reviews?** Each scorecard references a particular project revision. Old evidence stays attached to the version the judge actually saw.
+11. **How do you compare teams with different review counts?** Provisional standings use mean scores. Integer cross-products compare means exactly. Final publication requires every judge to have reviewed every current project.
+12. **How are ties resolved?** Compare the weighted mean, then mean impact, then mean execution. Teams still equal share a competition rank, so two joint first places are followed by third.
+13. **How does check-in handle a duplicate scan?** A QR carries an opaque reference. The organiser’s update writes the check-in time only when it is empty, so repeated scans retain the original time.
+14. **Why is publication transactional?** The eligibility decisions, certificate records and publication timestamp commit together. A repeat request returns the existing issuance count and all later edits are closed.
+15. **How do you demonstrate these rules?** `RankingTest` checks ties, `EventWorkflowTest` checks cutoff and issuance rules, `PrivateEventTest` races two joins, and `WebFlowTest` exercises the journey over HTTP. Run `./mvnw verify`.

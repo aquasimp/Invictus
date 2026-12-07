@@ -12,7 +12,7 @@ Make the Java object model, tests and server-rendered interface easy to run, dem
 - Team project links, pitch and immutable revision receipts. Use server time for the cutoff, show the deadline and preserve deadline changes with a reason.
 - Judge work queue, one current scorecard per judge and revision, common weighted rubric, feedback, review coverage and deterministic shared ranks.
 - Organiser overview, announcements, deadline control, roster, scoring progress, publication gate and issued certificate register.
-- Persistent individual PDF certificates for eligible checked-in contributors, public verification and email delivery through a local preview outbox.
+- Persistent individual PDF certificates for eligible checked-in contributors, public verification and downloadable addressed email drafts with PDF attachments.
 - Seeded organiser, participants, judges, teams, projects and scores. Optional demo access can be disabled. Responsive pages, core tests, one-command runner and viva README.
 
 ## Architecture and package layout
@@ -40,18 +40,26 @@ Single Spring Boot MVC application in package `college.invictus`, Java 21, Maven
 - [x] 4. Finalisation: publication checks, immutable certificate records, PDF, verification and email preview.
 - [x] 5. Harden event timing and exports, exercise the domain and persistence rules with automated tests, and run the app.
 - [x] 6. Move the server-rendered pages into Thymeleaf, improve day-of navigation and check each page on a running build.
-- [ ] 7. Walk through every role in a browser, inspect phone layout, finish README and viva guide, run a clean package, verify the archive and commit.
+- [x] 7. Walk through every role in a browser, inspect phone layout, finish README and viva guide, run a clean package, verify the archive and commit.
 
 ## Run and test
-From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory. Phase 1 supplies the runner and resolves final settings.
+From the root use `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux. Open http://localhost:8080. Run `.\mvnw.cmd test` or `./mvnw test`. With a populated Maven cache use `-o`. Data belongs under the ignored `data/` directory.
+
 
 ## Current status
-Phases 1–6 are complete and committed (`5260437`). For Phase 7, `README.md` (with setup, architecture, route map, and viva defense guide) is written, `.\mvnw.cmd clean package` built `target/invictus-1.0.0.jar`, all 11 JUnit tests pass (`RankingTest`, `EventWorkflowTest`, `PrivateEventTest`, `WebFlowTest`), and the packaged JAR passed the full end-to-end Phase 7 workflow (register, team creation, submission + revision, organiser check-in, closing, scoring as both judges, publication, PDF/EML/ZIP collection, public verification, and restart persistence) on a disposable file-backed H2 database. The default `data/` directory remains clean so the next startup seeds a fresh open event.
+
+All seven implementation phases are complete. The Java 21 Maven wrapper passed a clean verify with 11 tests. The packaged app ran through registration, joining and leaving a team, creation, two submission revisions, repeat check-in, two-judge scoring, final publication, and credential collection in real Chromium. The browser checked desktop and 390 × 844 phone layouts. The final event issued eight eligible certificates in the disposable run. The public verification page, CSV, PDF, email draft and ZIP were checked. The local demo uses a separate, open file-backed H2 event.
+
+README.md includes the overview screenshot, setup commands, private-event configuration, routing, Mermaid class diagram, OOP map, demonstration script and 15 viva questions. The GitHub destination is https://github.com/aquasimp/Invictus on main. The verification workflow runs the Maven build on Temurin 21.
 
 ## Next three steps
-1. Enable Chrome remote debugging (`chrome://inspect/#remote-debugging`) and run the live browser walkthrough across every role and phone (`390x844`) viewport.
-2. Tick Phase 7 complete in `PLAN.md` once the visual Chrome inspection finishes.
 
-## Known issues
-- Live Chrome DevTools inspection (`browser` subagent) is blocked until Google Chrome is running with remote debugging enabled (`DevToolsActivePort` was not found). Email remains a downloadable RFC 822 MIME draft for delivery by the organiser's mail client.
-- Git metadata is Invictus.git in this workspace. Use ordinary git commands from the root.
+1. For a demonstration, start the app with the wrapper command above and open the overview. Choose a role under Sign in.
+2. To rehearse publication without closing the main demo, use a separate database, e.g. set INVICTUS_DB=jdbc:h2:mem:invictusRehearsal for that run. Follow the seven-step README walkthrough.
+3. For future changes, run the full Maven verify lifecycle and repeat the affected role journey. Keep the server receipt, common-panel and certificate eligibility rules covered.
+
+## Known issues and operating limits
+
+- A deployment serves one campus event. Use a new database for a new event and retain the prior file for verification.
+- The organiser downloads an addressed MIME draft and sends it from a mail client. The app sends no SMTP messages.
+- The current workspace uses a .git pointer to Invictus.git. Normal Git commands work here and in a standard GitHub clone.
