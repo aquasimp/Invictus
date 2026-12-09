@@ -36,7 +36,8 @@ public class JudgeController {
             "Judge queue",
             complete + " of " + current.size() + " current projects scored by you.")
         .addObject("projects", current)
-        .addObject("scored", scored);
+        .addObject("scored", scored)
+        .addObject("completedCount", complete);
   }
 
   @GetMapping("/project/{id}")

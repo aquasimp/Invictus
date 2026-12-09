@@ -1,24 +1,50 @@
 <th:block th:fragment="content">
 <section class="hero">
-  <div class="hero-copy">
-    <span class="live"><i></i><span th:text="${event.published != null ? 'Results published' : (open ? 'Build sprint live' : 'Judging in progress')}"></span></span>
-    <h2>Invictus <em>Hackathon</em></h2>
-    <div class="hero-meta">
-      <span><svg th:replace="~{fragments :: icon('calendar')}"></svg><span th:text="|${time.format(event.opens,'dd MMM')} — ${time.format(event.deadline,'dd MMM yyyy')}|"></span></span>
-      <span><svg th:replace="~{fragments :: icon('pin')}"></svg>Innovation Lab, Hall B</span>
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <span class="hero-phase" th:classappend="${open ? 'phase-live' : ''}" th:text="${event.published != null ? 'Results published' : (open ? 'Build sprint live' : 'Judging in progress')}"></span>
+      <h1>Invictus <span>Hackathon</span></h1>
+      <p class="hero-lead" th:text="${open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore the projects built at Innovation Lab and follow the final standings.'}"></p>
+      <div class="hero-actions">
+        <a th:if="${viewer == null and open}" class="hero-action" href="/register">Register for Invictus <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a th:if="${viewer != null}" class="hero-action" th:href="${hasTeam and open ? '/submission' : viewer.deskPath()}"><span th:text="${hasTeam and open ? 'Team submission' : viewer.deskLabel()}"></span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a th:if="${viewer == null and !open}" class="hero-action" href="/leaderboard">View standings <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="hero-ghost" th:href="${open ? '/teams' : '/projects'}" th:text="${open ? 'Browse teams' : 'Project gallery'}"></a>
+      </div>
     </div>
-    <a th:if="${viewer == null and open}" class="hero-action" href="/register">Register for Invictus <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-    <a th:if="${viewer != null}" class="hero-action" th:href="${viewer.deskPath()}"><span th:text="${viewer.deskLabel()}"></span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-    <a th:if="${viewer == null and !open}" class="hero-action" href="/leaderboard">View standings <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <section class="hero-card" aria-labelledby="event-status">
+      <h2 id="event-status" class="hero-card-title">
+        <svg th:replace="~{fragments :: icon('clock')}"></svg>
+        <span th:text="${open ? 'Submission countdown' : 'Event status'}"></span>
+      </h2>
+      <div th:if="${open}" id="countdown" th:data-deadline="${event.deadline.toEpochMilli()}">
+        <p class="countdown-fallback">Submissions open</p>
+        <div class="countdown-grid" role="timer" aria-label="Time until submissions close" hidden>
+          <span class="countdown-cell"><strong></strong><small>Days</small></span>
+          <span class="countdown-cell"><strong></strong><small>Hours</small></span>
+          <span class="countdown-cell"><strong></strong><small>Minutes</small></span>
+          <span class="countdown-cell"><strong></strong><small>Seconds</small></span>
+        </div>
+      </div>
+      <p th:unless="${open}" class="countdown-fallback" th:text="${event.published != null ? 'Results final' : 'Submissions closed'}"></p>
+      <dl class="hero-details">
+        <div class="hero-detail">
+          <dt><svg th:replace="~{fragments :: icon('calendar')}"></svg> Submission deadline</dt>
+          <dd th:text="|${time.format(event.deadline, 'dd MMM yyyy · HH:mm')} IST|"></dd>
+        </div>
+        <div class="hero-detail">
+          <dt><svg th:replace="~{fragments :: icon('pin')}"></svg> Venue</dt>
+          <dd>Innovation Lab, Hall B</dd>
+        </div>
+        <div class="hero-detail">
+          <dt><svg th:replace="~{fragments :: icon('trophy')}"></svg> Judging rubric</dt>
+          <dd>40% Impact · 40% Execution · 20% Originality</dd>
+        </div>
+      </dl>
+    </section>
   </div>
-  <div class="hero-art" aria-hidden="true"><div class="track"></div><b class="spark one">✦</b><b class="spark two">✦</b><div class="checker"></div></div>
 </section>
-<div class="stats">
-  <div th:replace="~{fragments :: stat('teams', 'lilac', ${counts.participants}, 'Participants')}"></div>
-  <div th:replace="~{fragments :: stat('flag', 'peach', ${counts.teams}, 'Teams formed')}"></div>
-  <div th:replace="~{fragments :: stat('pass', 'mint', ${counts.checked}, 'Checked in')}"></div>
-  <div th:replace="~{fragments :: stat('projects', 'butter', ${counts.projects}, 'Projects submitted')}"></div>
-</div>
+<div th:replace="~{fragments :: eventCounts}"></div>
 <div class="columns">
   <section class="panel"><div class="panel-head"><h2>Event schedule</h2><a href="/schedule">Full schedule <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><div th:replace="~{fragments :: timeline}"></div></section>
   <section class="panel"><div class="panel-head"><h2>Announcements</h2><a href="/announcements">View all <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><th:block th:replace="~{fragments :: notices}"></th:block></section>

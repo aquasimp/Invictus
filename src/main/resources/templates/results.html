@@ -1,18 +1,49 @@
 <div th:fragment="content" class="columns">
-  <section class="panel"><h2>Publication checks</h2>
-    <th:block th:if="${published}"><p>Results are published and locked.</p><a class="btn" href="/certificates">Certificate register</a></th:block>
-    <th:block th:unless="${published}"><ul th:if="${!state.ready()}"><li th:each="blocker : ${state.blockers}" th:text="${blocker}"></li></ul>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Publication checks</h2>
+      <span class="pill" th:classappend="${published or state.ready() ? 'pill-good' : 'pill-warn'}" th:text="${published ? 'Published' : (state.ready() ? 'Ready' : 'Blocked')}"></span>
+    </div>
+    <th:block th:if="${published}">
+      <p>Results are published and locked. All eligible certificates have been issued.</p>
+      <a class="btn" href="/certificates">Certificate register <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </th:block>
+    <th:block th:unless="${published}">
+      <ul class="checklist" th:if="${!state.ready()}">
+        <li th:each="blocker : ${state.blockers}" th:text="${blocker}"></li>
+      </ul>
       <p><strong th:text="${state.eligible}"></strong> checked-in contributors qualify for certificates.</p>
-      <p th:if="${!state.absent.isEmpty()}">Missing check-ins on submitted teams: <span th:text="${#strings.listJoin(state.absent, ', ')}"></span>.</p>
-      <form th:if="${state.ready()}" class="form" method="post" action="/organiser/publish"><input th:replace="~{fragments :: token}">
-        <label class="check"><input required type="checkbox" name="confirm" value="yes"> I reviewed eligibility and understand that publication locks this event.</label><button>Publish final results</button></form>
-      <div class="actions" th:unless="${state.ready()}"><a class="btn secondary" href="/organiser/event">Manage cutoff</a><a class="btn secondary" href="/organiser">Check-in desk</a></div>
+      <p class="alert-box warn-box" th:if="${!state.absent.isEmpty()}">
+        <span>Missing check-ins on submitted teams: <strong th:text="${#strings.listJoin(state.absent, ', ')}"></strong>.</span>
+      </p>
+      <form th:if="${state.ready()}" class="form" method="post" action="/organiser/publish">
+        <input th:replace="~{fragments :: token}">
+        <label class="check"><input required type="checkbox" name="confirm" value="yes"> I reviewed eligibility and understand that publication locks this event.</label>
+        <button>Publish final results</button>
+      </form>
+      <div class="actions section-space" th:unless="${state.ready()}">
+        <a class="btn secondary btn-sm" href="/organiser/event">Manage cutoff</a>
+        <a class="btn secondary btn-sm" href="/organiser">Check-in desk</a>
+      </div>
     </th:block>
   </section>
-  <section class="panel"><h2>Panel coverage</h2><p th:if="${state.coverage.isEmpty()}">Coverage appears after the first team submits.</p>
-    <article class="notice" th:each="row : ${state.coverage}"><strong th:text="${row.team}"></strong><small th:text="|${row.completed} / ${state.judges} reviews|"></small>
-      <p th:if="${!row.waiting.isEmpty()}" th:text="|Waiting for ${#strings.listJoin(row.waiting, ', ')}|"></p>
-      <p class="attention" th:if="${row.split}">Scores differ by at least 20 points. Discuss the rubric evidence with the panel.</p>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Panel coverage</h2>
+      <span class="pill" th:text="|${state.judges} judges|"></span>
+    </div>
+    <p th:if="${state.coverage.isEmpty()}">Coverage appears after the first team submits.</p>
+    <article class="notice" th:each="row : ${state.coverage}">
+      <div class="spread">
+        <strong th:text="${row.team}"></strong>
+        <span class="pill" th:classappend="${row.completed == state.judges and state.judges > 0 ? 'pill-good' : 'pill-warn'}" th:text="|${row.completed} / ${state.judges} reviews|"></span>
+      </div>
+      <progress class="meter section-space" aria-label="Scorecards completed"
+                th:classappend="${row.completed == state.judges and state.judges > 0 ? 'meter-good' : ''}"
+                th:value="${row.completed}" th:max="${state.judges > 0 ? state.judges : 1}"></progress>
+      <p class="section-space" th:if="${!row.waiting.isEmpty()}" th:text="|Waiting for ${#strings.listJoin(row.waiting, ', ')}|"></p>
+      <p class="alert-box section-space" th:if="${row.split}">Scores differ by at least 20 points. Discuss the rubric evidence with the panel.</p>
     </article>
   </section>
 </div>

@@ -1,18 +1,58 @@
 <div th:fragment="content" class="columns">
   <div class="stack">
-    <section class="panel"><div class="overline">My team</div><h2 th:text="${member.team ?: 'Find a team'}"></h2>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>My team</h2>
+        <span class="pill" th:classappend="${member.team != null ? 'pill-good' : 'pill-warn'}" th:text="${member.team != null ? 'Team active' : 'Solo'}"></span>
+      </div>
+      <h3 th:text="${member.team ?: 'Find a team'}"></h3>
       <p th:text="${member.team == null ? 'Join an open team or start one with your own track.' : 'Your team shares one project and revision history.'}"></p>
-      <div class="actions"><a class="btn secondary" href="/teams">Open team directory</a><a class="btn" th:if="${member.team != null}" href="/submission">Team submission →</a></div>
+      <div class="deadline" th:if="${open}">
+        <span>Submission deadline</span>
+        <strong th:text="|${time.format(event.deadline, 'dd MMM · HH:mm')} IST|"></strong>
+      </div>
+      <div class="actions section-space">
+        <a class="btn secondary" href="/teams">Open team directory</a>
+        <a class="btn" th:if="${member.team != null}" href="/submission">Team submission <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
     </section>
-    <section class="panel"><h2>My skill profile</h2><form th:if="${open}" class="form" method="post" action="/participant/profile">
-      <input th:replace="~{fragments :: token}"><label class="field">Skills<input required name="skills" maxlength="160" th:value="${member.skills}"></label>
-      <label class="check"><input type="checkbox" name="contact" value="true" th:checked="${member.contactEmail != null}"> Show my email to signed-in builders while I am looking for a team.</label>
-      <button>Save skills</button></form><p th:unless="${open}" th:text="${member.skills}"></p>
+
+    <section class="panel">
+      <div class="panel-head"><h2>My skill profile</h2></div>
+      <form th:if="${open}" class="form" method="post" action="/participant/profile">
+        <input th:replace="~{fragments :: token}">
+        <label class="field">Skills<input required name="skills" maxlength="160" th:value="${member.skills}" placeholder="e.g. Java, UI design, pitching"></label>
+        <label class="check"><input type="checkbox" name="contact" value="true" th:checked="${member.contactEmail != null}"> Show my email to signed-in builders while I am looking for a team.</label>
+        <button>Save skills</button>
+      </form>
+      <p th:unless="${open}" th:text="${#strings.isEmpty(member.skills) ? 'No skills added.' : member.skills}"></p>
     </section>
-    <section class="panel"><h2>My certificate</h2><p>Checked-in contributors can collect their certificate after publication.</p><a class="textlink" href="/certificates">Open certificates →</a></section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>My certificate</h2></div>
+      <p>Checked-in contributors can collect their individual verified PDF certificate after final publication.</p>
+      <a class="textlink" href="/certificates">Open certificates <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </section>
   </div>
-  <section class="panel pass"><div class="overline">Event admission</div><h2>Participant pass</h2><p>Show this QR code or reference at the check-in desk.</p>
-    <img class="passqr" src="/participant/pass.png" alt="QR code for your check-in reference" width="160" height="160">
-    <h3 class="mono" th:text="${member.pass}"></h3><p><strong th:text="${member.name}"></strong><br><span th:text="${member.checked == null ? 'Awaiting check-in' : 'Checked in'}"></span></p>
+
+  <section class="panel pass">
+    <div class="pass-header">
+      <div>
+        <small>Event admission</small>
+        <strong>Participant pass</strong>
+      </div>
+      <span class="pill" th:classappend="${member.checked == null ? 'pill-warn' : 'pill-good'}" th:text="${member.checked == null ? 'Awaiting check-in' : 'Checked in'}"></span>
+    </div>
+    <div class="pass-body">
+      <p>Show this QR code or pass reference at the Innovation Lab check-in desk.</p>
+      <div class="passqr-frame">
+        <img class="passqr" src="/participant/pass.png" alt="QR code for your check-in reference" width="160" height="160">
+      </div>
+      <h3 class="pass-code" th:text="${member.pass}"></h3>
+      <div>
+        <strong th:text="${member.name}"></strong>
+        <small th:text="${member.team != null ? member.team : 'Solo participant'}"></small>
+      </div>
+    </div>
   </section>
 </div>

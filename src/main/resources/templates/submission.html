@@ -1,21 +1,57 @@
 <div th:fragment="content" class="columns">
-  <section class="panel"><h2>Project details</h2><p>Deadline <strong th:text="|${time.format(event.deadline,'dd MMM yyyy, HH:mm:ss')} IST|"></strong></p>
-    <th:block th:if="${open}"><p>Your first receipt fixes the roster. Each new revision needs a fresh review from every judge.</p>
-    <form class="form" method="post" action="/submission"><input th:replace="~{fragments :: token}"><input type="hidden" name="expected" th:value="${latest?.revision ?: 0}">
-      <label class="field">Project title<input name="title" required maxlength="100" th:value="${latest?.title}"></label>
-      <label class="field">Project pitch<textarea name="pitch" required maxlength="1000" th:text="${latest?.pitch}"></textarea></label>
-      <label class="field">Project URL (HTTPS)<input name="link" required type="url" maxlength="600" th:value="${latest?.link}" placeholder="https://"></label><button>Submit revision</button>
-    </form></th:block><p th:unless="${open}">Submissions are closed.</p>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Project details</h2>
+      <span class="pill" th:classappend="${latest != null ? 'pill-accent' : ''}" th:text="${latest != null ? 'Current R' + latest.revision : 'Draft'}"></span>
+    </div>
+    <div class="deadline">
+      <span>Submission deadline</span>
+      <strong th:text="|${time.format(event.deadline,'dd MMM yyyy, HH:mm:ss')} IST|"></strong>
+    </div>
+    <th:block th:if="${open}">
+      <p class="section-space">Your first receipt fixes the team roster. Each new revision supersedes prior reviews and receives a fresh judge pass.</p>
+      <form class="form" method="post" action="/submission">
+        <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="expected" th:value="${latest?.revision ?: 0}">
+        <label class="field">Project title<input name="title" required maxlength="100" th:value="${latest?.title}" placeholder="Give your project a concise title"></label>
+        <label class="field">Project pitch<textarea name="pitch" required maxlength="1000" th:text="${latest?.pitch}" placeholder="Describe the problem, how your prototype works, and what you built during the sprint."></textarea></label>
+        <label class="field">Project URL (HTTPS)<input name="link" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Enter a full HTTPS project URL." required type="url" maxlength="600" th:value="${latest?.link}" placeholder="https://github.com/your-team/project"></label>
+        <button>Submit revision</button>
+      </form>
+    </th:block>
+    <p class="section-space" th:unless="${open}">Submissions are closed.</p>
   </section>
+
   <div class="stack">
-    <section class="panel"><h2>Submission receipts</h2><p th:if="${history.isEmpty()}">Your first submission creates a timestamped receipt.</p>
-      <article class="notice" th:each="p : ${history}"><span class="pill" th:text="${p.receipt()}"></span><h3 th:text="${p.title}"></h3><p class="prose" th:text="${p.pitch}"></p>
-        <a class="textlink" th:href="${p.link}" rel="noreferrer">Submitted link ↗</a><small th:text="|${p.author} · ${time.format(p.received,'dd MMM yyyy, HH:mm:ss.SSS')} IST|"></small></article>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Submission receipts</h2>
+        <span class="pill" th:text="|${history.size()} revisions|"></span>
+      </div>
+      <p th:if="${history.isEmpty()}">Your first submission creates a timestamped receipt.</p>
+      <article class="notice" th:each="p, iter : ${history}">
+        <div class="notice-meta">
+          <span class="pill pill-mono" th:classappend="${iter.first ? 'pill-accent' : ''}" th:text="${p.receipt()}"></span>
+          <span class="pill pill-good" th:if="${iter.first}">Latest</span>
+        </div>
+        <h3 th:text="${p.title}"></h3>
+        <p class="prose" th:text="${p.pitch}"></p>
+        <div class="actions section-space">
+          <a class="textlink" th:href="${p.link}" rel="noreferrer">Submitted link <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <small th:text="|${p.author} · ${time.format(p.received,'dd MMM yyyy, HH:mm:ss.SSS')} IST|"></small>
+        </div>
+      </article>
     </section>
-    <section class="panel" th:if="${reviews != null}"><h2>Panel feedback</h2>
-      <article class="notice" th:each="r : ${reviews}"><strong th:text="|${r.score.weighted()} / 100|"></strong>
-        <small th:text="|Impact ${r.score.impact}/10 · Execution ${r.score.execution}/10 · Originality ${r.score.originality}/10|"></small>
-        <p class="prose" th:text="${r.score.feedback}"></p></article>
+
+    <section class="panel" th:if="${reviews != null}">
+      <div class="panel-head"><h2>Panel feedback</h2></div>
+      <article class="notice" th:each="r : ${reviews}">
+        <div class="spread">
+          <strong th:text="|${r.score.weighted()} / 100|"></strong>
+          <span class="pill pill-accent" th:text="|Impact ${r.score.impact}/10 · Execution ${r.score.execution}/10 · Originality ${r.score.originality}/10|"></span>
+        </div>
+        <p class="prose section-space" th:text="${r.score.feedback}"></p>
+      </article>
     </section>
   </div>
 </div>

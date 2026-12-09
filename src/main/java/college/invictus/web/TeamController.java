@@ -38,13 +38,16 @@ public class TeamController {
         roster.stream()
             .filter(m -> m.teamId() == null && matches(query, m.name(), m.skills()))
             .toList();
-    var teammates =
+    var teamMembers =
         roster.stream()
             .filter(m -> m.teamId() != null)
             .collect(
                 Collectors.groupingBy(
                     Directory.Member::teamId,
-                    Collectors.mapping(Directory.Member::name, Collectors.joining(" · "))));
+                    Collectors.mapping(Directory.Member::name, Collectors.toList())));
+    var teammates =
+        teamMembers.entrySet().stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, e -> String.join(" · ", e.getValue())));
     var teams =
         directory.teams().stream()
             .filter(
@@ -56,6 +59,13 @@ public class TeamController {
                         t.wanted(),
                         teammates.getOrDefault(t.id(), "")))
             .toList();
+    var ownTeam =
+        own == null || own.teamId() == null
+            ? null
+            : directory.teams().stream()
+                .filter(t -> t.id() == own.teamId())
+                .findFirst()
+                .orElse(null);
     return ws.page(
             "teams",
             "Teams",
@@ -63,8 +73,10 @@ public class TeamController {
             "Find teammates by track or skill. Each team has up to four places.")
         .addObject("teams", teams)
         .addObject("own", own)
+        .addObject("ownTeam", ownTeam)
         .addObject("solo", solo)
         .addObject("teammates", teammates)
+        .addObject("teamMembers", teamMembers)
         .addObject("query", q)
         .addObject("open", events.event().acceptingAt(clock.instant()));
   }

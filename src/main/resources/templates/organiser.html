@@ -1,18 +1,71 @@
 <th:block th:fragment="content">
-  <div class="columns"><div class="stack">
-    <section class="panel" th:unless="${published}"><h2>Check in a participant</h2><p>Scan a pass with a keyboard scanner or enter the reference.</p>
-      <form class="form" method="post" action="/organiser/check-in"><input th:replace="~{fragments :: token}"><label class="field">Pass reference<input required name="code" maxlength="20" autocomplete="off"></label><button>Check in</button></form>
+  <div th:replace="~{fragments :: eventCounts}"></div>
+
+  <section class="panel">
+    <div class="spread">
+      <div>
+        <strong>Check-in progress</strong>
+        <small th:text="|${counts.checked} of ${counts.participants} participants checked in|"></small>
+      </div>
+      <span class="pill" th:classappend="${counts.participants > 0 and counts.checked == counts.participants ? 'pill-good' : 'pill-accent'}" th:text="|${counts.checked} / ${counts.participants}|"></span>
+    </div>
+    <progress class="meter meter-good section-space" aria-label="Participant check-in"
+              th:value="${counts.checked}" th:max="${counts.participants > 0 ? counts.participants : 1}"></progress>
+  </section>
+
+  <div class="columns section-space">
+    <div class="stack">
+      <section class="panel" th:unless="${published}">
+        <div class="panel-head"><h2>Check in a participant</h2></div>
+        <p>Scan a pass with a keyboard scanner or enter the 8-character pass reference.</p>
+        <form class="form" method="post" action="/organiser/check-in">
+          <input th:replace="~{fragments :: token}">
+          <label class="field">Pass reference<input required name="code" maxlength="20" autocomplete="off" placeholder="e.g. A1B2C3D4"></label>
+          <button>Check in</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Event operations</h2></div>
+        <a class="rowlink" href="/organiser/event"><span>Announcements &amp; deadline</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink" href="/organiser/results"><span>Review coverage &amp; publication</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink" href="/certificates"><span>Certificate register</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </section>
+    </div>
+
+    <section class="panel" th:unless="${published}">
+      <div class="panel-head"><h2>Add a judge</h2><span class="pill">Common panel</span></div>
+      <p>Every panel member scores every current project revision before results can be published.</p>
+      <form class="form" method="post" action="/organiser/judges">
+        <input th:replace="~{fragments :: token}">
+        <th:block th:replace="~{fragments :: accountFields}"></th:block>
+        <button>Create judge account</button>
+      </form>
     </section>
-    <section class="panel"><h2>Event operations</h2><a class="rowlink" href="/organiser/event">Announcements &amp; deadline <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-      <a class="rowlink" href="/organiser/results">Review coverage &amp; publication <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-      <a class="rowlink" href="/certificates">Certificate register <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></section>
   </div>
-  <section class="panel" th:unless="${published}"><h2>Add a judge</h2><p>Every panel member scores every current project.</p>
-    <form class="form" method="post" action="/organiser/judges"><input th:replace="~{fragments :: token}"><th:block th:replace="~{fragments :: accountFields}"></th:block><button>Create judge account</button></form>
-  </section></div>
-  <section class="panel section-space"><div class="panel-head"><h2>Attendance roster</h2><a href="/organiser/roster.csv">Export CSV <svg th:replace="~{fragments :: icon('up')}"></svg></a></div>
-    <div class="tablewrap" th:unless="${roster.isEmpty()}"><table><thead><tr><th>Participant</th><th>Team</th><th>Attendance</th><th>Pass reference</th></tr></thead><tbody>
-      <tr th:each="person : ${roster}"><td th:text="${person.name}"></td><td th:text="${person.team ?: 'Solo'}"></td><td th:text="${person.checked == null ? 'Expected' : 'Checked in · ' + time.formatMillis(person.checked, 'dd MMM, HH:mm') + ' IST'}"></td><td class="mono" th:text="${person.pass}"></td></tr>
-    </tbody></table></div><p class="empty" th:if="${roster.isEmpty()}">Registered participants will appear here.</p>
+
+  <section class="panel section-space">
+    <div class="panel-head">
+      <h2>Attendance roster</h2>
+      <a class="btn secondary btn-sm" href="/organiser/roster.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Export CSV</a>
+    </div>
+    <div class="tablewrap" th:unless="${roster.isEmpty()}">
+      <table>
+        <thead>
+          <tr><th>Participant</th><th>Team</th><th>Attendance</th><th>Pass reference</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="person : ${roster}">
+            <td th:text="${person.name}"></td>
+            <td th:text="${person.team ?: 'Solo'}"></td>
+            <td>
+              <span class="pill" th:classappend="${person.checked != null ? 'pill-good' : ''}" th:text="${person.checked == null ? 'Expected' : 'Checked in · ' + time.formatMillis(person.checked, 'dd MMM, HH:mm') + ' IST'}"></span>
+            </td>
+            <td class="mono" th:text="${person.pass}"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" th:if="${roster.isEmpty()}">Registered participants will appear here.</p>
   </section>
 </th:block>

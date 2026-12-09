@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${title} · Invictus|">Invictus</title>
+  <script src="/appearance.js"></script>
+  <script defer src="/auth.js"></script>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body class="auth">
+<a class="skip" href="#main">Skip to content</a>
+<header class="auth-header">
+  <a th:replace="~{fragments :: brand}"></a>
+  <div class="auth-header-actions">
+    <fieldset th:replace="~{fragments :: appearance}"></fieldset>
+    <a class="auth-back" href="/" aria-label="Event overview" title="Event overview">
+      <span>Event overview</span><svg th:replace="~{fragments :: icon('up')}"></svg>
+    </a>
+  </div>
+</header>
+<main class="auth-main" id="main">
+  <div class="auth-grid">
+    <figure class="auth-art">
+      <div class="auth-art-visual" aria-hidden="true"></div>
+      <figcaption class="auth-art-caption">
+        <div class="auth-art-title">Campus <span>Hackathon</span></div>
+        <div class="auth-venue"><svg th:replace="~{fragments :: icon('pin')}"></svg> Innovation Lab · Hall B</div>
+      </figcaption>
+    </figure>
+    <section class="auth-panel" aria-labelledby="auth-title">
+      <div class="auth-content">
+        <div class="auth-heading">
+          <h1 id="auth-title" th:text="${template == 'login' ? 'Welcome back' : title}">Welcome back</h1>
+          <p th:text="${subtitle}"></p>
+        </div>
+        <p th:if="${authError}" class="auth-error" role="alert"><svg th:replace="~{fragments :: icon('alert')}"></svg><span th:text="${authError}"></span></p>
+        <th:block th:replace="~{__${template}__ :: content}"></th:block>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

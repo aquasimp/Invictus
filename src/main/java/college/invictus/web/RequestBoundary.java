@@ -3,10 +3,13 @@ package college.invictus.web;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RequestBoundary extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(

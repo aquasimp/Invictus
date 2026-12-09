@@ -2,6 +2,7 @@ package college.invictus.web;
 
 import college.invictus.data.Directory;
 import college.invictus.domain.Account;
+import college.invictus.domain.Participant;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.UUID;
@@ -60,17 +61,29 @@ public class Workspace {
     page.addObject("viewer", actor);
     page.addObject(
         "hasTeam",
-        actor instanceof college.invictus.domain.Participant
+        actor instanceof Participant
             && directory.member(actor.id()).teamId() != null);
     page.addObject("csrf", session.getAttribute("token"));
     page.addObject("time", time);
     page.addObject("flash", session.getAttribute("flash"));
-    session.removeAttribute("flash");
+    // Keep the flash message for the page the user will actually see.
+    if (!"preview".equals(request.getHeader("X-Invictus-Form"))) session.removeAttribute("flash");
     return page;
   }
 
   public void flash(String message) {
     request.getSession().setAttribute("flash", message);
+  }
+
+  ModelAndView authPage(String template, String title, String subtitle) {
+    var page = page(template, title, title, subtitle);
+    page.setViewName("auth");
+    return page;
+  }
+
+  static ModelAndView invalidAuth(ModelAndView page, String message) {
+    page.setStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    return page.addObject("authError", message);
   }
 
   public static ResponseEntity<Void> go(String path) {

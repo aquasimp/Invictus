@@ -1,9 +1,39 @@
-<th:block th:fragment="content"><section class="panel"><div class="panel-head"><h2>Team standings</h2><span class="pill" th:text="${published ? 'Final results' : 'Provisional'}"></span></div>
-  <div class="tablewrap" th:unless="${standings.isEmpty()}"><table><thead><tr><th>Rank</th><th>Team &amp; project</th><th>Score / 100</th><th>Reviews</th></tr></thead><tbody>
-    <tr th:each="row : ${standings}"><td class="rank" th:text="${row.rank == 0 ? '—' : row.rank}"></td>
-      <td><strong th:text="${row.entry.team}"></strong><small th:text="${row.entry.title}"></small></td>
-      <td th:text="${row.rank == 0 ? 'Pending' : #numbers.formatDecimal(row.entry.displayMean(),1,2,'POINT')}"></td>
-      <td th:text="|${row.entry.reviews.size()} / ${panel}|"></td></tr>
-  </tbody></table></div><p class="empty" th:if="${standings.isEmpty()}">Standings will appear after the first submission.</p>
-  <p>Equal weighted means are resolved by impact, then execution. Fully equal projects share a place.</p>
-</section><script th:unless="${published}" defer src="/live.js"></script></th:block>
+<th:block th:fragment="content">
+  <section class="panel standings" id="standings" th:attr="data-final=${published}">
+    <div class="panel-head">
+      <h2>Team standings</h2>
+      <span class="pill" th:classappend="${published ? 'pill-good' : 'pill-accent'}" th:text="${published ? 'Final results' : 'Provisional'}"></span>
+    </div>
+    <div class="tablewrap" th:unless="${standings.isEmpty()}">
+      <table>
+        <thead>
+          <tr><th>Rank</th><th>Team &amp; project</th><th>Score / 100</th><th>Reviews</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="row : ${standings}" th:attr="data-team=${row.entry.teamId}">
+            <td>
+              <span class="rank-badge" th:classappend="${row.rank == 1 ? 'rank-1' : (row.rank == 2 ? 'rank-2' : (row.rank == 3 ? 'rank-3' : ''))}" th:text="${row.rank == 0 ? '—' : '#' + row.rank}"></span>
+            </td>
+            <td>
+              <strong th:text="${row.entry.team}"></strong>
+              <small th:text="${row.entry.title}"></small>
+            </td>
+            <td>
+              <span class="score-cell" th:if="${row.rank > 0}">
+                <span th:text="${#numbers.formatDecimal(row.entry.displayMean(),1,2,'POINT')}"></span>
+                <progress class="meter meter-sm" aria-hidden="true" max="100" th:value="${row.entry.displayMean()}"></progress>
+              </span>
+              <span class="muted" th:if="${row.rank == 0}">Pending</span>
+            </td>
+            <td>
+              <span class="pill" th:classappend="${panel > 0 and row.entry.reviews.size() == panel ? 'pill-good' : ''}" th:text="|${row.entry.reviews.size()} / ${panel}|"></span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" th:if="${standings.isEmpty()}">Standings will appear after the first submission.</p>
+    <p class="section-space">Equal weighted means are resolved by impact (40%), then execution (40%). Fully equal projects share a place.</p>
+  </section>
+  <script th:unless="${published}" defer src="/live.js"></script>
+</th:block>

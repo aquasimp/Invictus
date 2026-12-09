@@ -37,6 +37,7 @@ public class OrganiserController {
             "Organiser desk",
             counts.checked() + " of " + counts.participants() + " participants checked in.")
         .addObject("published", events.event().published() != null)
+        .addObject("counts", counts)
         .addObject("roster", directory.roster());
   }
 

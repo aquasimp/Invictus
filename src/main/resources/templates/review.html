@@ -1,13 +1,46 @@
 <div th:fragment="content" class="columns">
-  <section class="panel"><span class="pill" th:text="${project.receipt()}"></span><h2 th:text="${project.title}"></h2><p class="prose" th:text="${project.pitch}"></p><a class="btn secondary" rel="noreferrer" th:href="${project.link}">Open project ↗</a>
-    <h3>Rubric anchors</h3><dl class="rubric"><dt>Impact · 40%</dt><dd>Value to the intended users.</dd><dt>Execution · 40%</dt><dd>How well the prototype works.</dd><dt>Originality · 20%</dt><dd>Distinctiveness of the approach.</dd></dl>
+  <section class="panel">
+    <div class="panel-head">
+      <span class="pill pill-mono pill-accent" th:text="${project.receipt()}"></span>
+      <a class="textlink" href="/judge">Back to judge queue</a>
+    </div>
+    <h2 th:text="${project.title}"></h2>
+    <p class="prose section-space" th:text="${project.pitch}"></p>
+    <div class="actions section-space">
+      <a class="btn secondary btn-sm" rel="noreferrer" th:href="${project.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+    </div>
+    <h3 class="section-space">Rubric anchors</h3>
+    <dl class="rubric">
+      <dt>Impact · 40%</dt><dd>Value and clarity of benefit to the intended users.</dd>
+      <dt>Execution · 40%</dt><dd>Technical quality and how reliably the prototype works.</dd>
+      <dt>Originality · 20%</dt><dd>Distinctiveness and creativity of the approach.</dd>
+    </dl>
     <p>Use 0 for no evidence, 5 for a partial demonstration and 10 for convincing evidence.</p>
-    <p><a class="textlink" href="/judge">← Back to judge queue</a></p>
   </section>
-  <section class="panel"><h2>Your scorecard</h2><form th:if="${editable}" class="form" method="post" th:action="|/judge/project/${project.id}|"><input th:replace="~{fragments :: token}">
-    <label class="field">Impact · 40%<input name="impact" required type="number" min="0" max="10" th:value="${score?.impact}"></label>
-    <label class="field">Execution · 40%<input name="execution" required type="number" min="0" max="10" th:value="${score?.execution}"></label>
-    <label class="field">Originality · 20%<input name="originality" required type="number" min="0" max="10" th:value="${score?.originality}"></label>
-    <label class="field">Evidence and feedback<textarea name="feedback" required maxlength="600" th:text="${score?.feedback}"></textarea></label><button>Save scorecard</button>
-  </form><th:block th:unless="${editable}"><p>Scoring is closed for this revision.</p><div th:if="${score != null}"><strong th:text="|Your score: ${score.weighted()} / 100|"></strong><p th:text="${score.feedback}"></p></div></th:block></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Your scorecard</h2>
+      <span class="pill" th:classappend="${editable ? 'pill-accent' : ''}" th:text="${editable ? 'Editable' : 'Read-only'}"></span>
+    </div>
+    <form th:if="${editable}" class="form scorecard" method="post" th:action="|/judge/project/${project.id}|">
+      <input th:replace="~{fragments :: token}">
+      <label class="field">Impact · 40%<input name="impact" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.impact}"></label>
+      <label class="field">Execution · 40%<input name="execution" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.execution}"></label>
+      <label class="field">Originality · 20%<input name="originality" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.originality}"></label>
+      <label class="field">Evidence and feedback<textarea name="feedback" required maxlength="600" th:text="${score?.feedback}" placeholder="Note strengths, gaps, and what you observed in the demonstration."></textarea></label>
+      <div class="score-meter">
+        <output id="weighted" aria-live="polite"></output>
+        <progress id="score-progress" class="meter" aria-label="Weighted score" max="100" value="0"></progress>
+      </div>
+      <button>Save scorecard</button>
+    </form>
+    <th:block th:unless="${editable}">
+      <p class="alert-box warn-box">Scoring is closed for this revision.</p>
+      <div class="section-space" th:if="${score != null}">
+        <strong th:text="|Your score: ${score.weighted()} / 100|"></strong>
+        <p class="prose" th:text="${score.feedback}"></p>
+      </div>
+    </th:block>
+  </section>
 </div>

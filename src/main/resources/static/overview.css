@@ -1,0 +1,172 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--feature-edge);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 72% 42%, var(--feature-glow), var(--feature-bg) 56%, var(--feature-shade));
+  color: var(--feature-ink);
+  box-shadow: var(--shadow-hero), inset 0 1px var(--rim);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/invictus-champagne.webp") right -20px center / clamp(460px, 53vw, 740px) auto no-repeat;
+  mask-image: linear-gradient(90deg, transparent 32%, #000 65%);
+  filter: var(--art-filter);
+}
+.hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr);
+  align-items: center;
+  gap: clamp(24px, 3vw, 48px);
+  padding: clamp(26px, 4vw, 58px);
+}
+.hero-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--feature-edge);
+  border-radius: 999px;
+  background: var(--feature-glass);
+  color: var(--feature-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.hero-phase::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--feature-accent);
+}
+.hero-phase.phase-live::before {
+  background: var(--good);
+  box-shadow: 0 0 0 3px var(--good-border);
+}
+
+.hero h1 {
+  margin: 16px 0 15px;
+  font: 710 clamp(42px, 5.8vw, 88px)/.95 var(--font-display);
+  letter-spacing: -.055em;
+}
+.hero h1 span {
+  display: block;
+  color: var(--feature-accent);
+}
+.hero-lead {
+  max-width: 40ch;
+  margin: 0 0 24px;
+  color: var(--feature-muted);
+  font-size: 15px;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hero-action, .hero-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.hero-action {
+  background: linear-gradient(180deg, var(--action-sheen), transparent 85%), var(--action);
+  color: var(--on-action);
+  box-shadow: var(--shadow-xs);
+}
+.hero-action:hover { background-color: var(--action-hover); }
+.hero-action .icon { width: 16px; height: 16px; transition: transform .16s ease; }
+.hero-action:hover .icon { transform: translateX(3px); }
+.hero-ghost {
+  background: var(--feature-glass);
+  border-color: var(--feature-edge);
+  color: var(--feature-ink);
+  backdrop-filter: blur(8px);
+}
+.hero-ghost:hover { background: var(--surface); }
+
+/* The exact deadline stays visible while the timer counts down. */
+.hero-card {
+  min-width: 0;
+  padding: clamp(18px, 2.4vw, 32px);
+  border: 1px solid var(--feature-edge);
+  border-radius: 24px;
+  background: var(--feature-glass);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-md);
+}
+.hero-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--feature-ink);
+  font: 600 14px/1.4 var(--font-sans);
+}
+.hero-card-title .icon { width: 17px; height: 17px; color: var(--feature-accent); }
+.countdown-fallback {
+  margin: 0 0 15px;
+  font: 650 clamp(23px, 2.4vw, 36px)/1.12 var(--font-display);
+}
+.countdown-grid:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 17px;
+  padding: 10px 0;
+  border: 1px solid var(--feature-edge);
+  border-radius: 14px;
+  background: var(--feature-inset);
+}
+.countdown-cell {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.countdown-cell:not([hidden]) + .countdown-cell { border-left: 1px solid var(--feature-edge); }
+.countdown-cell strong {
+  display: block;
+  font: 630 clamp(24px, 3.6vw, 39px)/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+}
+.countdown-cell small { margin-top: 5px; color: var(--feature-muted); font-size: 10.5px; }
+
+.hero-details { display: grid; gap: 12px; margin: 0; }
+.hero-detail { position: relative; padding-left: 26px; }
+.hero-detail .icon { position: absolute; left: 0; top: 4px; width: 16px; height: 16px; color: var(--feature-accent); }
+.hero-detail dt { color: var(--feature-muted); font-size: 11px; }
+.hero-detail dd { margin: 1px 0 0; color: var(--feature-ink); font-size: 12.5px; font-weight: 620; }
+
+@media (min-width: 761px) and (max-width: 1040px) {
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-card { max-width: 480px; }
+}
+
+@media (max-width: 760px) {
+  .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px; }
+  .hero::before {
+    background-position: right -55px top -60px;
+    background-size: min(380px, 96%) auto;
+    mask-image: linear-gradient(90deg, transparent 42%, #000 100%);
+  }
+  .hero h1 { font-size: clamp(41px, 9.4vw, 66px); }
+  .hero-lead { margin-bottom: 18px; }
+}
+
+@media (max-width: 360px) {
+  .hero-inner { padding: 17px; }
+  .hero-actions { gap: 6px; }
+  .hero-action, .hero-ghost { padding-inline: 10px; font-size: 12px; }
+}

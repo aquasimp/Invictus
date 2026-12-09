@@ -1,1 +1,9 @@
-<section th:fragment="content" class="panel narrow"><a class="btn secondary" th:href="${viewer == null ? '/login' : viewer.deskPath()}" th:text="${viewer == null ? 'Go to sign in' : 'Return to my workspace'}"></a></section>
+<section th:fragment="content" class="panel narrow centered">
+  <div class="alert-box">
+    <svg th:replace="~{fragments :: icon('alert')}"></svg>
+    <span>Review the message above and return to your workspace to continue.</span>
+  </div>
+  <div class="actions section-space">
+    <a class="btn secondary" th:href="${viewer == null ? '/login' : viewer.deskPath()}" th:text="${viewer == null ? 'Go to sign in' : 'Return to my workspace'}"></a>
+  </div>
+</section>

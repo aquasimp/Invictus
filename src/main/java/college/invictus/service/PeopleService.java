@@ -1,10 +1,15 @@
 package college.invictus.service;
 
 import college.invictus.data.Directory;
-import college.invictus.domain.*;
+import college.invictus.domain.Account;
+import college.invictus.domain.EventRuleException;
+import college.invictus.domain.Organiser;
+import college.invictus.domain.Participant;
+import college.invictus.domain.Rules;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -34,14 +39,62 @@ public class PeopleService {
 
   public Account signIn(String email, String password) {
     var account = people.byEmail(Rules.email(email));
-    if (account.isPresent()
-        && password.getBytes(StandardCharsets.UTF_8).length <= 72
-        && encoder.matches(
-            password,
-            db.queryForObject(
-                "select pass_hash from account where id=?", String.class, account.get().id())))
-      return account.get();
+    if (account.isPresent() && password.getBytes(StandardCharsets.UTF_8).length <= 72) {
+      String hash =
+          db.queryForObject("select pass_hash from account where id=?", String.class, account.get().id());
+      if (hash != null && encoder.matches(password, hash)) return account.get();
+    }
     throw new EventRuleException("Check your email address and password.");
+  }
+
+  @Transactional
+  public Optional<Participant> signInWithGoogle(String subject, String email, String name) {
+    subject = Rules.text(subject, "Google account reference", 255);
+    gate.locked();
+    var linked = people.byGoogleSubject(subject);
+    if (linked.isPresent()) return Optional.of(googleParticipant(linked.get()));
+
+    email = Rules.email(email);
+    var existing = people.byEmail(email);
+    if (existing.isPresent()) {
+      var account = googleParticipant(existing.get());
+      String current = db.queryForObject(
+          "select google_subject from account where id=?", String.class, account.id());
+      if (current != null)
+        throw new EventRuleException("Use the Google account already linked to this email.");
+      // An email match still needs the participant's Invictus password.
+      return Optional.empty();
+    }
+
+    gate.accepting();
+    String displayName = googleDisplayName(name, email);
+    return Optional.of((Participant) insert(displayName, email, null, "", "PARTICIPANT", subject));
+  }
+
+  @Transactional
+  public Participant linkGoogle(String subject, String email, String password) {
+    subject = Rules.text(subject, "Google account reference", 255);
+    var account = googleParticipant(signIn(email, password));
+    gate.locked();
+    if (people.byGoogleSubject(subject).isPresent()
+        || db.update("update account set google_subject=? where id=? and google_subject is null",
+            subject, account.id()) != 1)
+      throw new EventRuleException("A Google account is already linked. Sign in with your usual method.");
+    return account;
+  }
+
+  private Participant googleParticipant(Account account) {
+    if (account instanceof Participant participant) return participant;
+    throw new EventRuleException("Organisers and judges sign in with their Invictus email and password.");
+  }
+
+  private String googleDisplayName(String name, String email) {
+    String display = name == null ? "" : name.replaceAll("[\\p{Cntrl}\\s]+", " ").strip();
+    if (display.isEmpty()) display = email.substring(0, email.indexOf('@'));
+    if (display.length() <= 80) return display;
+    // Avoid cutting an emoji or another supplementary character in half.
+    int end = Character.isHighSurrogate(display.charAt(79)) ? 79 : 80;
+    return display.substring(0, end);
   }
 
   @Transactional
@@ -67,17 +120,23 @@ public class PeopleService {
           "Use a password of at least 10 characters and at most 72 UTF-8 bytes.");
     if (people.byEmail(email).isPresent())
       throw new EventRuleException("This email address is already registered.");
+    return insert(name, email, encoder.encode(password), skills, role, null);
+  }
+
+  private Account insert(
+      String name, String email, String hash, String skills, String role, String googleSubject) {
     String code =
         UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
     db.update(
-        "insert into account(display_name,email,pass_hash,role,skills,pass_code)"
-            + " values(?,?,?,?,?,?)",
+        "insert into account(display_name,email,pass_hash,role,skills,pass_code,google_subject)"
+            + " values(?,?,?,?,?,?,?)",
         name,
         email,
-        encoder.encode(password),
+        hash,
         role,
         skills,
-        code);
+        code,
+        googleSubject);
     return people.byEmail(email).orElseThrow();
   }
 

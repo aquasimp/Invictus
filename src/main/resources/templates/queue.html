@@ -1,3 +1,24 @@
-<section th:fragment="content" class="panel narrow"><h2>Assigned projects</h2><p th:if="${projects.isEmpty()}">No projects submitted yet.</p>
-  <a class="rowlink" th:each="p : ${projects}" th:href="|/judge/project/${p.id}|"><div><strong th:text="${p.title}"></strong><small th:text="|${p.team} · ${p.receipt()}|"></small></div><span class="pill" th:text="${scored.contains(p.id) ? 'Scored' : 'To review'}"></span></a>
-</section>
+<th:block th:fragment="content">
+  <section class="panel narrow centered">
+    <div class="panel-head">
+      <h2>Assigned projects</h2>
+      <span class="pill" th:classappend="${projects.size() > 0 and completedCount == projects.size() ? 'pill-good' : 'pill-accent'}" th:text="|${completedCount} / ${projects.size()} scored|"></span>
+    </div>
+    <progress class="meter" aria-label="Projects scored"
+              th:classappend="${projects.size() > 0 and completedCount == projects.size() ? 'meter-good' : ''}"
+              th:value="${completedCount}" th:max="${projects.size() > 0 ? projects.size() : 1}"></progress>
+    <p class="empty section-space" th:if="${projects.isEmpty()}">No projects submitted yet.</p>
+    <div class="section-space" th:unless="${projects.isEmpty()}">
+      <a class="rowlink" th:each="p : ${projects}" th:href="|/judge/project/${p.id}|">
+        <div>
+          <strong th:text="${p.title}"></strong>
+          <small th:text="|${p.team} · ${p.receipt()}|"></small>
+        </div>
+        <span class="queue-action">
+          <span class="pill" th:classappend="${scored.contains(p.id) ? 'pill-good' : 'pill-warn'}" th:text="${scored.contains(p.id) ? 'Scored' : 'To review'}"></span>
+          <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+        </span>
+      </a>
+    </div>
+  </section>
+</th:block>

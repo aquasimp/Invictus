@@ -1,1 +1,17 @@
-<section th:fragment="content" class="panel narrow"><th:block th:replace="~{fragments :: notices}"></th:block></section>
+<div th:fragment="content" class="columns">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Organiser feed</h2>
+      <span class="pill" th:text="|${notices.size()} updates|"></span>
+    </div>
+    <th:block th:replace="~{fragments :: notices}"></th:block>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Event desk</h2></div>
+    <p>All official announcements, venue updates, and deadline changes are logged here in chronological order with India Standard Time timestamps.</p>
+    <div class="actions section-space">
+      <a class="btn secondary btn-sm" href="/schedule">View schedule</a>
+      <a class="btn secondary btn-sm" href="/projects">Project gallery</a>
+    </div>
+  </section>
+</div>

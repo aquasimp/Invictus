@@ -1,6 +1,6 @@
 # Invictus
 
-A Java application for running a college hackathon from registration to final certificate. Each team submits a timestamped revision. Judges review that exact revision, and the organiser can see who still owes a scorecard before publishing the results.
+A Java 21 and Spring Boot application for running a college hackathon from QR check-in to final certificates. Each team submits a timestamped revision. Judges review that exact revision, and the organiser can see who still owes a scorecard before publishing the results.
 
 ![Invictus event overview, showing attendance, submissions and the event schedule](docs/overview.png)
 
@@ -14,7 +14,7 @@ Install JDK 21. The Maven wrapper downloads the build tools and dependencies on 
 ./mvnw spring-boot:run
 ```
 
-On Windows PowerShell, run `.\mvnw.cmd spring-boot:run`. Open [Invictus](http://localhost:8080), select **Sign in** and choose a demo role. The first startup seeds an open event with teams, solo participants and partially reviewed projects. The H2 file keeps the event between restarts.
+On Windows PowerShell, run `.\mvnw.cmd spring-boot:run`. Open [Invictus](http://localhost:8080), select **Sign in**, then open **Explore the demo** and choose a role. The first startup seeds an open event with teams, solo participants and partially reviewed projects. The H2 file keeps the event between restarts.
 
 ## Rehearse the event
 
@@ -36,12 +36,39 @@ When two teams have the same weighted mean, mean impact and then mean execution 
 | `INVICTUS_DB_PASSWORD` | Optional H2 database password. |
 | `INVICTUS_DEMO` | Defaults to `true`. Set to `false` for a private event. |
 | `INVICTUS_ORGANISER_PASSWORD` | For a new private database, set a passphrase of at least 12 characters and sign in as `organiser@invictus.test`. |
+| `INVICTUS_GOOGLE_CLIENT_ID` | OAuth client ID for a Google Web application. |
+| `INVICTUS_GOOGLE_CLIENT_SECRET` | OAuth client secret. Set both Google credentials to enable the button. |
+| `INVICTUS_GOOGLE_REDIRECT_URI` | Defaults to `http://localhost:8080/login/oauth2/code/google` and follows `PORT`. For hosting, use the public HTTPS URL with the same callback path. |
+| `INVICTUS_SECURE_COOKIES` | Set to `true` when the public site uses HTTPS. Defaults to `false` for local HTTP. |
 
 Run `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). The executable is `target/invictus-1.0.0.jar`. Tests cover team capacity under contention, cutoff timing, judge coverage, publication, exports and the HTTP journey. [CI workflow](.github/workflows/verify.yml)
+
+### Enable Google sign-in
+
+Create a **Web application** OAuth client in Google Auth Platform. Register `http://localhost:8080/login/oauth2/code/google` as an authorised redirect URI for local testing, then supply the client ID and secret as environment variables before starting Invictus. If your Google app is in testing mode, add the Google accounts you plan to use as test users. The redirect URI must match the application's configured URL exactly. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
+
+The login page displays **Continue with Google** even before setup. It becomes clickable once both OAuth credentials are set and the server restarts.
+
+First-time Google users can register as participants while submissions are open. Existing participants with the same email confirm their Invictus password once to link accounts. Organisers and judges use their assigned Invictus credentials. Returning Google participants can sign in after registration closes.
+
+### Theme selector
+
+Invictus renders reusable UI with Thymeleaf fragments in `src/main/resources/templates/fragments.html`. Shared styles are in `src/main/resources/static/style.css`, and `appearance.js` stores the selection and follows the device theme in System mode. The glass selector uses native radios and has no npm dependencies. Browsers that support the View Transition API crossfade the page when the palette changes. Reduced-motion settings switch the theme immediately.
+
+<details>
+<summary>Using the original selector in a separate React app</summary>
+
+To use the original TSX component in a separate frontend, run `npx shadcn@latest init -t vite` and follow the prompts for the Vite React and TypeScript template. The template sets up Tailwind. In an existing Vite React TypeScript app, install `tailwindcss` and `@tailwindcss/vite`, add the Tailwind plugin to `vite.config.ts`, and import Tailwind from `src/index.css` before running `npx shadcn@latest init`. [shadcn Vite setup and alias configuration](https://ui.shadcn.com/docs/installation/vite)
+
+Run `npm install styled-components` in that frontend for the supplied TSX. With `@` mapped to `src`, place `glass-radio-group.tsx` in `src/components/ui`. That folder matches the `@/components/ui/glass-radio-group` import and the shadcn UI alias. The style entry point is `src/index.css` in the Vite template and is configured in `components.json`.
+
+</details>
 
 ## The Java design
 
 Spring MVC controllers build view models for Thymeleaf. Services own transactions and call JDBC repositories. `EventGate` locks the single event row before a mutation so a concurrent check-in, revision or publication sees a consistent event state. Export classes generate QR passes, CSV, PDF and MIME email drafts.
+
+Password sign-in and registration live in `AccountController`. `GoogleOAuthConfiguration` handles the provider exchange and `GoogleAccountController` handles the return to Invictus and password confirmation for existing accounts. Shared UI styles live in `style.css`. The sign-in layout uses `auth.css`, and the event overview loads its own `overview.css` and `countdown.js`.
 
 ### Class diagram
 

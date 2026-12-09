@@ -1,5 +1,20 @@
-<div th:fragment="content" class="grid"><section class="card" th:each="p : ${projects}">
-  <span class="pill" th:text="${p.team}"></span><h3 th:text="${p.title}"></h3><p class="prose" th:text="${p.pitch}"></p>
-  <a class="textlink" rel="noreferrer" th:href="${p.link}">Project link <svg th:replace="~{fragments :: icon('up')}"></svg></a>
-  <small class="receipt" th:text="|${p.receipt()} · ${time.format(p.received, 'dd MMM, HH:mm')} IST|"></small>
-</section><p class="empty" th:if="${projects.isEmpty()}">Submitted projects will appear here.</p></div>
+<th:block th:fragment="content">
+  <div class="grid" th:unless="${projects.isEmpty()}">
+    <section class="card card-hover" th:each="p : ${projects}">
+      <div class="spread">
+        <span class="pill pill-accent" th:text="${p.team}"></span>
+        <span class="pill pill-mono" th:text="${p.receipt()}"></span>
+      </div>
+      <h3 th:text="${p.title}"></h3>
+      <p class="prose" th:text="${p.pitch}"></p>
+      <div class="team-meta">
+        <small class="receipt" th:text="|${time.format(p.received, 'dd MMM · HH:mm')} IST|"></small>
+        <a class="btn secondary btn-sm" rel="noreferrer" th:href="${p.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      </div>
+    </section>
+  </div>
+  <section class="panel narrow" th:if="${projects.isEmpty()}">
+    <h2>No submissions yet</h2>
+    <p class="empty">Submitted projects will appear here as soon as teams log their first revision.</p>
+  </section>
+</th:block>

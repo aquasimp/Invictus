@@ -42,6 +42,11 @@ public class Directory {
         .findFirst();
   }
 
+  public Optional<Account> byGoogleSubject(String subject) {
+    return db.query("select * from account where google_subject=?", this::account, subject).stream()
+        .findFirst();
+  }
+
   private Account account(ResultSet rs, int row) throws SQLException {
     long id = rs.getLong("id");
     String name = rs.getString("display_name"), email = rs.getString("email");

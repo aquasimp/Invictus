@@ -27,7 +27,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.datasource.url=jdbc:h2:mem:invictusWebFlow", "invictus.demo=true"})
+    properties = {
+      "spring.datasource.url=jdbc:h2:mem:invictusWebFlow",
+      "invictus.demo=true",
+      "invictus.google.client-id=",
+      "invictus.google.client-secret="
+    })
 class WebFlowTest {
   private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
   private static final Pattern VERIFY_LINK = Pattern.compile("/verify\\?code=([A-Z0-9]+)");
@@ -72,6 +77,9 @@ class WebFlowTest {
       assertThat(res.headers().firstValue("Content-Security-Policy")).isPresent();
     }
 
+    assertThat(get(client, base, "/login").body())
+        .contains("Continue with Google", "disabled", "Google sign-in needs server setup.")
+        .doesNotContain("href=\"/oauth2/authorization/google\"");
     assertThat(get(client, base, "/verify?code=MISSING").statusCode()).isEqualTo(404);
     assertThat(get(client, base, "/verify").statusCode()).isEqualTo(404);
 

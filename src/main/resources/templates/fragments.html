@@ -1,18 +1,61 @@
 <th:block xmlns:th="http://www.thymeleaf.org">
-<svg th:fragment="icon(name)" class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><use th:href="|/icons.svg#${name}|"></use></svg>
+<svg th:fragment="icon(name)" class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use th:href="|/icons.svg#${name}|"></use></svg>
 <a th:fragment="nav(path, symbol, label)" class="nav" th:classappend="${section == label ? 'selected' : ''}" th:attr="aria-current=${section == label ? 'page' : null}" th:href="${path}">
   <svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span>
 </a>
 <input th:fragment="token" type="hidden" name="_csrf" th:value="${csrf}">
+<a th:fragment="brand" class="brand" href="/" aria-label="Invictus overview">
+  <img class="brandmark" src="/mark.svg" alt="" width="36" height="36">
+  <span>Invictus</span>
+</a>
+<fieldset th:fragment="appearance" class="theme-switch" hidden>
+  <legend class="sr-only">Colour theme</legend>
+  <div class="theme-options">
+    <input type="radio" name="theme" id="theme-system" value="system" checked>
+    <label for="theme-system" title="System"><svg th:replace="~{fragments :: icon('monitor')}"></svg><span>System</span></label>
+    <input type="radio" name="theme" id="theme-light" value="light">
+    <label for="theme-light" title="Light"><svg th:replace="~{fragments :: icon('sun')}"></svg><span>Light</span></label>
+    <input type="radio" name="theme" id="theme-dark" value="dark">
+    <label for="theme-dark" title="Dark"><svg th:replace="~{fragments :: icon('moon')}"></svg><span>Dark</span></label>
+    <span class="theme-glider" aria-hidden="true"></span>
+  </div>
+</fieldset>
+<div th:fragment="googleButton" class="google-option">
+  <a th:if="${googleEnabled}" class="google-button" href="/oauth2/authorization/google">
+    <img src="/google-g.png" alt="" width="18" height="18"> Continue with Google
+  </a>
+  <th:block th:unless="${googleEnabled}">
+    <button class="google-button" type="button" aria-describedby="google-status" disabled>
+      <img src="/google-g.png" alt="" width="18" height="18"> Continue with Google
+    </button>
+    <p id="google-status" class="google-status">Google sign-in needs server setup.</p>
+  </th:block>
+</div>
+<div th:fragment="authPassword(mode)" class="field">
+  <label for="auth-password" th:text="${mode == 'new-password' ? 'Password (10 or more characters)' : 'Password'}"></label>
+  <div class="password-field">
+    <input id="auth-password" type="password" name="password" required maxlength="72"
+           th:attr="minlength=${mode == 'new-password' ? 10 : null},autocomplete=${mode}"
+           th:placeholder="${mode == 'new-password' ? 'At least 10 characters' : 'Your password'}">
+    <button type="button" class="password-toggle" aria-controls="auth-password" aria-label="Show password" hidden>
+      <svg th:replace="~{fragments :: icon('eye')}"></svg>
+      <svg th:replace="~{fragments :: icon('eye-off')}"></svg>
+    </button>
+  </div>
+</div>
 <th:block th:fragment="accountFields">
-  <label class="field">Display name<input required name="name" maxlength="80" autocomplete="name"></label>
-  <label class="field">Email<input required type="email" name="email" maxlength="180" autocomplete="email"></label>
-  <label class="field">Password (10 or more characters)<input required type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password"></label>
+  <label class="field">Display name<input required name="name" maxlength="80" autocomplete="name" placeholder="Full name"></label>
+  <label class="field">Email<input required type="email" name="email" maxlength="180" autocomplete="email" placeholder="you@college.edu"></label>
+  <label class="field">Password (10 or more characters)<input required type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"></label>
 </th:block>
-<div th:fragment="stat(symbol, color, value, label)" class="stat"><span class="tile" th:classappend="${color}"><svg th:replace="~{fragments :: icon(${symbol})}"></svg></span><div><strong th:text="${value}"></strong><span th:text="${label}"></span></div></div>
+<div th:fragment="stat(symbol, color, value, label)" class="stat">
+  <span class="tile" th:classappend="${color}"><svg th:replace="~{fragments :: icon(${symbol})}"></svg></span>
+  <div><strong th:text="${value}"></strong><span th:text="${label}"></span></div>
+</div>
 <div th:fragment="step(state, label, detail, badge)" class="step" th:classappend="${state}">
   <i><th:block th:if="${state == 'done'}"><svg th:replace="~{fragments :: icon('check')}"></svg></th:block></i>
-  <div><strong th:text="${label}"></strong><small th:text="${detail}"></small></div><span class="stepbadge" th:text="${badge}"></span>
+  <div><strong th:text="${label}"></strong><small th:text="${detail}"></small></div>
+  <span class="stepbadge" th:text="${badge}"></span>
 </div>
 <div th:fragment="timeline" class="timeline">
   <div th:replace="~{fragments :: step('done','Check-in opens',|${time.format(event.opens, 'dd MMM · h:mm a')} IST|,'Complete')}"></div>
@@ -22,9 +65,19 @@
 </div>
 <th:block th:fragment="notices">
   <article class="notice" th:each="item : ${notices}">
-    <div class="notice-meta"><span class="tag" th:text="${item.category}"></span><time th:text="${time.format(item.posted,'dd MMM · h:mm a')}"></time></div>
-    <h3 th:text="${item.title}"></h3><p class="prose" th:text="${item.body}"></p>
+    <div class="notice-meta">
+      <span class="tag" th:text="${item.category}"></span>
+      <time th:text="${time.format(item.posted,'dd MMM · h:mm a')}"></time>
+    </div>
+    <h3 th:text="${item.title}"></h3>
+    <p class="prose" th:text="${item.body}"></p>
   </article>
   <p class="empty" th:if="${notices.isEmpty()}">The organising desk has not posted an update yet.</p>
 </th:block>
+<div class="stats" th:fragment="eventCounts">
+  <div th:replace="~{fragments :: stat('teams', 'accent', ${counts.participants}, 'Participants')}"></div>
+  <div th:replace="~{fragments :: stat('flag', 'teams', ${counts.teams}, 'Teams formed')}"></div>
+  <div th:replace="~{fragments :: stat('pass', 'emerald', ${counts.checked}, 'Checked in')}"></div>
+  <div th:replace="~{fragments :: stat('projects', 'sage', ${counts.projects}, 'Projects submitted')}"></div>
+</div>
 </th:block>

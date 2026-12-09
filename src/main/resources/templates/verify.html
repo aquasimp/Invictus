@@ -1,7 +1,21 @@
-<section th:fragment="content" class="panel narrow">
-  <th:block th:if="${credential != null}"><span class="pill">Verified</span><h2 th:text="${credential.holder}"></h2><p th:text="|${credential.team} · ${credential.project}|"></p>
-    <p th:text="|Final rank #${credential.rank} · Issued ${time.format(credential.issued, 'dd MMM yyyy')}|"></p><small class="mono" th:text="${credential.code}"></small></th:block>
-  <th:block th:if="${credential == null}"><h2>No matching certificate</h2><p>Check the reference on your PDF and try again.</p>
-    <form class="form" method="get" action="/verify"><label class="field">Certificate reference<input required name="code" maxlength="40"></label><button>Verify certificate</button></form>
-  </th:block><p><a class="textlink" href="/certificates">Back to certificates →</a></p>
+<section th:fragment="content" class="panel narrow centered" th:classappend="${credential != null ? 'verify-card' : ''}">
+  <th:block th:if="${credential != null}">
+    <span class="verify-seal"><svg th:replace="~{fragments :: icon('shield')}"></svg> Verified</span>
+    <h2 class="section-space" th:text="${credential.holder}"></h2>
+    <p th:text="|${credential.team} · ${credential.project}|"></p>
+    <div class="actions section-space">
+      <span class="pill pill-accent" th:text="|Final rank #${credential.rank}|"></span>
+      <span class="pill" th:text="|Issued ${time.format(credential.issued, 'dd MMM yyyy')}|"></span>
+      <span class="pill pill-mono" th:text="${credential.code}"></span>
+    </div>
+  </th:block>
+  <th:block th:if="${credential == null}">
+    <h2>No matching certificate</h2>
+    <p>Check the reference code on your PDF and try again.</p>
+    <form class="form" method="get" action="/verify">
+      <label class="field">Certificate reference<input required name="code" maxlength="40" placeholder="Enter credential reference"></label>
+      <button>Verify certificate</button>
+    </form>
+  </th:block>
+  <p class="section-space"><a class="textlink" href="/certificates">Back to certificates <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></p>
 </section>

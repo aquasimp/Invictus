@@ -1,16 +1,27 @@
-<div th:fragment="content" class="columns">
-  <section class="panel"><h2>Account sign in</h2>
-    <form class="form" method="post" action="/login"><input th:replace="~{fragments :: token}">
-      <label class="field">Email<input name="email" type="email" required autocomplete="username" maxlength="180"></label>
-      <label class="field">Password<input name="password" type="password" required autocomplete="current-password" maxlength="72"></label>
-      <button>Sign in</button>
-    </form><p>New participant? <a class="textlink" href="/register">Create an account →</a></p>
-  </section>
-  <section class="panel" th:if="${demo}"><h2>Demo access</h2><p>Choose a role to explore the seeded event.</p>
-    <div th:replace="~{login :: role('organiser','Organiser','Run check-in, manage deadlines and publish results.')}"></div>
-    <div th:replace="~{login :: role('participant','Participant','See your team, submit a project and collect your pass.')}"></div>
-    <div th:replace="~{login :: role('judge','Judge','Review current projects and record rubric scores.')}"></div>
-    <div th:replace="~{login :: role('judge2','Second judge','Complete the same panel as a second reviewer.')}"></div>
-  </section>
-</div>
-<div th:fragment="role(alias, label, description)" class="demo-row"><div><strong th:text="${label}"></strong><small th:text="${description}"></small></div><form method="post" action="/demo"><input th:replace="~{fragments :: token}"><input type="hidden" name="alias" th:value="${alias}"><button th:text="|Enter as ${label}|"></button></form></div>
+<th:block th:fragment="content">
+  <div th:replace="~{fragments :: googleButton}"></div>
+  <div class="auth-divider"><span>or sign in with email</span></div>
+  <form class="form auth-form" method="post" action="/login">
+    <input th:replace="~{fragments :: token}">
+    <label class="field">Email address
+      <input name="email" type="email" required autocomplete="username" maxlength="180" placeholder="you@college.edu" th:value="${emailValue}">
+    </label>
+    <div th:replace="~{fragments :: authPassword('current-password')}"></div>
+    <button class="auth-submit">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
+  </form>
+  <p class="auth-switch">New to Invictus? <a href="/register">Create an account</a></p>
+  <details class="demo-access" th:if="${demo}">
+    <summary><svg th:replace="~{fragments :: icon('spark')}"></svg> Explore the demo <svg th:replace="~{fragments :: icon('chevron')}"></svg></summary>
+    <div class="demo-choices">
+      <form th:replace="~{login :: role('participant','Participant','pass')}"></form>
+      <form th:replace="~{login :: role('organiser','Organiser','settings')}"></form>
+      <form th:replace="~{login :: role('judge','Judge','check')}"></form>
+      <form th:replace="~{login :: role('judge2','Second judge','check')}"></form>
+    </div>
+  </details>
+</th:block>
+<form th:fragment="role(alias, label, symbol)" method="post" action="/demo">
+  <input th:replace="~{fragments :: token}">
+  <input type="hidden" name="alias" th:value="${alias}">
+  <button class="secondary"><svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span></button>
+</form>

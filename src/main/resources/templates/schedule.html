@@ -1,1 +1,24 @@
-<section th:fragment="content" class="panel narrow"><div th:replace="~{fragments :: timeline}"></div></section>
+<div th:fragment="content" class="columns">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Milestones</h2>
+      <span class="pill" th:classappend="${event.published != null ? 'pill-good' : (open ? 'pill-accent' : 'pill-warn')}" th:text="${event.published != null ? 'Published' : (open ? 'Sprint live' : 'Judging')}"></span>
+    </div>
+    <div th:replace="~{fragments :: timeline}"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Event logistics</h2></div>
+    <dl class="rubric">
+      <dt>Venue</dt>
+      <dd>Innovation Lab, Hall B · Check-in opens at the main desk with your participant QR pass.</dd>
+      <dt>Submission cutoff</dt>
+      <dd th:text="|${time.format(event.deadline, 'dd MMM yyyy · HH:mm:ss')} IST|"></dd>
+      <dt>Judging rubric</dt>
+      <dd>Common panel scoring across Impact (40%), Execution (40%), and Originality (20%).</dd>
+    </dl>
+    <div class="actions">
+      <a class="btn secondary btn-sm" href="/announcements">Announcements</a>
+      <a class="btn secondary btn-sm" href="/leaderboard">Leaderboard</a>
+    </div>
+  </section>
+</div>

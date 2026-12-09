@@ -30,13 +30,15 @@ public class ParticipantController {
   @GetMapping("/participant")
   public ModelAndView participant() {
     var person = ws.require(Participant.class);
+    var event = events.event();
     return ws.page(
             "participant",
             person.deskLabel(),
             "My workspace",
             "Your team, project and check-in pass.")
         .addObject("member", directory.member(person.id()))
-        .addObject("open", events.event().acceptingAt(clock.instant()));
+        .addObject("event", event)
+        .addObject("open", event.acceptingAt(clock.instant()));
   }
 
   @GetMapping(value = "/participant/pass.png", produces = "image/png")
