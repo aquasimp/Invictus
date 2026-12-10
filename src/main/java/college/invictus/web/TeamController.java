@@ -65,6 +65,9 @@ public class TeamController {
     var page = ws.page("team-folder", "Teams", folder.name(), null)
         .addObject("folder", folder)
         .addObject("ownTeam", ownTeam)
+        .addObject("canShare", ownTeam && folder.hasRoom() && open)
+        .addObject("canRegisterForTeam", own == null && folder.hasRoom() && open
+            && (actor == null || actor instanceof Participant))
         .addObject("canJoin", own != null && own.teamId() == null && folder.hasRoom() && open)
         .addObject("canLeave", ownTeam && !folder.submitted() && open);
     // The public page never queries or receives a staff roster.
@@ -99,8 +102,9 @@ public class TeamController {
 
   @PostMapping("/teams/create")
   public ResponseEntity<Void> create(
-      @RequestParam String name, @RequestParam String track, @RequestParam String wanted) {
-    people.formTeam(ws.require(Participant.class), name, track, wanted);
+      @RequestParam String name, @RequestParam String track, @RequestParam String wanted,
+      @RequestParam(defaultValue = "3") int teammates) {
+    people.formTeam(ws.require(Participant.class), name, track, wanted, teammates);
     ws.flash("Team created.");
     return Workspace.go("/teams");
   }

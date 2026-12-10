@@ -17,7 +17,8 @@
     <label class="field" th:if="${next == null}">Skills you can contribute
       <input name="skills" required maxlength="160" placeholder="e.g. Java, UI design, pitching" th:value="${skillsValue}">
     </label>
-    <button class="auth-submit">Create participant account <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
+    <th:block th:if="${next == null}"><fieldset th:replace="~{fragments :: teamRegistration}"></fieldset></th:block>
+    <button type="submit" class="auth-submit">Create participant account <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
   </form>
   <p class="auth-switch">Already registered? <a th:href="${next == null} ? @{/login} : @{/login(next=${next})}">Sign in</a></p>
 </th:block>

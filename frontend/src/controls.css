@@ -1,0 +1,253 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+:root[data-astryx-theme="neutral"] {
+  --font-family-body: var(--font-sans);
+  --font-family-heading: var(--font-display);
+  --color-background-surface: var(--surface);
+  --color-background-popover: var(--surface);
+  --color-background-muted: var(--surface-muted);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--subtle);
+  --color-icon-primary: var(--ink);
+  --color-icon-secondary: var(--subtle);
+  --color-border: var(--line);
+  --color-border-emphasized: var(--line);
+  --color-border-control: var(--line);
+  --color-accent: var(--action);
+  --color-accent-muted: var(--tint);
+  --color-on-accent: var(--on-action);
+  --radius-element: var(--radius-sm);
+}
+
+.react-control { min-width: 0; }
+:is([data-selector], [data-teammate-count], [data-new-team], [data-team-details], [data-date-wheel], .campus-card)[hidden],
+:is([data-selector], [data-teammate-count]) > [hidden] { display: none; }
+
+:is([data-selector], [data-teammate-count]) > .react-control:empty { display: none; }
+[data-selector] .invictus-selector {
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 2px #21160608;
+  color: var(--ink);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+[data-selector] .invictus-selector:is(:hover, :focus-within) { border-color: var(--edge); }
+[data-selector] .invictus-selector:focus-within { box-shadow: 0 0 0 3px var(--focus-ring); }
+[data-selector] .invictus-selector button,
+[data-selector] .invictus-selector button:hover {
+  width: 100%;
+  justify-self: stretch;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  transform: none;
+}
+[data-selector]:has(> input:not([hidden])) > .react-control { grid-row: 2; }
+
+.date-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.date-input-row:not(:has(.react-control:not(:empty))) { grid-template-columns: minmax(0, 1fr); }
+.date-input-row input { min-width: 0; }
+.ui-icon-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.ui-icon-button:hover:not(:disabled) { color: var(--ink); background: var(--tint); }
+.ui-icon-button:disabled { cursor: default; opacity: .45; }
+.date-wheel-trigger { height: 100%; min-width: 43px; border-radius: var(--radius-sm); }
+
+.date-dialog {
+  width: min(calc(100% - 28px), 426px);
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 25px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 22px 74px #0004, inset 0 1px var(--rim);
+  overflow: auto;
+}
+.date-dialog[open] { animation: show-control .2s ease-out both; }
+.date-dialog::backdrop { background: #120e0b75; backdrop-filter: blur(4px); }
+.date-dialog h2 { margin: 0; font: 650 25px/1.2 var(--font-display); letter-spacing: -.035em; }
+.date-dialog .date-preview { margin: 5px 0 12px; color: var(--subtle); }
+.date-wheel {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.55fr) minmax(0, .9fr);
+  gap: 5px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+}
+.wheel-column-group { min-width: 0; text-align: center; }
+.wheel-column-group > span { color: var(--subtle); font-size: .74rem; font-weight: 650; }
+.wheel-column {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 9px;
+  perspective: 450px;
+}
+.wheel-column::before {
+  position: absolute;
+  inset: 76px 0 auto;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--tint);
+  content: '';
+  pointer-events: none;
+}
+.wheel-column:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.wheel-track { position: relative; cursor: grab; touch-action: none; user-select: none; }
+.wheel-track:active { cursor: grabbing; }
+.wheel-option {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  font-size: clamp(.81rem, 3.5vw, .98rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wheel-option[data-selected="true"] { color: var(--accent-ink); font-weight: 700; }
+.date-time { margin-top: 13px; }
+.date-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.date-dialog-actions .date-clear { margin-inline-end: auto; }
+
+.registration-team {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.registration-team legend { padding: 0 8px 0 0; font-weight: 650; color: var(--ink); }
+.registration-new-team { display: grid; gap: 13px; }
+[data-teammate-count]:has(> select[hidden]) > :is(label, small) { display: none; }
+.teammate-selector {
+  display: grid;
+  gap: 13px;
+  border: 1px solid var(--feature-edge);
+  border-radius: var(--radius-md);
+  padding: clamp(11px, 2.3vw, 16px);
+  background: radial-gradient(ellipse at 50% 12%, var(--feature-glow), transparent 80%), var(--feature-glass);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.teammate-selector-top, .teammate-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.teammate-label { display: inline-flex; align-items: center; gap: 7px; color: var(--accent-ink); font-weight: 700; }
+.team-size-caption {
+  color: var(--accent-ink);
+  background: var(--tint);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: .76rem;
+  font-weight: 650;
+}
+.teammate-avatars {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 62px;
+}
+.teammate-avatar {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 53px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: linear-gradient(150deg, var(--feature-glow), var(--feature-shade));
+  color: var(--feature-accent);
+  box-shadow: 0 6px 15px -7px var(--feature-accent);
+}
+.teammate-avatar + .teammate-avatar { margin-inline-start: -9px; }
+.teammate-avatar[data-seat="0"] { background: var(--action); color: var(--on-action); z-index: 1; }
+.teammate-controls { padding-top: 11px; border-top: 1px solid var(--feature-edge); }
+.teammate-controls strong, .teammate-controls small { display: block; }
+.teammate-controls small { color: var(--subtle); font-weight: 450; }
+.teammate-stepper { display: flex; align-items: center; gap: 8px; }
+.teammate-stepper output { min-width: 2ch; text-align: center; font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+
+.roster-capacity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.roster-seats { display: flex; gap: 4px; }
+.roster-seats > span {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px dashed var(--edge);
+  border-radius: 50%;
+  color: var(--subtle);
+}
+.roster-seats > [data-filled="true"] { border-style: solid; border-color: var(--line); background: var(--tint); color: var(--accent-ink); }
+.roster-share { margin-inline-start: auto; }
+.roster-share-status:not(:empty) { flex-basis: 100%; }
+
+.event-filter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 9px 14px;
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+}
+.event-filter .event-filter-chip {
+  padding: 5px 12px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+.event-filter .event-filter-chip[aria-pressed="true"], .event-filter .event-filter-chip:hover {
+  border-color: var(--line);
+  color: var(--accent-ink);
+  background: var(--tint);
+}
+.event-filter-count { color: var(--subtle); font-size: .8rem; }
+@keyframes show-control {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-dialog[open] { animation: none; }
+  [data-selector] .invictus-selector { transition: none; }
+}

@@ -31,7 +31,7 @@
     <p class="section-space">Each change appears in the event feed with your name and reason.</p>
     <form class="form" method="post" action="/organiser/deadline">
       <th:block th:replace="~{event :: stamp}"></th:block>
-      <label class="field">New cutoff · IST<input required type="datetime-local" name="when" step="1" th:value="${time.format(event.deadline, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}"></label>
+      <div th:replace="~{fragments :: dateField('when', 'New cutoff (IST)', ${open ? time.format(event.deadline, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;) : ''}, true, false, null)}"></div>
       <label class="field">Reason for change<input required name="reason" maxlength="280" placeholder="e.g. Extended 30 mins due to Wi-Fi maintenance"></label>
       <button>Change deadline</button>
     </form>

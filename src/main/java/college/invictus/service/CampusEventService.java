@@ -1,5 +1,7 @@
 package college.invictus.service;
 
+import static college.invictus.domain.CampusEvent.EVENT_ZONE;
+
 import college.invictus.data.CampusEventStore;
 import college.invictus.domain.CampusEvent;
 import college.invictus.domain.CampusEvent.*;
@@ -8,6 +10,7 @@ import college.invictus.domain.Admin;
 import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -74,6 +77,9 @@ public class CampusEventService {
 
   @Transactional
   public String create(Organiser actor, Details details) {
+    long today = todayAtMidnight();
+    validateDate(details.startsAt(), null, today, "Event start");
+    validateDate(details.endsAt(), null, today, "Event end");
     String prefix = details.title().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-")
         .replaceAll("^-|-$", "");
     if (prefix.length() > 40) prefix = prefix.substring(0, 40).replaceAll("-$", "");
@@ -86,6 +92,9 @@ public class CampusEventService {
   @Transactional
   public void edit(Organiser actor, String slug, Details details) {
     var event = owned(actor, slug, true);
+    long today = todayAtMidnight();
+    validateDate(details.startsAt(), event.details().startsAt(), today, "Event start");
+    validateDate(details.endsAt(), event.details().endsAt(), today, "Event end");
     for (var activity : store.activities(event.id(), null)) {
       withinEvent(details, activity.details());
     }
@@ -105,6 +114,7 @@ public class CampusEventService {
   @Transactional
   public void addActivity(Organiser actor, String slug, ActivityDetails details) {
     var event = owned(actor, slug, true);
+    validateActivityDates(details, null);
     withinEvent(event.details(), details);
     store.insertActivity(event.id(), details);
   }
@@ -113,6 +123,7 @@ public class CampusEventService {
   public void editActivity(Organiser actor, String slug, long activityId, ActivityDetails details) {
     var event = owned(actor, slug, true);
     var activity = activity(event, activityId, null);
+    validateActivityDates(details, activity.details());
     withinEvent(event.details(), details);
     if (details.capacity() != null && details.capacity() < activity.registered()) {
       throw new EventRuleException("Capacity cannot be less than the number already registered.");
@@ -187,6 +198,24 @@ public class CampusEventService {
     if (activity.startsAt() < event.startsAt()
         || (event.endsAt() != null && activityEnd > event.endsAt())) {
       throw new EventRuleException("Activity times must fall within the event dates.");
+    }
+  }
+
+  private void validateActivityDates(ActivityDetails details, ActivityDetails saved) {
+    long today = todayAtMidnight();
+    validateDate(details.startsAt(), saved == null ? null : saved.startsAt(), today, "Activity start");
+    validateDate(details.endsAt(), saved == null ? null : saved.endsAt(), today, "Activity end");
+    validateDate(details.opensAt(), saved == null ? null : saved.opensAt(), today, "Registration opening");
+    validateDate(details.closesAt(), saved == null ? null : saved.closesAt(), today, "Registration cutoff");
+  }
+
+  private long todayAtMidnight() {
+    return LocalDate.now(clock.withZone(EVENT_ZONE)).atStartOfDay(EVENT_ZONE).toInstant().toEpochMilli();
+  }
+
+  private void validateDate(Long entered, Long saved, long today, String label) {
+    if (entered != null && entered < today && !entered.equals(saved)) {
+      throw new EventRuleException(label + " must be today or later (IST).");
     }
   }
 }

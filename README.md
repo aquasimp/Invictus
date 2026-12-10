@@ -6,7 +6,7 @@ A Java 21 and Spring Boot application for organising college events. Each publis
 
 ## Set up the first admin
 
-Install JDK 21. On the first startup, Invictus creates the admin from the credentials you supply. In PowerShell, enter an unused email address and choose a password with at least 12 characters.
+Install JDK 21 and Node.js 24 with npm. Maven builds the React controls and packages them with the Spring Boot application. The packaged JAR runs on Java. On the first startup, Invictus creates the admin from the credentials you supply. In PowerShell, enter an unused email address and choose a password with at least 12 characters.
 
 ```powershell
 $env:INVICTUS_ADMIN_EMAIL = Read-Host "Admin user ID (email)"
@@ -36,6 +36,8 @@ The **Teams** directory opens each roster in its own glass folder. Guests and pa
 
 Participants can add or update their college in **My workspace**. The theme-aware folder layout uses Thymeleaf and `src/main/resources/static/team-folders.css`, adapted from the supplied Glass Folder Cards design.
 
+At hackathon registration, participants can start solo, join an open team, or create a team with one to three teammate places. The team folder shows available capacity and lets members copy the link so friends can register with the team selected.
+
 ## Host a campus event
 
 1. Sign in as an organiser and open **Manage campus events**. Create a draft with your own event name, type, dates, venue and description.
@@ -44,6 +46,8 @@ Participants can add or update their college in **My workspace**. The theme-awar
 4. Open an activity's **View roster** to see names, email addresses and registration answers, mark attendance, or export a CSV. The roster is visible to the organiser who owns the event.
 
 Registration closes at the activity start unless you set an earlier cutoff. Pausing registration keeps existing signups in place. Campus activities use individual registrations, including when you ask students for their team name. The built-in Campus Hackathon has its own team, project, judging and certificate workflow.
+
+Event and activity date fields use IST and accept today or later. Existing saved dates can be kept when editing an older event. The hackathon submission cutoff must be a future time.
 
 ## Configuration and tests
 
@@ -70,6 +74,10 @@ To use the original TSX component in a separate frontend, run `npx shadcn@latest
 Run `npm install styled-components` in that frontend for the supplied TSX. With `@` mapped to `src`, place `glass-radio-group.tsx` in `src/components/ui`. That folder matches the `@/components/ui/glass-radio-group` import and the shadcn UI alias. The style entry point is `src/index.css` in the Vite template and is configured in `components.json`.
 
 </details>
+
+### React controls
+
+Reusable TypeScript components live in `frontend/src/components/ui`, with the `@/components/ui` alias used by shadcn. Tailwind utilities and the Invictus palette are wired through `frontend/src/controls.css`. The Astryx selector, date wheel, teammate counter, team capacity and event filters mount on the corresponding Thymeleaf pages. Run `npm ci` and `npm run build` from `frontend/` to check the controls independently.
 
 ### Liquid glass logo reveal
 

@@ -25,16 +25,16 @@ public class Directory {
 
   public record PublicMember(String name, String college) {}
   public record StaffMember(String name, String college, String email, String skills, Long checked) {}
-  public record TeamFolder(long id, String name, int members, boolean submitted) {
+  public record TeamFolder(long id, String name, int members, int capacity, boolean submitted) {
     public boolean hasRoom() {
-      return members < 4 && !submitted;
+      return members < capacity && !submitted;
     }
   }
 
   public record Team(
-      long id, String name, String track, String wanted, int members, boolean submitted) {
+      long id, String name, String track, String wanted, int members, int capacity, boolean submitted) {
     public int places() {
-      return 4 - members;
+      return capacity - members;
     }
   }
 
@@ -116,7 +116,7 @@ public class Directory {
   }
 
   private static final String FOLDERS = """
-      select t.id, t.name, (select count(*) from account a where a.team_id=t.id
+      select t.id, t.name, t.capacity, (select count(*) from account a where a.team_id=t.id
                             and a.role='PARTICIPANT' and a.hackathon_member) members,
              exists(select 1 from project p where p.team_id=t.id) submitted
       from team t
@@ -140,7 +140,8 @@ public class Directory {
   }
 
   private TeamFolder mapFolder(ResultSet r, int row) throws SQLException {
-    return new TeamFolder(r.getLong(1), r.getString(2), r.getInt(3), r.getBoolean(4));
+    return new TeamFolder(r.getLong("id"), r.getString("name"), r.getInt("members"),
+        r.getInt("capacity"), r.getBoolean("submitted"));
   }
 
   private static final String FOLDER_MEMBERS = """
@@ -164,6 +165,10 @@ public class Directory {
     return db.query(TEAMS + " order by t.name", this::mapTeam);
   }
 
+  public List<Team> openTeams() {
+    return teams().stream().filter(team -> !team.submitted() && team.places() > 0).toList();
+  }
+
   private static final String TEAMS = """
       select t.*, (select count(*) from account a where a.team_id=t.id) members,
       exists(select 1 from project p where p.team_id=t.id) submitted from team t
@@ -171,7 +176,7 @@ public class Directory {
 
   private Team mapTeam(ResultSet r, int row) throws SQLException {
     return new Team(r.getLong("id"), r.getString("name"), r.getString("track"),
-        r.getString("looking_for"), r.getInt("members"), r.getBoolean("submitted"));
+        r.getString("looking_for"), r.getInt("members"), r.getInt("capacity"), r.getBoolean("submitted"));
   }
 
   public Team team(long id) {

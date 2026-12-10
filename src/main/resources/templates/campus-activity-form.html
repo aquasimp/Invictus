@@ -14,26 +14,12 @@
         <input name="venue" maxlength="120" th:placeholder="|Uses ${event.details.venue} by default|" th:value="${details?.venue}">
       </label>
       <div class="form-row">
-        <label class="field">Activity start (IST)
-          <input name="startsAt" type="datetime-local" required
-                 th:value="${time.formatMillis(details == null ? event.details.startsAt : details.startsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-        </label>
-        <label class="field">Activity end (IST, optional)
-          <input name="endsAt" type="datetime-local"
-                 th:value="${details?.endsAt == null ? '' : time.formatMillis(details.endsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-        </label>
+        <div th:replace="~{fragments :: dateField('startsAt', 'Activity start (IST)', ${details != null ? time.formatMillis(details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;) : (time.formatMillis(event.details.startsAt, 'yyyy-MM-dd').compareTo(eventToday) < 0 ? '' : time.formatMillis(event.details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;))}, true, ${details != null}, null)}"></div>
+        <div th:replace="~{fragments :: dateField('endsAt', 'Activity end (IST, optional)', ${details?.endsAt == null ? '' : time.formatMillis(details.endsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, null)}"></div>
       </div>
       <div class="form-row">
-        <label class="field">Registration opens (IST, optional)
-          <input name="opensAt" type="datetime-local" aria-describedby="campus-opens-help"
-                 th:value="${details?.opensAt == null ? '' : time.formatMillis(details.opensAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-          <small id="campus-opens-help">Leave blank to open on publication.</small>
-        </label>
-        <label class="field">Registration closes (IST, optional)
-          <input name="closesAt" type="datetime-local" aria-describedby="campus-closes-help"
-                 th:value="${details?.closesAt == null ? '' : time.formatMillis(details.closesAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-          <small id="campus-closes-help">Leave blank to close at the activity start.</small>
-        </label>
+        <div th:replace="~{fragments :: dateField('opensAt', 'Registration opens (IST, optional)', ${details?.opensAt == null ? '' : time.formatMillis(details.opensAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to open on publication.')}"></div>
+        <div th:replace="~{fragments :: dateField('closesAt', 'Registration closes (IST, optional)', ${details?.closesAt == null ? '' : time.formatMillis(details.closesAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to close at the activity start.')}"></div>
       </div>
       <div class="form-row">
         <label class="field">Participant capacity (optional)

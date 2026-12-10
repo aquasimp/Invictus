@@ -13,6 +13,7 @@
   <th:block th:if="${glassHeading or template == 'overview' or template == 'home'}"><th:block th:replace="~{fragments :: glassAssets}"></th:block></th:block>
   <link th:if="${template == 'overview' or template == 'home'}" rel="stylesheet" href="/overview.css">
   <script th:if="${template == 'overview'}" defer src="/countdown.js"></script>
+  <th:block th:if="${template == 'campus-event-form' or template == 'campus-activity-form' or template == 'admin' or template == 'event' or template == 'participant' or template == 'teams' or template == 'team-folder' or template == 'campus-events'}"><th:block th:replace="~{fragments :: reactAssets}"></th:block></th:block>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

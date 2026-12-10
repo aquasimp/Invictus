@@ -8,8 +8,11 @@
       <div class="panel-head"><h2>Assign staff</h2></div>
       <form class="form" method="post" action="/admin/staff">
         <input th:replace="~{fragments :: token}">
-        <div class="field"><label for="staff-role">Role</label>
-          <select id="staff-role" name="role"><option value="ORGANISER">Organiser</option><option value="JUDGE">Judge</option></select>
+        <div class="field" data-selector><label for="staff-role">Role</label>
+          <select id="staff-role" name="role">
+            <option value="ORGANISER" data-description="Manage events, attendance and publication.">Organiser</option>
+            <option value="JUDGE" data-description="Review and score hackathon submissions.">Judge</option>
+          </select>
         </div>
         <label class="field">Display name<input required name="name" maxlength="80"></label>
         <label class="field">User ID (email)<input required name="email" type="email" maxlength="180" autocomplete="off"></label>

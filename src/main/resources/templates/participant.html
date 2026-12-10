@@ -8,6 +8,7 @@
     <p th:text="${open ? 'Join the hackathon to get a check-in pass and find teammates.' : 'Hackathon registration has closed.'}"></p>
     <form th:if="${open}" class="form" method="post" action="/participant/hackathon">
       <input th:replace="~{fragments :: token}">
+      <fieldset th:replace="~{fragments :: teamRegistration}"></fieldset>
       <button>Join the hackathon</button>
     </form>
   </section>

@@ -91,7 +91,7 @@ function setupEventLink() {
 }
 
 function enhanceForm(form) {
-  const submit = form.querySelector("button");
+  const submit = form.querySelector("button[type=submit],button:not([type])");
   const message = document.createElement("p");
   message.className = "error";
   message.setAttribute("role", "alert");

@@ -39,6 +39,7 @@ public class PeopleService {
   }
 
   public record Login(Account account, long version) {}
+  public record TeamSelection(Long team, int teammates, String teamName, String track) {}
 
   public Login signIn(String email, String password) {
     var identity = people.credentials(Rules.email(email));
@@ -58,12 +59,19 @@ public class PeopleService {
 
   @Transactional
   public Participant register(String name, String email, String password, String skills, String college) {
+    return register(name, email, password, skills, college, new TeamSelection(null, 0, "", ""));
+  }
+
+  @Transactional
+  public Participant register(String name, String email, String password, String skills, String college,
+      TeamSelection selection) {
     String publicCollege = Rules.college(college);
     gate.accepting();
     var participant = (Participant)
         create(name, email, password, Rules.text(skills, "Skills", 160), "PARTICIPANT", true);
     if (!publicCollege.isEmpty())
       db.update("update account set college=? where id=?", publicCollege, participant.id());
+    applyTeamSelection(participant, selection);
     return participant;
   }
 
@@ -75,8 +83,24 @@ public class PeopleService {
 
   @Transactional
   public void joinHackathon(Participant actor) {
+    joinHackathon(actor, new TeamSelection(null, 0, "", ""));
+  }
+
+  @Transactional
+  public void joinHackathon(Participant actor, TeamSelection selection) {
     gate.accepting();
     db.update("update account set hackathon_member=true where id=?", actor.id());
+    applyTeamSelection(actor, selection);
+  }
+
+  private void applyTeamSelection(Participant actor, TeamSelection selection) {
+    if (selection.teammates() < 0 || selection.teammates() > 3)
+      throw new EventRuleException("Choose between zero and three teammates.");
+    if (selection.team() != null) {
+      join(actor, selection.team());
+    } else if (selection.teammates() > 0) {
+      createTeam(actor, selection.teamName(), selection.track(), "", selection.teammates() + 1);
+    }
   }
 
   public enum StaffRole { ORGANISER, JUDGE }
@@ -169,15 +193,26 @@ public class PeopleService {
 
   @Transactional
   public void formTeam(Participant p, String name, String track, String wanted) {
+    formTeam(p, name, track, wanted, 3);
+  }
+
+  @Transactional
+  public void formTeam(Participant p, String name, String track, String wanted, int teammates) {
     gate.accepting();
+    if (teammates < 1 || teammates > 3)
+      throw new EventRuleException("Choose between one and three teammates.");
+    createTeam(p, name, track, Rules.text(wanted, "Skills wanted", 180), teammates + 1);
+  }
+
+  private void createTeam(Participant p, String name, String track, String wanted, int capacity) {
     ensureSolo(p);
     name = Rules.text(name, "Team name", 60);
     checkTeamName(name, 0);
     db.update(
-        "insert into team(name,track,looking_for) values(?,?,?)",
+        "insert into team(name,track,looking_for,capacity) values(?,?,?,?)",
         name,
         Rules.text(track, "Track", 60),
-        Rules.text(wanted, "Skills wanted", 180));
+        wanted, capacity);
     db.update(
         "update account set team_id=(select id from team where name=?) where id=?", name, p.id());
   }
@@ -188,7 +223,7 @@ public class PeopleService {
     name = Rules.text(name, "Team name", 60);
     checkTeamName(name, team);
     if (db.update("update team set name=?, track=?, looking_for=? where id=?", name,
-        Rules.text(track, "Track", 60), Rules.text(wanted, "Skills wanted", 180), team) == 0) {
+        Rules.text(track, "Track", 60), wanted.isBlank() ? "" : Rules.text(wanted, "Skills wanted", 180), team) == 0) {
       throw new EventRuleException("This team no longer exists.");
     }
   }

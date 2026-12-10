@@ -8,14 +8,18 @@
         <label class="field">Event name
           <input name="title" required maxlength="100" placeholder="e.g. Intercollege Sports Fest" th:value="${event?.details?.title}">
         </label>
-        <label class="field">Event type
-          <input name="category" required maxlength="50" list="campus-event-types" th:value="${event?.details?.category}">
+        <div class="field" data-selector>
+          <label for="event-category">Event type</label>
+          <input id="event-category" name="category" required maxlength="50" list="campus-event-types" th:value="${event?.details?.category}" placeholder="Choose or enter a type">
           <datalist id="campus-event-types">
-            <option value="Hackathon"></option><option value="Tech fest"></option>
-            <option value="Sports fest"></option><option value="Cultural fest"></option>
-            <option value="Freshers’ party"></option><option value="Workshop"></option>
+            <option value="Hackathon" data-description="Team builds and demos"></option>
+            <option value="Tech fest" data-description="Talks, exhibits and competitions"></option>
+            <option value="Sports fest" data-description="Matches, tournaments and athletics"></option>
+            <option value="Cultural fest" data-description="Performances, exhibitions and showcases"></option>
+            <option value="Freshers’ party" data-description="A welcome event for new students"></option>
+            <option value="Workshop" data-description="A hands-on learning session"></option>
           </datalist>
-        </label>
+        </div>
       </div>
       <label class="field">Event description
         <textarea name="description" required maxlength="2000" rows="5" th:text="${event?.details?.description}"></textarea>
@@ -24,14 +28,8 @@
         <input name="venue" required maxlength="120" th:value="${event?.details?.venue}">
       </label>
       <div class="form-row">
-        <label class="field">Start (IST)
-          <input name="startsAt" type="datetime-local" required
-                 th:value="${event == null ? '' : time.formatMillis(event.details.startsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-        </label>
-        <label class="field">End (IST, optional)
-          <input name="endsAt" type="datetime-local"
-                 th:value="${event?.details?.endsAt == null ? '' : time.formatMillis(event.details.endsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
-        </label>
+        <div th:replace="~{fragments :: dateField('startsAt', 'Start (IST)', ${event == null ? '' : time.formatMillis(event.details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, true, ${event != null}, null)}"></div>
+        <div th:replace="~{fragments :: dateField('endsAt', 'End (IST, optional)', ${event?.details?.endsAt == null ? '' : time.formatMillis(event.details.endsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${event != null}, null)}"></div>
       </div>
       <button th:text="${event == null ? 'Create draft' : 'Save event details'}"></button>
     </form>

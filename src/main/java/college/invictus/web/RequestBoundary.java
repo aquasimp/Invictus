@@ -11,6 +11,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class RequestBoundary extends OncePerRequestFilter {
+  // Astryx 0.7.22 inserts this fixed stylesheet for selector popup positioning.
+  private static final String ASTRYX_POSITION_STYLES = "'sha256-7RCzpugkJ4JcWivB/25TI7s8Lxo575bXK3fGWOd+B9E='";
+
   @Override
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -19,7 +22,8 @@ public class RequestBoundary extends OncePerRequestFilter {
     response.setHeader("Referrer-Policy", "same-origin");
     response.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; style-src 'self'; img-src 'self'; script-src 'self'; object-src"
+        "default-src 'self'; style-src 'self' " + ASTRYX_POSITION_STYLES
+            + "; img-src 'self'; script-src 'self'; object-src"
             + " 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     response.setHeader("Cache-Control", "no-store");
     if (request.getMethod().equals("POST")) {

@@ -5,7 +5,9 @@ import static college.invictus.web.Workspace.invalidAuth;
 
 import college.invictus.domain.Account;
 import college.invictus.domain.EventRuleException;
+import college.invictus.data.Directory;
 import college.invictus.service.PeopleService;
+import college.invictus.service.PeopleService.TeamSelection;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,10 +19,12 @@ import org.springframework.web.servlet.ModelAndView;
 public class AccountController {
   private final Workspace ws;
   private final PeopleService service;
+  private final Directory directory;
 
-  public AccountController(Workspace ws, PeopleService service) {
+  public AccountController(Workspace ws, PeopleService service, Directory directory) {
     this.ws = ws;
     this.service = service;
+    this.directory = directory;
   }
 
   @GetMapping("/login")
@@ -34,15 +38,18 @@ public class AccountController {
   }
 
   @GetMapping("/register")
-  public ModelAndView register(@RequestParam(required = false) String next) {
-    return registerPage(Workspace.campusDestination(next));
+  public ModelAndView register(@RequestParam(required = false) String next,
+      @RequestParam(required = false) Long team) {
+    return registerPage(Workspace.campusDestination(next)).addObject("teamValue", team);
   }
 
   private ModelAndView registerPage(String next) {
-    return ws.authPage("register", "Join Invictus", next == null
+    var page = ws.authPage("register", "Join Invictus", next == null
             ? "Create a participant account to get your check-in pass."
             : "Create one account to register for campus activities.")
         .addObject("next", next);
+    if (next == null) page.addObject("openTeams", directory.openTeams());
+    return page;
   }
 
   @PostMapping("/register")
@@ -52,10 +59,15 @@ public class AccountController {
       @RequestParam String password,
       @RequestParam(defaultValue = "") String skills,
       @RequestParam(defaultValue = "") String college,
+      @RequestParam(required = false) Long team,
+      @RequestParam(defaultValue = "0") int teammates,
+      @RequestParam(defaultValue = "") String teamName,
+      @RequestParam(defaultValue = "") String track,
       @RequestParam(required = false) String next) {
     String destination = Workspace.campusDestination(next);
     try {
-      var account = destination == null ? service.register(name, email, password, skills, college)
+      var account = destination == null ? service.register(name, email, password, skills, college,
+              new TeamSelection(team, teammates, teamName, track))
           : service.registerCampus(name, email, password);
       ws.signIn(account, 0);
       ws.flash(destination == null ? "Registration complete. Your check-in pass is ready."
@@ -66,6 +78,10 @@ public class AccountController {
           .addObject("nameValue", name)
           .addObject("emailValue", email)
           .addObject("collegeValue", college)
+          .addObject("teamValue", team)
+          .addObject("teammatesValue", teammates)
+          .addObject("teamNameValue", teamName)
+          .addObject("trackValue", track)
           .addObject("skillsValue", skills);
     }
   }

@@ -19,7 +19,7 @@
       <span class="team-folder-label">
         <span>
           <strong th:text="${team.name}"></strong>
-          <small th:text="${team.members == 1 ? '1 participant' : team.members + ' participants'}"></small>
+          <small th:text="|${team.members} of ${team.capacity} places filled|"></small>
         </span>
         <span class="team-folder-arrow"><svg th:replace="~{fragments :: icon('arrow')}"></svg></span>
       </span>
@@ -31,6 +31,7 @@
     <div class="panel-head"><h2>Create a team</h2><span class="pill">Up to 4 members</span></div>
     <form class="form" method="post" action="/teams/create">
       <input th:replace="~{fragments :: token}">
+      <div th:replace="~{fragments :: teammateCount(1, 3)}"></div>
       <div class="form-row">
         <label class="field">Team name<input name="name" maxlength="60" required placeholder="e.g. Signal House"></label>
         <label class="field">Track<input name="track" maxlength="60" required placeholder="e.g. Civic tech"></label>

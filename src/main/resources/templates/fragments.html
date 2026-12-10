@@ -4,6 +4,52 @@
   <link rel="stylesheet" href="/glass-reveal.css">
   <script type="module" src="/glass-reveal.js"></script>
 </th:block>
+<th:block th:fragment="reactAssets">
+  <link rel="stylesheet" href="/invictus-ui/controls.css">
+  <script type="module" src="/invictus-ui/controls.js"></script>
+</th:block>
+<div th:fragment="dateField(id, label, value, required, preserve, help)" class="field">
+  <label th:for="${id}" th:text="${label}"></label>
+  <div class="date-input-row" data-date-wheel>
+    <input th:id="${id}" th:name="${id}" type="datetime-local"
+           th:value="${value}"
+           th:attr="min=${preserve and !#strings.isEmpty(value) and value.substring(0, 10).compareTo(eventToday) < 0 ? null : eventToday + 'T00:00'},step=${id == 'when' or (!#strings.isEmpty(value) and !value.endsWith(':00')) ? 1 : null},data-min-date=${eventToday},aria-describedby=${help == null ? null : id + '-help'}"
+           th:required="${required}">
+  </div>
+  <small th:if="${help != null}" th:id="${id + '-help'}" th:text="${help}"></small>
+</div>
+<fieldset th:fragment="teamRegistration" class="registration-team" data-team-registration>
+  <legend>Hackathon team</legend>
+  <div th:if="${!openTeams.isEmpty()}" class="field" data-selector>
+    <label for="registration-team">Team choice</label>
+    <select id="registration-team" name="team">
+      <option value="" data-description="Choose how many places to open for teammates.">Start solo or create a team</option>
+      <option th:each="team : ${openTeams}" th:value="${team.id}" th:selected="${team.id == teamValue}"
+              th:text="${team.name}"
+              th:attr="data-description=|${team.track} · ${team.places} ${team.places == 1 ? 'place' : 'places'} open|"></option>
+    </select>
+  </div>
+  <div class="registration-new-team" data-new-team>
+    <div th:replace="~{fragments :: teammateCount(0, ${teammatesValue ?: 0})}"></div>
+    <div class="registration-team-details form-row" data-team-details>
+      <label class="field">Team name
+        <input name="teamName" maxlength="60" placeholder="e.g. Signal House" th:value="${teamNameValue}">
+      </label>
+      <label class="field">Track
+        <input name="track" maxlength="60" placeholder="e.g. Civic tech" th:value="${trackValue}">
+      </label>
+    </div>
+  </div>
+</fieldset>
+<div th:fragment="teammateCount(minimum, selected)" class="field" data-teammate-count>
+  <label for="teammate-count">Teammates</label>
+  <select id="teammate-count" name="teammates" aria-describedby="teammate-help">
+    <option th:each="count : ${#numbers.sequence(minimum, 3)}" th:value="${count}"
+            th:text="${count == 0 ? 'Solo' : count + (count == 1 ? ' teammate' : ' teammates')}"
+            th:selected="${count == selected}"></option>
+  </select>
+  <small id="teammate-help">Choose how many people can join you through the team directory.</small>
+</div>
 <div th:fragment="glassReveal(variant)" class="glass-reveal" th:classappend="|glass-reveal--${variant}|"
      data-glass-reveal aria-hidden="true">
   <span class="glass-reveal__lens"></span>

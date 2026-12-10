@@ -3,7 +3,9 @@
   <div class="team-folder-open section-space" th:classappend="|folder-tone-${folder.id % 4}|">
     <div class="team-folder-art">
       <div th:replace="~{team-folder :: illustration(${folder.members}, true)}"></div>
-      <div class="team-folder-controls" th:if="${canJoin or ownTeam}">
+      <div class="team-folder-controls" th:if="${canJoin or ownTeam or canRegisterForTeam}">
+        <a th:if="${canRegisterForTeam}" class="btn"
+           th:href="${viewer == null ? '/register?team=' + folder.id : '/participant?team=' + folder.id}">Register to join this team</a>
         <form th:if="${canJoin}" class="form" method="post" action="/teams/join">
           <input th:replace="~{fragments :: token}">
           <input type="hidden" name="team" th:value="${folder.id}">
@@ -22,6 +24,9 @@
         <h2 id="team-participants">Participants</h2>
         <span th:if="${staffRoster != null}" class="pill pill-accent"><svg th:replace="~{fragments :: icon('shield')}"></svg> Staff roster</span>
       </div>
+      <div data-team-roster th:attr="data-members=${folder.members},data-capacity=${folder.capacity},data-share=${canShare}">
+        <p class="muted" th:text="|${folder.members} of ${folder.capacity} places filled|"></p>
+      </div>
       <p class="empty" th:if="${folder.members == 0}">This team has no participants yet.</p>
       <ul th:if="${members != null}" class="team-files">
         <li th:each="person : ${members}"><th:block th:replace="~{team-folder :: publicFile(${person})}"></th:block></li>
@@ -36,7 +41,7 @@
     <div class="panel-head"><h2>Team details</h2></div>
     <dl class="team-file-details">
       <div><dt>Track</dt><dd th:text="${settings.track}"></dd></div>
-      <div><dt>Skills wanted</dt><dd th:text="${settings.wanted}"></dd></div>
+      <div><dt>Skills wanted</dt><dd th:text="${settings.wanted.isBlank() ? 'None specified' : settings.wanted}"></dd></div>
     </dl>
     <details th:if="${canEdit}" class="team-edit">
       <summary>Edit team details</summary>
@@ -46,7 +51,7 @@
           <label class="field">Team name<input name="name" maxlength="60" required th:value="${settings.name}"></label>
           <label class="field">Track<input name="track" maxlength="60" required th:value="${settings.track}"></label>
         </div>
-        <label class="field">Skills wanted<input name="wanted" maxlength="180" required th:value="${settings.wanted}"></label>
+        <label class="field">Skills wanted (optional)<input name="wanted" maxlength="180" th:value="${settings.wanted}"></label>
         <button>Save team details</button>
       </form>
     </details>

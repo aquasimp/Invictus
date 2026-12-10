@@ -159,6 +159,31 @@ class CampusEventsTest {
   }
 
   @Test
+  void acceptsTodayInIstAndRejectsNewPastDatesWhileKeepingSavedOnes() throws Exception {
+    var organiser = browser();
+    signInStaff(organiser, "organiser");
+    var date = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")));
+    String start = date + "T09:00";
+    String previous = date.minusDays(1) + "T09:00";
+    String form = page(organiser, MANAGE + "/new");
+    assertThat(form).contains("data-min-date=\"" + date + "\"", "min=\"" + date + "T00:00\"");
+    var fields = new HashMap<>(Map.of("title", "Campus Workshop", "category", "Workshop",
+        "description", "On-campus workshop", "venue", "Lab", "startsAt", previous));
+    assertThat(post(organiser, MANAGE, form, fields).statusCode()).isEqualTo(422);
+    fields.put("startsAt", start);
+    String manage = seeOther(post(organiser, MANAGE, form, fields));
+    String slug = manage.substring(MANAGE.length() + 1);
+    var pastInstant = LocalDateTime.parse(previous).atZone(ZoneId.of("Asia/Kolkata")).toInstant();
+    db.update("update campus_event set starts_at=? where slug=?", pastInstant.toEpochMilli(), slug);
+    String edit = manage + "/edit";
+    fields.put("startsAt", previous);
+    assertThat(post(organiser, edit, page(organiser, edit), fields).statusCode()).isEqualTo(303);
+    var activity = Map.of("title", "Lab session", "description", "Practice", "startsAt", start, "opensAt", previous);
+    assertThat(post(organiser, manage + "/activities", page(organiser, manage + "/activities/new"), activity)
+        .statusCode()).isEqualTo(422);
+  }
+
+  @Test
   void serialisesLastSeatAndRejectsCrossEventActivityIds() throws Exception {
     var owner = (Organiser) accounts.byEmail("organiser@invictus.test").orElseThrow();
     long starts = clock.millis() + 3600000;

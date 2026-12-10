@@ -149,6 +149,34 @@ class PrivateEventTest {
   }
 
   @Test
+  void registrationCreatesCapacityAndRollsBackWhenAnOpenTeamFills() throws Exception {
+    var founder = browser();
+    var fields = Map.of("name", "Team Founder", "email", "new-founder@college.test",
+        "password", "participant-password", "skills", "Design", "teammates", "1",
+        "teamName", "Circuit Club", "track", "Hardware");
+    assertThat(location(post(founder, "/register", "/register", fields))).isEqualTo("/participant");
+    var account = directory.byEmail(fields.get("email")).orElseThrow();
+    long team = directory.member(account.id()).teamId();
+    assertThat(directory.team(team).places()).isEqualTo(1);
+    assertThat(get(founder, "/teams/" + team).body()).contains("1 of 2 places filled");
+
+    String registration = "/register?team=" + team;
+    var teammate = browser();
+    assertThat(get(teammate, "/teams/" + team).body()).contains("href=\"" + registration + "\"");
+    assertThat(get(teammate, registration).body()).contains("selected=\"selected\"", "Circuit Club");
+    assertThat(location(post(teammate, "/register", registration, Map.of(
+        "name", "New Teammate", "email", "new-teammate@college.test", "password", "participant-password",
+        "skills", "Java", "team", Long.toString(team))))).isEqualTo("/participant");
+    assertThat(directory.folder(team).orElseThrow().hasRoom()).isFalse();
+
+    var last = browser();
+    assertThat(post(last, "/register", "/register", Map.of("name", "Late Teammate",
+        "email", "late-teammate@college.test", "password", "participant-password",
+        "skills", "Java", "team", Long.toString(team))).statusCode()).isEqualTo(422);
+    assertThat(directory.byEmail("late-teammate@college.test")).isEmpty();
+  }
+
+  @Test
   void concurrentJoinsCannotOverbookTheFourthSeat() throws Exception {
     var founder = participant("Founder");
     people.formTeam(founder, "Fireflies", "Mobility", "Design");

@@ -1,6 +1,9 @@
 package college.invictus.domain;
 
+import java.time.ZoneId;
+
 public record CampusEvent(long id, String slug, Details details, boolean published) {
+  public static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Kolkata");
   public record Details(
       String title, String category, String description, String venue, long startsAt, Long endsAt) {
     public Details {

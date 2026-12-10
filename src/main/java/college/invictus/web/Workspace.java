@@ -7,6 +7,7 @@ import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Clock;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.http.*;
@@ -24,11 +25,13 @@ public class Workspace {
   private final HttpServletRequest request;
   private final Directory directory;
   private final EventTime time;
+  private final Clock clock;
 
-  public Workspace(HttpServletRequest request, Directory directory, EventTime time) {
+  public Workspace(HttpServletRequest request, Directory directory, EventTime time, Clock clock) {
     this.request = request;
     this.directory = directory;
     this.time = time;
+    this.clock = clock;
   }
 
   public Account viewer() {
@@ -76,6 +79,7 @@ public class Workspace {
             && directory.member(actor.id()).teamId() != null);
     page.addObject("csrf", session.getAttribute("token"));
     page.addObject("time", time);
+    page.addObject("eventToday", EventTime.dateInIst(clock.instant()).toString());
     page.addObject("flash", session.getAttribute("flash"));
     // Keep the flash message for the page the user will actually see.
     if (!"preview".equals(request.getHeader("X-Invictus-Form"))) session.removeAttribute("flash");

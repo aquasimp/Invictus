@@ -8,8 +8,9 @@
     <h2>No campus events yet</h2>
     <p>Published events will appear here.</p>
   </section>
+  <div data-event-filter th:unless="${events.isEmpty()}"></div>
   <div class="grid section-space" th:unless="${events.isEmpty()}">
-    <article class="card card-hover campus-card" th:each="event : ${events}">
+    <article class="card card-hover campus-card" th:each="event : ${events}" th:attr="data-event-category=${event.details.category}">
       <span class="pill pill-accent" th:text="${event.details.category}"></span>
       <h2 th:text="${event.details.title}"></h2>
       <p class="campus-meta">
