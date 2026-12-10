@@ -1,6 +1,6 @@
 package college.invictus.domain;
 
-public final class Organiser extends Account {
+public sealed class Organiser extends Account permits Admin {
   public Organiser(long id, String name, String email) {
     super(id, name, email);
   }

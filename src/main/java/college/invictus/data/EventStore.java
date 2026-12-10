@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class EventStore {
-  public record Event(Instant opens, Instant deadline, Instant published) {
+  public record Event(Instant opens, Instant deadline, Instant published, String title, String venue) {
     public boolean acceptingAt(Instant instant) {
       return published == null && instant.isBefore(deadline);
     }
@@ -32,7 +32,8 @@ public class EventStore {
                 Instant.ofEpochMilli(rs.getLong("deadline")),
                 rs.getObject("published_at") == null
                     ? null
-                    : Instant.ofEpochMilli(rs.getLong("published_at"))));
+                    : Instant.ofEpochMilli(rs.getLong("published_at")),
+                rs.getString("title"), rs.getString("venue")));
   }
 
   public List<Bulletin> bulletins() {
@@ -48,7 +49,7 @@ public class EventStore {
 
   public Counts counts() {
     return new Counts(
-        count("select count(*) from account where role='PARTICIPANT'"),
+        count("select count(*) from account where role='PARTICIPANT' and hackathon_member"),
         count("select count(*) from team"),
         count("select count(*) from account where checked_at is not null"),
         count("select count(distinct team_id) from project"));

@@ -1,4 +1,13 @@
 <th:block th:fragment="content">
+<section class="panel section-space narrow" th:if="${event.published == null}">
+  <div class="panel-head"><h2>Hackathon details</h2></div>
+  <form class="form" method="post" action="/organiser/event/details">
+    <input th:replace="~{fragments :: token}">
+    <label class="field">Event name<input name="title" required maxlength="100" th:value="${event.title}"></label>
+    <label class="field">Venue<input name="venue" maxlength="120" th:value="${event.venue}"></label>
+    <button>Save hackathon details</button>
+  </form>
+</section>
 <div class="columns" th:if="${event.published == null}">
   <section class="panel">
     <div class="panel-head"><h2>Publish an announcement</h2></div>

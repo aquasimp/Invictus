@@ -1,45 +1,33 @@
 <th:block th:fragment="content">
-  <form class="searchbar" method="get" action="/teams">
-    <label class="field"><span class="sr-only">Search teams and skills</span><input type="search" name="q" th:value="${query}" placeholder="Search teams, tracks, members or skills"></label>
-    <button><svg th:replace="~{fragments :: icon('search')}"></svg> Search</button>
-    <a th:if="${!query.isBlank()}" class="textlink" href="/teams">Clear filter</a>
-  </form>
+  <div class="team-directory-bar">
+    <form class="searchbar team-search" method="get" action="/teams">
+      <label class="field">
+        <span class="sr-only">Search by team, participant or college</span>
+        <input type="search" name="q" th:value="${query}" placeholder="Search team, participant or college" maxlength="120">
+      </label>
+      <button><svg th:replace="~{fragments :: icon('search')}"></svg> Search</button>
+      <a th:if="${!query.isEmpty()}" class="textlink" href="/teams">Clear</a>
+    </form>
+    <a th:if="${canCreate}" class="btn secondary" href="#create-team">Create a team</a>
+    <a th:if="${ownTeamId != null}" class="btn secondary" th:href="@{/teams/{id}(id=${ownTeamId})}">My team</a>
+  </div>
 
-  <div class="grid">
-    <section class="card card-hover" th:each="team : ${teams}" th:classappend="${own != null and own.teamId == team.id ? 'card-highlight' : ''}">
-      <div class="spread">
-        <span class="pill pill-accent" th:text="${team.track}"></span>
-        <span th:if="${own != null and own.teamId == team.id}" class="pill pill-good">Your team</span>
-        <span th:unless="${own != null and own.teamId == team.id}" class="pill" th:classappend="${team.submitted ? '' : (team.places() > 0 ? 'pill-good' : '')}" th:text="${team.submitted ? 'Roster fixed' : (team.places() > 0 ? team.places() + ' open' : 'Full')}"></span>
-      </div>
-      <h3 th:text="${team.name}"></h3>
-      <p><strong>Skills wanted</strong><br><span th:text="${team.wanted}"></span></p>
-      <div class="chip-row" th:if="${viewer != null and teamMembers != null and teamMembers[team.id] != null}">
-        <span class="chip" th:each="memberName : ${teamMembers[team.id]}" th:text="${memberName}"></span>
-      </div>
-      <div class="team-meta">
-        <small th:text="|${team.members} / 4 members · ${team.submitted ? 'Roster fixed' : team.places() + ' open places'}|"></small>
-        <div class="seats" aria-hidden="true">
-          <span class="seat" th:each="slot : ${#numbers.sequence(1, 4)}" th:classappend="${slot <= team.members ? 'filled' : ''}"></span>
-        </div>
-      </div>
-      <div class="actions section-space" th:if="${own != null and own.teamId == team.id}">
-        <a class="btn btn-sm" href="/submission">Team submission <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-        <form th:if="${!team.submitted and open}" method="post" action="/teams/leave">
-          <input th:replace="~{fragments :: token}">
-          <button class="secondary btn-sm">Leave team</button>
-        </form>
-      </div>
-      <form th:if="${own != null and own.teamId == null and open and team.places() > 0 and !team.submitted}" method="post" action="/teams/join">
-        <input th:replace="~{fragments :: token}">
-        <input type="hidden" name="team" th:value="${team.id}">
-        <button class="btn-sm" th:text="|Join ${team.name}|"></button>
-      </form>
-    </section>
+  <div class="team-folder-shelf" th:unless="${teams.isEmpty()}">
+    <a th:each="team : ${teams}" class="team-folder-link" th:classappend="|folder-tone-${team.id % 4}|"
+       th:href="@{/teams/{id}(id=${team.id})}">
+      <span th:replace="~{team-folder :: illustration(${team.members}, false)}"></span>
+      <span class="team-folder-label">
+        <span>
+          <strong th:text="${team.name}"></strong>
+          <small th:text="${team.members == 1 ? '1 participant' : team.members + ' participants'}"></small>
+        </span>
+        <span class="team-folder-arrow"><svg th:replace="~{fragments :: icon('arrow')}"></svg></span>
+      </span>
+    </a>
   </div>
   <p class="empty" th:if="${teams.isEmpty()}">No matching teams found.</p>
 
-  <section th:if="${own != null and own.teamId == null and open}" class="panel section-space narrow">
+  <section th:if="${canCreate}" id="create-team" class="panel section-space narrow">
     <div class="panel-head"><h2>Create a team</h2><span class="pill">Up to 4 members</span></div>
     <form class="form" method="post" action="/teams/create">
       <input th:replace="~{fragments :: token}">
@@ -52,32 +40,21 @@
     </form>
   </section>
 
-  <th:block th:if="${viewer != null}">
-    <div class="section-head">
-      <h2>Looking for a team</h2>
-      <span class="pill" th:text="|${solo.size()} solo builders|"></span>
+  <details class="panel section-space team-unassigned" th:if="${staffRoster != null and !staffRoster.isEmpty()}">
+    <summary th:text="|Unassigned participants (${staffRoster.size()})|"></summary>
+    <div class="grid section-space">
+      <article th:each="person : ${staffRoster}"><th:block th:replace="~{team-folder :: staffFile(${person})}"></th:block></article>
     </div>
+  </details>
+  <section class="panel section-space" th:if="${members != null and !members.isEmpty()}">
+    <div class="panel-head"><h2>Looking for a team</h2></div>
     <div class="grid">
-      <div class="card card-hover" th:each="person : ${solo}">
-        <div class="spread">
-          <strong th:text="${person.name}"></strong>
-          <span class="pill">Solo</span>
-        </div>
-        <p th:text="${person.skills}"></p>
-        <a class="btn secondary btn-sm" th:if="${person.contactEmail != null}" th:href="|mailto:${person.contactEmail}|">
-          <svg th:replace="~{fragments :: icon('mail')}"></svg>
-          <span th:text="|Contact ${person.name}|"></span>
-        </a>
-        <small th:if="${person.contactEmail == null}">Email hidden until opt-in</small>
-      </div>
+      <article th:each="person : ${members}"><th:block th:replace="~{team-folder :: publicFile(${person})}"></th:block></article>
     </div>
-    <p class="empty" th:if="${solo.isEmpty()}">No matching solo participants.</p>
-  </th:block>
+  </section>
 
-  <div class="panel section-space narrow" th:if="${viewer == null and open}">
-    <div class="spread">
-      <div><strong>Want to join or start a team?</strong><small>Register as a participant to join an existing team or form your own.</small></div>
-      <a class="btn btn-sm" href="/register">Register to join a team <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-    </div>
-  </div>
+  <section class="panel section-space narrow" th:if="${viewer == null and open}">
+    <div class="panel-head"><h2>Join the hackathon</h2></div>
+    <a class="btn btn-sm" href="/register">Register to join a team <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+  </section>
 </th:block>

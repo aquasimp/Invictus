@@ -1,0 +1,82 @@
+<th:block th:fragment="content">
+  <a class="textlink" href="/teams">All teams</a>
+  <div class="team-folder-open section-space" th:classappend="|folder-tone-${folder.id % 4}|">
+    <div class="team-folder-art">
+      <div th:replace="~{team-folder :: illustration(${folder.members}, true)}"></div>
+      <div class="team-folder-controls" th:if="${canJoin or ownTeam}">
+        <form th:if="${canJoin}" class="form" method="post" action="/teams/join">
+          <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="team" th:value="${folder.id}">
+          <button>Join team</button>
+        </form>
+        <a th:if="${ownTeam}" class="btn" href="/submission">Team submission</a>
+        <form th:if="${canLeave}" class="form" method="post" action="/teams/leave">
+          <input th:replace="~{fragments :: token}">
+          <button class="secondary">Leave team</button>
+        </form>
+      </div>
+    </div>
+
+    <section class="team-folder-contents" aria-labelledby="team-participants">
+      <div class="panel-head">
+        <h2 id="team-participants">Participants</h2>
+        <span th:if="${staffRoster != null}" class="pill pill-accent"><svg th:replace="~{fragments :: icon('shield')}"></svg> Staff roster</span>
+      </div>
+      <p class="empty" th:if="${folder.members == 0}">This team has no participants yet.</p>
+      <ul th:if="${members != null}" class="team-files">
+        <li th:each="person : ${members}"><th:block th:replace="~{team-folder :: publicFile(${person})}"></th:block></li>
+      </ul>
+      <ul th:if="${staffRoster != null}" class="team-files">
+        <li th:each="person : ${staffRoster}"><th:block th:replace="~{team-folder :: staffFile(${person})}"></th:block></li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel section-space narrow" th:if="${settings != null}">
+    <div class="panel-head"><h2>Team details</h2></div>
+    <dl class="team-file-details">
+      <div><dt>Track</dt><dd th:text="${settings.track}"></dd></div>
+      <div><dt>Skills wanted</dt><dd th:text="${settings.wanted}"></dd></div>
+    </dl>
+    <details th:if="${canEdit}" class="team-edit">
+      <summary>Edit team details</summary>
+      <form class="form" method="post" th:action="@{/teams/{id}/settings(id=${folder.id})}">
+        <input th:replace="~{fragments :: token}">
+        <div class="form-row">
+          <label class="field">Team name<input name="name" maxlength="60" required th:value="${settings.name}"></label>
+          <label class="field">Track<input name="track" maxlength="60" required th:value="${settings.track}"></label>
+        </div>
+        <label class="field">Skills wanted<input name="wanted" maxlength="180" required th:value="${settings.wanted}"></label>
+        <button>Save team details</button>
+      </form>
+    </details>
+  </section>
+</th:block>
+
+<span th:fragment="illustration(count, open)" class="team-folder-illustration" th:classappend="${open ? 'is-open' : ''}" aria-hidden="true">
+  <span class="team-folder-back"></span>
+  <span class="team-folder-sheet" th:if="${count >= 4}"></span>
+  <span class="team-folder-sheet" th:if="${count >= 3}"></span>
+  <span class="team-folder-sheet" th:if="${count >= 2}"></span>
+  <span class="team-folder-sheet" th:if="${count >= 1}"></span>
+  <span class="team-folder-pocket"></span>
+</span>
+
+<div th:fragment="publicFile(person)" class="team-file">
+  <div class="team-file-title">
+    <span class="team-file-icon"><svg th:replace="~{fragments :: icon('user')}"></svg></span>
+    <div><h3 th:text="${person.name}"></h3><p th:text="${person.college.isEmpty() ? 'College not provided' : person.college}"></p></div>
+  </div>
+</div>
+
+<div th:fragment="staffFile(person)" class="team-file">
+  <div class="team-file-title">
+    <span class="team-file-icon"><svg th:replace="~{fragments :: icon('user')}"></svg></span>
+    <div><h3 th:text="${person.name}"></h3><p th:text="${person.college.isEmpty() ? 'College not provided' : person.college}"></p></div>
+  </div>
+  <dl class="team-file-details">
+    <div><dt>Email</dt><dd th:text="${person.email}"></dd></div>
+    <div><dt>Skills</dt><dd th:text="${person.skills.isBlank() ? 'None provided' : person.skills}"></dd></div>
+    <div><dt>Attendance</dt><dd th:text="${person.checked == null ? 'Awaiting check-in' : 'Checked in · ' + time.formatMillis(person.checked, 'dd MMM, HH:mm') + ' IST'}"></dd></div>
+  </dl>
+</div>

@@ -1,0 +1,42 @@
+<th:block th:fragment="content">
+  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Back to event</a>
+  <section class="panel section-space">
+    <div class="panel-head campus-actions">
+      <h2 th:text="|${entries.size()} registered · ${checkedIn} checked in|"></h2>
+      <a class="btn secondary btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/roster.csv(slug=${event.slug},id=${activity.id})}">Export CSV</a>
+    </div>
+    <p class="empty" th:if="${entries.isEmpty()}">Registrations for this activity will appear here.</p>
+    <div class="tablewrap" th:unless="${entries.isEmpty()}">
+      <table>
+        <thead>
+          <tr><th scope="col">Participant</th><th scope="col">Registered</th>
+            <th scope="col" th:unless="${activity.details.question.isEmpty()}" th:text="${activity.details.question}"></th>
+            <th scope="col">Attendance</th><th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="person : ${entries}">
+            <td><strong th:text="${person.name}"></strong><br><small th:text="${person.email}"></small></td>
+            <td th:text="|${time.formatMillis(person.joinedAt, 'dd MMM · HH:mm')} IST|"></td>
+            <td th:unless="${activity.details.question.isEmpty()}" th:text="${person.answer}"></td>
+            <td>
+              <span class="pill" th:classappend="${person.checkedAt != null ? 'pill-good' : ''}"
+                    th:text="${person.checkedAt == null ? 'Expected' : 'Checked in'}"></span>
+              <small th:if="${person.checkedAt != null}" th:text="|${time.formatMillis(person.checkedAt, 'dd MMM · HH:mm')} IST|"></small>
+            </td>
+            <td>
+              <form class="form campus-inline" method="post"
+                    th:action="@{/organiser/events/{slug}/activities/{id}/attendance(slug=${event.slug},id=${activity.id})}">
+                <input th:replace="~{fragments :: token}">
+                <input type="hidden" name="participant" th:value="${person.participantId}">
+                <input type="hidden" name="checked" th:value="${person.checkedAt == null}">
+                <button class="secondary btn-sm" th:text="${person.checkedAt == null ? 'Check in' : 'Undo check-in'}"
+                        th:aria-label="${person.checkedAt == null ? 'Check in ' + person.name : 'Undo check-in for ' + person.name}"></button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</th:block>

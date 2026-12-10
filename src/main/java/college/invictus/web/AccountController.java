@@ -3,12 +3,9 @@ package college.invictus.web;
 import static college.invictus.web.Workspace.go;
 import static college.invictus.web.Workspace.invalidAuth;
 
-import college.invictus.data.Directory;
+import college.invictus.domain.Account;
 import college.invictus.domain.EventRuleException;
 import college.invictus.service.PeopleService;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Set;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,43 +15,34 @@ import org.springframework.web.servlet.ModelAndView;
 
 @Controller
 public class AccountController {
-  private static final Set<String> DEMO_ROLES = Set.of("organiser", "participant", "judge", "judge2");
-
   private final Workspace ws;
   private final PeopleService service;
-  private final Directory people;
-  private final boolean demo;
-  private final GoogleOAuthConfiguration google;
 
-  public AccountController(
-      Workspace ws,
-      PeopleService service,
-      Directory people,
-      GoogleOAuthConfiguration google,
-      @Value("${invictus.demo}") boolean demo) {
+  public AccountController(Workspace ws, PeopleService service) {
     this.ws = ws;
     this.service = service;
-    this.people = people;
-    this.google = google;
-    this.demo = demo;
   }
 
   @GetMapping("/login")
-  public ModelAndView login(HttpServletRequest request) {
-    String error = GoogleAccountController.resetForLogin(request.getSession(false));
-    return loginPage().addObject("authError", error);
+  public ModelAndView login(@RequestParam(required = false) String next) {
+    return loginPage(Workspace.campusDestination(next));
   }
 
-  private ModelAndView loginPage() {
-    return ws.authPage("login", "Sign in", "Open your Invictus workspace.")
-        .addObject("googleEnabled", google.enabled())
-        .addObject("demo", demo);
+  private ModelAndView loginPage(String next) {
+    return ws.authPage("login", "Sign in", "Enter your user ID and password to access Invictus.")
+        .addObject("next", next);
   }
 
   @GetMapping("/register")
-  public ModelAndView registerPage() {
-    return ws.authPage("register", "Join Invictus", "Create a participant account to get your check-in pass.")
-        .addObject("googleEnabled", google.enabled());
+  public ModelAndView register(@RequestParam(required = false) String next) {
+    return registerPage(Workspace.campusDestination(next));
+  }
+
+  private ModelAndView registerPage(String next) {
+    return ws.authPage("register", "Join Invictus", next == null
+            ? "Create a participant account to get your check-in pass."
+            : "Create one account to register for campus activities.")
+        .addObject("next", next);
   }
 
   @PostMapping("/register")
@@ -62,42 +50,53 @@ public class AccountController {
       @RequestParam String name,
       @RequestParam String email,
       @RequestParam String password,
-      @RequestParam String skills) {
+      @RequestParam(defaultValue = "") String skills,
+      @RequestParam(defaultValue = "") String college,
+      @RequestParam(required = false) String next) {
+    String destination = Workspace.campusDestination(next);
     try {
-      var account = service.register(name, email, password, skills);
-      ws.signIn(account);
-      ws.flash("Registration complete. Your check-in pass is ready.");
-      return go(account.deskPath());
+      var account = destination == null ? service.register(name, email, password, skills, college)
+          : service.registerCampus(name, email, password);
+      ws.signIn(account, 0);
+      ws.flash(destination == null ? "Registration complete. Your check-in pass is ready."
+          : "Account created. Choose an activity to register.");
+      return go(destination == null ? account.deskPath() : destination);
     } catch (EventRuleException problem) {
-      return invalidAuth(registerPage(), problem.getMessage())
+      return invalidAuth(registerPage(destination), problem.getMessage())
           .addObject("nameValue", name)
           .addObject("emailValue", email)
+          .addObject("collegeValue", college)
           .addObject("skillsValue", skills);
     }
   }
 
   @PostMapping("/login")
-  public Object login(@RequestParam String email, @RequestParam String password) {
+  public Object login(
+      @RequestParam String email, @RequestParam String password,
+      @RequestParam(required = false) String next) {
+    String destination = Workspace.campusDestination(next);
     try {
-      var actor = service.signIn(email, password);
-      ws.signIn(actor);
-      return go(actor.deskPath());
+      var login = service.signIn(email, password);
+      ws.signIn(login.account(), login.version());
+      return go(destination == null ? login.account().deskPath() : destination);
     } catch (EventRuleException problem) {
-      return invalidAuth(loginPage(), problem.getMessage())
+      return invalidAuth(loginPage(destination), problem.getMessage())
           .addObject("emailValue", email);
     }
   }
 
-  @PostMapping("/demo")
-  public ResponseEntity<Void> demo(@RequestParam String alias) {
-    if (!demo || !DEMO_ROLES.contains(alias))
-      throw new EventRuleException("Demo access is unavailable.");
-    var actor =
-        people
-            .byEmail(alias + "@invictus.test")
-            .orElseThrow(() -> new EventRuleException("This demo identity is unavailable."));
-    ws.signIn(actor);
-    return go(actor.deskPath());
+  @GetMapping("/account/password")
+  public ModelAndView password() {
+    ws.require(Account.class);
+    return ws.page("password", "Account", "Change password", null);
+  }
+
+  @PostMapping("/account/password")
+  public ResponseEntity<Void> password(@RequestParam String current, @RequestParam String password) {
+    service.changePassword(ws.require(Account.class), current, password);
+    ws.signOut();
+    ws.flash("Password changed. Sign in with your new password.");
+    return go("/login");
   }
 
   @PostMapping("/logout")

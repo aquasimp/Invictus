@@ -2,14 +2,15 @@ package college.invictus.service;
 
 import college.invictus.data.Directory;
 import college.invictus.domain.Account;
+import college.invictus.domain.Admin;
 import college.invictus.domain.EventRuleException;
+import college.invictus.domain.Judge;
 import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import college.invictus.domain.Rules;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -37,98 +38,111 @@ public class PeopleService {
     this.clock = clock;
   }
 
-  public Account signIn(String email, String password) {
-    var account = people.byEmail(Rules.email(email));
-    if (account.isPresent() && password.getBytes(StandardCharsets.UTF_8).length <= 72) {
-      String hash =
-          db.queryForObject("select pass_hash from account where id=?", String.class, account.get().id());
-      if (hash != null && encoder.matches(password, hash)) return account.get();
+  public record Login(Account account, long version) {}
+
+  public Login signIn(String email, String password) {
+    var identity = people.credentials(Rules.email(email));
+    if (identity.isPresent() && password.getBytes(StandardCharsets.UTF_8).length <= 72) {
+      var credentials = identity.get();
+      if (credentials.enabled() && credentials.hash() != null && encoder.matches(password, credentials.hash())) {
+        return new Login(credentials.account(), credentials.version());
+      }
     }
-    throw new EventRuleException("Check your email address and password.");
-  }
-
-  @Transactional
-  public Optional<Participant> signInWithGoogle(String subject, String email, String name) {
-    subject = Rules.text(subject, "Google account reference", 255);
-    gate.locked();
-    var linked = people.byGoogleSubject(subject);
-    if (linked.isPresent()) return Optional.of(googleParticipant(linked.get()));
-
-    email = Rules.email(email);
-    var existing = people.byEmail(email);
-    if (existing.isPresent()) {
-      var account = googleParticipant(existing.get());
-      String current = db.queryForObject(
-          "select google_subject from account where id=?", String.class, account.id());
-      if (current != null)
-        throw new EventRuleException("Use the Google account already linked to this email.");
-      // An email match still needs the participant's Invictus password.
-      return Optional.empty();
-    }
-
-    gate.accepting();
-    String displayName = googleDisplayName(name, email);
-    return Optional.of((Participant) insert(displayName, email, null, "", "PARTICIPANT", subject));
-  }
-
-  @Transactional
-  public Participant linkGoogle(String subject, String email, String password) {
-    subject = Rules.text(subject, "Google account reference", 255);
-    var account = googleParticipant(signIn(email, password));
-    gate.locked();
-    if (people.byGoogleSubject(subject).isPresent()
-        || db.update("update account set google_subject=? where id=? and google_subject is null",
-            subject, account.id()) != 1)
-      throw new EventRuleException("A Google account is already linked. Sign in with your usual method.");
-    return account;
-  }
-
-  private Participant googleParticipant(Account account) {
-    if (account instanceof Participant participant) return participant;
-    throw new EventRuleException("Organisers and judges sign in with their Invictus email and password.");
-  }
-
-  private String googleDisplayName(String name, String email) {
-    String display = name == null ? "" : name.replaceAll("[\\p{Cntrl}\\s]+", " ").strip();
-    if (display.isEmpty()) display = email.substring(0, email.indexOf('@'));
-    if (display.length() <= 80) return display;
-    // Avoid cutting an emoji or another supplementary character in half.
-    int end = Character.isHighSurrogate(display.charAt(79)) ? 79 : 80;
-    return display.substring(0, end);
+    throw new EventRuleException("Check your user ID and password.");
   }
 
   @Transactional
   public Participant register(String name, String email, String password, String skills) {
-    gate.accepting();
-    return (Participant)
-        create(name, email, password, Rules.text(skills, "Skills", 160), "PARTICIPANT");
+    return register(name, email, password, skills, "");
   }
 
   @Transactional
-  public void addJudge(Organiser organiser, String name, String email, String password) {
-    gate.mutable();
-    create(name, email, password, "", "JUDGE");
+  public Participant register(String name, String email, String password, String skills, String college) {
+    String publicCollege = Rules.college(college);
+    gate.accepting();
+    var participant = (Participant)
+        create(name, email, password, Rules.text(skills, "Skills", 160), "PARTICIPANT", true);
+    if (!publicCollege.isEmpty())
+      db.update("update account set college=? where id=?", publicCollege, participant.id());
+    return participant;
   }
 
-  private Account create(String name, String email, String password, String skills, String role) {
+  @Transactional
+  public Participant registerCampus(String name, String email, String password) {
+    gate.locked();
+    return (Participant) create(name, email, password, "", "PARTICIPANT", false);
+  }
+
+  @Transactional
+  public void joinHackathon(Participant actor) {
+    gate.accepting();
+    db.update("update account set hackathon_member=true where id=?", actor.id());
+  }
+
+  public enum StaffRole { ORGANISER, JUDGE }
+
+  @Transactional
+  public void addStaff(Admin admin, StaffRole role, String name, String email, String password) {
+    Rules.password(password, 12);
+    if (role == StaffRole.JUDGE) gate.mutable();
+    else gate.locked();
+    create(name, email, password, "", role.name(), false);
+  }
+
+  @Transactional
+  public void resetPassword(Admin admin, long id, String password) {
+    Rules.password(password, 12);
+    if (db.update("""
+        update account set pass_hash=?, session_version=session_version+1 where id=? and role<>'ADMIN'
+        """, encoder.encode(password), id) == 0) {
+      throw new EventRuleException("Account unavailable for a password reset.");
+    }
+  }
+
+  @Transactional
+  public void changePassword(Account actor, String current, String password) {
+    Rules.password(password, 12);
+    var login = signIn(actor.email(), current);
+    if (db.update("""
+        update account set pass_hash=?, session_version=session_version+1
+        where id=? and enabled and session_version=?
+        """, encoder.encode(password), actor.id(), login.version()) == 0) {
+      throw new EventRuleException("The account changed. Sign in again before changing the password.");
+    }
+  }
+
+  @Transactional
+  public void setStaffAccess(Admin admin, long id, boolean enabled) {
+    var event = gate.locked();
+    var account = people.byId(id)
+        .filter(a -> (a instanceof Organiser && !(a instanceof Admin)) || a instanceof Judge)
+        .orElseThrow(() -> new EventRuleException("Staff account unavailable."));
+    // The live panel follows staff access. After publication its membership is frozen.
+    if (account instanceof Judge && event.published() == null)
+      db.update("update account set on_jury=? where id=?", enabled, id);
+    db.update("""
+        update account set enabled=?, session_version=session_version+1 where id=? and enabled<>?
+        """, enabled, id, enabled);
+  }
+
+  private Account create(
+      String name, String email, String password, String skills, String role, boolean hackathon) {
     email = Rules.email(email);
     name = Rules.text(name, "Display name", 80);
     if (name.contains("\n") || name.contains("\r"))
       throw new EventRuleException("Enter a single-line display name.");
-    if (password.length() < 10 || password.getBytes(StandardCharsets.UTF_8).length > 72)
-      throw new EventRuleException(
-          "Use a password of at least 10 characters and at most 72 UTF-8 bytes.");
+    Rules.password(password, 10);
     if (people.byEmail(email).isPresent())
       throw new EventRuleException("This email address is already registered.");
-    return insert(name, email, encoder.encode(password), skills, role, null);
+    return insert(name, email, encoder.encode(password), skills, role, hackathon);
   }
 
   private Account insert(
-      String name, String email, String hash, String skills, String role, String googleSubject) {
+      String name, String email, String hash, String skills, String role, boolean hackathon) {
     String code =
         UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
     db.update(
-        "insert into account(display_name,email,pass_hash,role,skills,pass_code,google_subject)"
+        "insert into account(display_name,email,pass_hash,role,skills,pass_code,hackathon_member)"
             + " values(?,?,?,?,?,?,?)",
         name,
         email,
@@ -136,18 +150,21 @@ public class PeopleService {
         role,
         skills,
         code,
-        googleSubject);
+        hackathon);
     return people.byEmail(email).orElseThrow();
   }
 
   @Transactional
-  public void profile(Participant p, String skills, boolean contact) {
+  public void profile(Participant p, String skills) {
     gate.accepting();
-    db.update(
-        "update account set skills=?, contact_opt_in=? where id=?",
-        Rules.text(skills, "Skills", 160),
-        contact,
-        p.id());
+    requireHackathon(p);
+    db.update("update account set skills=? where id=?", Rules.text(skills, "Skills", 160), p.id());
+  }
+
+  @Transactional
+  public void updateCollege(Participant p, String college) {
+    requireHackathon(p);
+    db.update("update account set college=? where id=?", Rules.college(college), p.id());
   }
 
   @Transactional
@@ -155,9 +172,7 @@ public class PeopleService {
     gate.accepting();
     ensureSolo(p);
     name = Rules.text(name, "Team name", 60);
-    if (db.queryForObject(
-            "select count(*) from team where lower(name)=lower(?)", Integer.class, name)
-        > 0) throw new EventRuleException("Another team has this name.");
+    checkTeamName(name, 0);
     db.update(
         "insert into team(name,track,looking_for) values(?,?,?)",
         name,
@@ -165,6 +180,25 @@ public class PeopleService {
         Rules.text(wanted, "Skills wanted", 180));
     db.update(
         "update account set team_id=(select id from team where name=?) where id=?", name, p.id());
+  }
+
+  @Transactional
+  public void editTeam(Organiser actor, long team, String name, String track, String wanted) {
+    gate.mutable();
+    name = Rules.text(name, "Team name", 60);
+    checkTeamName(name, team);
+    if (db.update("update team set name=?, track=?, looking_for=? where id=?", name,
+        Rules.text(track, "Track", 60), Rules.text(wanted, "Skills wanted", 180), team) == 0) {
+      throw new EventRuleException("This team no longer exists.");
+    }
+  }
+
+  private void checkTeamName(String name, long exceptTeam) {
+    if (Boolean.TRUE.equals(db.queryForObject(
+        "select exists(select 1 from team where lower(name)=lower(?) and id<>?)",
+        Boolean.class, name, exceptTeam))) {
+      throw new EventRuleException("Another team has this name.");
+    }
   }
 
   @Transactional
@@ -178,14 +212,20 @@ public class PeopleService {
   }
 
   private void ensureSolo(Participant p) {
-    if (people.member(p.id()).teamId() != null)
+    if (requireHackathon(p).teamId() != null)
       throw new EventRuleException("Leave your current team before joining another.");
+  }
+
+  private Directory.Member requireHackathon(Participant participant) {
+    var member = people.member(participant.id());
+    if (!member.hackathonMember()) throw new EventRuleException("Join the hackathon from My workspace first.");
+    return member;
   }
 
   @Transactional
   public void leave(Participant p) {
     gate.accepting();
-    Long team = people.member(p.id()).teamId();
+    Long team = requireHackathon(p).teamId();
     if (team == null) return;
     if (people.team(team).submitted())
       throw new EventRuleException("Team membership is fixed after the first submission.");
@@ -201,7 +241,7 @@ public class PeopleService {
     gate.mutable();
     String token = Rules.text(code, "Pass reference", 20).toUpperCase(Locale.ROOT);
     if (db.queryForObject(
-            "select count(*) from account where role='PARTICIPANT' and pass_code=?",
+            "select count(*) from account where role='PARTICIPANT' and hackathon_member and pass_code=?",
             Integer.class,
             token)
         == 0) throw new EventRuleException("No participant has that pass reference.");

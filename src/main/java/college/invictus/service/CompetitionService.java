@@ -60,6 +60,8 @@ public class CompetitionService {
   @Transactional
   public void review(Judge actor, long receipt, Scorecard score) {
     gate.mutable();
+    if (!Boolean.TRUE.equals(db.queryForObject("select enabled from account where id=?",
+        Boolean.class, actor.id()))) throw new EventRuleException("This judging account is disabled.");
     var project = projects.project(receipt);
     if (projects.history(project.teamId()).getFirst().id() != receipt)
       throw new EventRuleException(
@@ -73,6 +75,14 @@ public class CompetitionService {
         score.execution(),
         score.originality(),
         score.feedback());
+  }
+
+  @Transactional
+  public void eventDetails(Organiser actor, String title, String venue) {
+    gate.mutable();
+    String name = Rules.text(title, "Event name", 100);
+    String location = venue.isBlank() ? "" : Rules.text(venue, "Venue", 120);
+    db.update("update event_state set title=?, venue=? where id=1", name, location);
   }
 
   @Transactional

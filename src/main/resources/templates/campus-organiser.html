@@ -1,0 +1,19 @@
+<th:block th:fragment="content">
+  <div class="actions campus-actions">
+    <a class="btn" href="/organiser/events/new">Create event</a>
+    <a class="btn secondary" href="/events">Public event directory</a>
+  </div>
+  <section class="panel section-space" th:if="${events.isEmpty()}">
+    <h2>No events yet</h2>
+    <p>Create an event, add its activities and publish when registration is ready.</p>
+  </section>
+  <div class="grid section-space" th:unless="${events.isEmpty()}">
+    <article class="card card-hover campus-card" th:each="event : ${events}">
+      <span class="pill" th:classappend="${event.published ? 'pill-good' : 'pill-warn'}"
+            th:text="${event.published ? 'Published' : 'Draft'}"></span>
+      <h2 th:text="${event.details.title}"></h2>
+      <p th:text="|${event.details.category} · ${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Manage event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </article>
+  </div>
+</th:block>

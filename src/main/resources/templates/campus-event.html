@@ -1,0 +1,72 @@
+<th:block th:fragment="content">
+  <a class="textlink" href="/events">All campus events</a>
+  <section class="panel section-space campus-card">
+    <span class="pill pill-accent" th:text="${event.details.category}"></span>
+    <p class="campus-meta">
+      <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+      <span th:replace="~{campus-event :: dates(${event.details.startsAt}, ${event.details.endsAt})}"></span>
+    </p>
+    <p class="campus-meta">
+      <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
+    </p>
+    <p class="campus-description" th:text="${event.details.description}"></p>
+  </section>
+
+  <div class="section-head section-space">
+    <h2>Activities</h2>
+    <a class="textlink" th:if="${viewer != null and viewer.roleLabel() == 'Participant'}" href="/participant/events">My registrations</a>
+  </div>
+  <p class="muted" th:if="${viewer == null}">Use one Invictus account to register for any activity on this page.</p>
+  <div class="grid section-space">
+    <article class="card campus-card" th:each="activity : ${activities}" th:id="|activity-${activity.id}|"
+             th:with="status=${activity.registrationStatus(now)}">
+      <div class="campus-status">
+        <span th:if="${activity.joinedAt != null}" class="pill pill-good"
+              th:text="${activity.checkedAt == null ? 'Registered' : 'Checked in'}"></span>
+        <span th:if="${activity.joinedAt == null}" class="pill"
+              th:classappend="${activity.canJoin(now) ? 'pill-good' : ''}" th:text="${status.label()}"></span>
+      </div>
+      <h3 th:text="${activity.details.title}"></h3>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+        <span th:replace="~{campus-event :: dates(${activity.details.startsAt}, ${activity.details.endsAt})}"></span>
+      </p>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('pin')}"></svg>
+        <span th:text="${activity.details.venue.isEmpty() ? event.details.venue : activity.details.venue}"></span>
+      </p>
+      <p class="campus-description" th:text="${activity.details.description}"></p>
+      <p th:if="${activity.details.opensAt != null and now < activity.details.opensAt}"
+         th:text="|Opens ${time.formatMillis(activity.details.opensAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <p th:if="${now < activity.details.deadline()}"
+         th:text="|Deadline ${time.formatMillis(activity.details.deadline(), 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <p th:if="${activity.details.capacity != null and activity.canJoin(now)}"
+         th:text="|${activity.details.capacity - activity.registered} places available|"></p>
+      <th:block th:if="${activity.canJoin(now)}">
+        <div class="actions campus-actions" th:if="${viewer == null}">
+          <a class="btn btn-sm" th:href="@{/register(next=${next})}">Create an account</a>
+          <a class="btn secondary btn-sm" th:href="@{/login(next=${next})}">Sign in</a>
+        </div>
+        <form th:if="${viewer != null and viewer.roleLabel() == 'Participant'}" class="form" data-native-submit
+              method="post" th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
+          <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="question" th:value="${activity.details.question}">
+          <label class="field" th:unless="${activity.details.question.isEmpty()}">
+            <span th:text="${activity.details.question}"></span>
+            <input name="answer" maxlength="240" required>
+          </label>
+          <button class="btn-sm" th:aria-label="|Register for ${activity.details.title}|">Register</button>
+        </form>
+      </th:block>
+      <form class="form" data-native-submit th:if="${activity.canWithdraw(now)}" method="post"
+            th:action="@{/events/{slug}/activities/{id}/withdraw(slug=${event.slug},id=${activity.id})}">
+        <input th:replace="~{fragments :: token}">
+        <button class="secondary btn-sm" th:aria-label="|Withdraw from ${activity.details.title}|">Withdraw</button>
+      </form>
+    </article>
+  </div>
+</th:block>
+
+<span th:fragment="dates(start, end)">
+  <span th:text="${time.formatMillis(start, 'dd MMM yyyy · HH:mm')}"></span><th:block th:if="${end != null}"> to <span th:text="${time.formatMillis(end, 'dd MMM yyyy · HH:mm')}"></span></th:block> IST
+</span>

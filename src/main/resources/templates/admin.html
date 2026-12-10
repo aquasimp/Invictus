@@ -1,0 +1,49 @@
+<th:block th:fragment="content">
+  <div class="actions">
+    <a class="btn secondary" href="/organiser/events">Manage campus events</a>
+    <a class="btn secondary" href="/organiser">Hackathon operations</a>
+  </div>
+  <div class="columns section-space">
+    <section class="panel">
+      <div class="panel-head"><h2>Assign staff</h2></div>
+      <form class="form" method="post" action="/admin/staff">
+        <input th:replace="~{fragments :: token}">
+        <div class="field"><label for="staff-role">Role</label>
+          <select id="staff-role" name="role"><option value="ORGANISER">Organiser</option><option value="JUDGE">Judge</option></select>
+        </div>
+        <label class="field">Display name<input required name="name" maxlength="80"></label>
+        <label class="field">User ID (email)<input required name="email" type="email" maxlength="180" autocomplete="off"></label>
+        <label class="field">Initial password<input required name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
+        <button>Create staff account</button>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Manage access</h2></div>
+      <form class="searchbar" method="get" action="/admin">
+        <label class="field"><span class="sr-only">Find a participant by name or user ID</span>
+          <input type="search" name="q" th:value="${query}" maxlength="180" placeholder="Find a participant">
+        </label>
+        <button>Find</button>
+      </form>
+      <p class="empty" th:if="${accounts.isEmpty()}">Staff accounts and matching participants appear here.</p>
+      <details class="notice" th:each="account : ${accounts}">
+        <summary>
+          <strong th:text="${account.name}"></strong>
+          <span class="pill" th:text="${account.role == 'JUDGE' ? 'Judge' : account.role == 'ORGANISER' ? 'Organiser' : 'Participant'}"></span>
+          <span class="pill pill-warn" th:unless="${account.enabled}">Disabled</span>
+        </summary>
+        <p th:text="${account.email}"></p>
+        <form class="form" method="post" th:action="@{/admin/accounts/{id}/password(id=${account.id})}">
+          <input th:replace="~{fragments :: token}">
+          <label class="field">New password<input required type="password" name="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
+          <button class="secondary">Reset password</button>
+        </form>
+        <form class="form" th:if="${account.role != 'PARTICIPANT'}" method="post" th:action="@{/admin/staff/{id}/access(id=${account.id})}">
+          <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="enabled" th:value="${!account.enabled}">
+          <button class="secondary" th:text="${account.enabled ? 'Disable staff access' : 'Enable staff access'}"></button>
+        </form>
+      </details>
+    </section>
+  </div>
+</th:block>

@@ -1,6 +1,7 @@
 package college.invictus.web;
 
 import college.invictus.domain.EventRuleException;
+import college.invictus.service.CampusEventService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,11 @@ public class RuleAdvice {
   @ExceptionHandler(EventRuleException.class)
   public ModelAndView rule(EventRuleException problem) {
     return explain(HttpStatus.UNPROCESSABLE_CONTENT, problem.getMessage());
+  }
+
+  @ExceptionHandler(CampusEventService.NotFound.class)
+  public ModelAndView unavailable(CampusEventService.NotFound problem) {
+    return explain(HttpStatus.NOT_FOUND, problem.getMessage());
   }
 
   @ExceptionHandler({

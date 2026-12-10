@@ -18,14 +18,18 @@ import java.time.*;
 import java.util.Properties;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 
+@org.springframework.context.annotation.Import(TestRoster.class)
 @SpringBootTest(
-    properties = {"spring.datasource.url=jdbc:h2:mem:invictusWorkflow", "invictus.demo=true"})
+    properties = {"invictus.admin-email=" + TestRoster.EMAIL,
+      "invictus.admin-password=" + TestRoster.PASSWORD,"spring.datasource.url=jdbc:h2:mem:invictusWorkflow"})
 @Transactional
 class EventWorkflowTest {
   private static final Instant NOW = Instant.parse("2030-04-19T10:15:30Z");
@@ -64,7 +68,7 @@ class EventWorkflowTest {
   @Test
   void registersAuthenticatesAndProtectsTheLastTeamPlace() {
     var participant = register("River");
-    assertThat(people.signIn(" RIVER@INVICTUS.TEST ", PASSWORD).id()).isEqualTo(participant.id());
+    assertThat(people.signIn(" RIVER@INVICTUS.TEST ", PASSWORD).account().id()).isEqualTo(participant.id());
     assertThatThrownBy(() -> register("river")).isInstanceOf(EventRuleException.class);
     assertThatThrownBy(() -> people.signIn("river@invictus.test", "wrong"))
         .isInstanceOf(EventRuleException.class);
@@ -120,6 +124,15 @@ class EventWorkflowTest {
   }
 
   @Test
+  void projectLinksRespectTheStoredLengthAfterEncoding() {
+    String prefix = "https://example.org/";
+    String fits = prefix + "é".repeat(96) + "abcd";
+    assertThat(Rules.projectLink(fits)).hasSize(600).endsWith("%C3%A9abcd");
+    assertThatThrownBy(() -> Rules.projectLink(fits + "x"))
+        .isInstanceOf(EventRuleException.class).hasMessageContaining("600");
+  }
+
+  @Test
   void cutoffIsExclusiveAuditedAndCannotBeBackdated() {
     var organiser = demo("organiser", Organiser.class);
     var participant = demo("participant", Participant.class);
@@ -145,6 +158,8 @@ class EventWorkflowTest {
   void publicationRequiresCoverageIssuesOnlyEligibleCertificatesAndFreezesResults()
       throws Exception {
     var organiser = demo("organiser", Organiser.class);
+    String eventTitle = "College Innovation Challenge";
+    competition.eventDetails(organiser, eventTitle, "Main Hall");
     assertThat(publication.readiness().blockers()).anyMatch(s -> s.contains("open"));
     competition.closeSubmissions(
         organiser, events.event().deadline().toEpochMilli(), "Judging starts");
@@ -160,13 +175,15 @@ class EventWorkflowTest {
     assertThat(certificates.forPerson(demo("builder11", Participant.class).id())).isEmpty();
     var c = certificates.forPerson(demo("participant", Participant.class).id()).orElseThrow();
     assertThat(certificates.byCode(c.code())).contains(c);
-    assertThat(pdf.render(c)).startsWith("%PDF-".getBytes());
+    try (var reader = new PdfReader(pdf.render(c))) {
+      assertThat(new PdfTextExtractor(reader).getTextFromPage(1)).contains(eventTitle, c.holder());
+    }
     var message =
         new MimeMessage(
             Session.getInstance(new Properties()), new ByteArrayInputStream(mail.draft(c)));
     assertThat(message.getAllRecipients()[0].toString()).isEqualTo(c.recipient());
     var parts = (MimeMultipart) message.getContent();
-    assertThat(parts.getBodyPart(0).getContent().toString()).contains(c.code(), c.project());
+    assertThat(parts.getBodyPart(0).getContent().toString()).contains(eventTitle, c.code(), c.project());
     assertThat(parts.getBodyPart(1).getInputStream().readAllBytes()).startsWith("%PDF-".getBytes());
     assertThatThrownBy(
             () -> competition.review(secondJudge, projects.current().getFirst().id(), REVIEW))

@@ -49,14 +49,6 @@ public class OrganiserController {
     return Workspace.go("/organiser");
   }
 
-  @PostMapping("/judges")
-  public ResponseEntity<Void> judge(
-      @RequestParam String name, @RequestParam String email, @RequestParam String password) {
-    people.addJudge(ws.require(Organiser.class), name, email, password);
-    ws.flash("Judge added to the common panel.");
-    return Workspace.go("/organiser");
-  }
-
   @GetMapping("/roster.csv")
   public ResponseEntity<String> csv() {
     ws.require(Organiser.class);

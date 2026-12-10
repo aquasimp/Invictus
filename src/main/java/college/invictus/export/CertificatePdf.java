@@ -43,7 +43,7 @@ public class CertificatePdf {
       bg.setColorFill(new Color(201, 226, 146));
       bg.rectangle(18, 0, 5, 595);
       bg.fill();
-      line(doc, "INVICTUS   /   CAMPUS HACKATHON", 15, Font.BOLD, INK, 28);
+      line(doc, "INVICTUS   /   " + c.eventTitle(), 15, Font.BOLD, INK, 28);
       line(doc, "CERTIFICATE OF PARTICIPATION", 13, Font.BOLD, PURPLE, 10);
       line(doc, c.holder(), 33, Font.BOLD, INK, 10);
       line(

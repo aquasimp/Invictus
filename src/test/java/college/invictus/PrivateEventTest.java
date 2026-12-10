@@ -6,11 +6,18 @@ import college.invictus.data.Directory;
 import college.invictus.domain.*;
 import college.invictus.service.PeopleService;
 import java.net.URI;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URLEncoder;
 import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.StringJoiner;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,12 +25,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
+    properties = {"invictus.admin-email=" + TestRoster.EMAIL,
+      "invictus.admin-password=" + TestRoster.PASSWORD,
       "spring.datasource.url=jdbc:h2:mem:invictusPrivate",
-      "invictus.demo=false",
-      "invictus.organiser-password=strong-first-password"
+
+
     })
 class PrivateEventTest {
+  private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
   @Autowired PeopleService people;
   @Autowired Directory directory;
 
@@ -54,8 +63,89 @@ class PrivateEventTest {
             .build();
     assertThat(client.send(missingToken, HttpResponse.BodyHandlers.discarding()).statusCode())
         .isEqualTo(403);
-    assertThat(people.signIn("organiser@invictus.test", "strong-first-password"))
-        .isInstanceOf(Organiser.class);
+    assertThat(people.signIn(TestRoster.EMAIL, TestRoster.PASSWORD).account())
+        .isInstanceOf(Admin.class);
+  }
+
+  @Test
+  void adminAssignsStaffAndControlsTheirCredentialsAndSessions() throws Exception {
+    var admin = browser();
+    var organiser = browser();
+    var jury = browser();
+    var guest = browser();
+    assertThat(get(guest, "/admin").statusCode()).isEqualTo(403);
+    assertThat(location(login(admin, TestRoster.EMAIL, TestRoster.PASSWORD))).isEqualTo("/admin");
+    String organiserEmail = "organiser@college.test";
+    String judgeEmail = "judge@college.test";
+    String password = "initial-staff-password";
+    var organiserForm = Map.of("role", "ORGANISER", "name", "Event Lead",
+        "email", organiserEmail, "password", password);
+    assertThat(location(post(admin, "/admin/staff", "/admin", organiserForm))).isEqualTo("/admin");
+    assertThat(location(post(admin, "/admin/staff", "/admin", Map.of(
+        "role", "JUDGE", "name", "Panel Member", "email", judgeEmail, "password", password))))
+        .isEqualTo("/admin");
+    assertThat(location(login(organiser, organiserEmail, password))).isEqualTo("/organiser");
+    assertThat(location(login(jury, judgeEmail, password))).isEqualTo("/judge");
+    assertThat(get(jury, "/organiser").statusCode()).isEqualTo(403);
+    assertThat(post(organiser, "/admin/staff", "/organiser", organiserForm).statusCode()).isEqualTo(403);
+    assertThat(post(organiser, "/organiser/judges", "/organiser", organiserForm).statusCode()).isEqualTo(404);
+
+    long judge = directory.byEmail(judgeEmail).orElseThrow().id();
+    String access = "/admin/staff/" + judge + "/access";
+    assertThat(location(post(admin, access, "/admin", Map.of("enabled", "false")))).isEqualTo("/admin");
+    assertThat(get(jury, "/judge").statusCode()).isEqualTo(403);
+    assertThat(login(jury, judgeEmail, password).statusCode()).isEqualTo(422);
+    assertThat(location(post(admin, access, "/admin", Map.of("enabled", "true")))).isEqualTo("/admin");
+    assertThat(location(login(jury, judgeEmail, password))).isEqualTo("/judge");
+
+    String updated = "updated-staff-password";
+    assertThat(location(post(admin, "/admin/accounts/" + judge + "/password", "/admin",
+        Map.of("password", updated)))).isEqualTo("/admin");
+    assertThat(get(jury, "/judge").statusCode()).isEqualTo(403);
+    assertThat(login(jury, judgeEmail, password).statusCode()).isEqualTo(422);
+    assertThat(location(login(jury, judgeEmail, updated))).isEqualTo("/judge");
+    assertThat(post(organiser, "/organiser/event/details", "/organiser/event",
+        Map.of("title", "College Innovation Challenge", "venue", "Main Auditorium")).statusCode())
+        .isEqualTo(303);
+    assertThat(get(guest, "/hackathon").body()).contains("College Innovation Challenge", "Main Auditorium")
+        .doesNotContain("Invictus Hackathon");
+    String eventPage = get(organiser, "/organiser/event").body();
+    var stamp = Pattern.compile("name=\"expected\" value=\"(\\d+)\"").matcher(eventPage);
+    assertThat(stamp.find()).isTrue();
+    assertThat(post(organiser, "/organiser/deadline", "/organiser/event",
+        Map.of("expected", stamp.group(1), "when", "+300000000-01-01T10:00", "reason", "New date"))
+        .statusCode()).isEqualTo(422);
+  }
+
+  private HttpClient browser() {
+    return HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+  }
+
+  private HttpRequest.Builder request(String path) {
+    return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+  }
+
+  private HttpResponse<String> get(HttpClient client, String path) throws Exception {
+    return client.send(request(path).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> login(HttpClient client, String email, String password) throws Exception {
+    return post(client, "/login", "/login", Map.of("email", email, "password", password));
+  }
+
+  private HttpResponse<String> post(HttpClient client, String path, String source,
+      Map<String, String> fields) throws Exception {
+    var token = CSRF.matcher(get(client, source).body());
+    assertThat(token.find()).isTrue();
+    var body = new StringJoiner("&").add("_csrf=" + token.group(1));
+    fields.forEach((key, value) -> body.add(key + "=" + URLEncoder.encode(value, StandardCharsets.UTF_8)));
+    return client.send(request(path).header("Content-Type", "application/x-www-form-urlencoded")
+        .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private String location(HttpResponse<?> response) {
+    assertThat(response.statusCode()).as(response.uri().getPath()).isEqualTo(303);
+    return response.headers().firstValue("Location").orElseThrow();
   }
 
   @Test

@@ -1,0 +1,14 @@
+<th:block th:fragment="content">
+  <a class="btn secondary" href="/events">Browse campus events</a>
+  <section class="panel section-space" th:if="${signups.isEmpty()}">
+    <h2>You haven’t registered for an activity yet</h2>
+  </section>
+  <div class="grid section-space" th:unless="${signups.isEmpty()}">
+    <article class="card campus-card" th:each="signup : ${signups}">
+      <span class="pill pill-good" th:text="${signup.checkedAt == null ? 'Registered' : 'Checked in'}"></span>
+      <h2 th:text="${signup.activity}"></h2>
+      <p th:text="|${signup.event} · ${time.formatMillis(signup.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <a class="textlink" th:href="@{/events/{slug}(slug=${signup.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </article>
+  </div>
+</th:block>

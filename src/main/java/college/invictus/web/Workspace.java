@@ -2,10 +2,13 @@ package college.invictus.web;
 
 import college.invictus.data.Directory;
 import college.invictus.domain.Account;
+import college.invictus.domain.Admin;
+import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;
@@ -16,6 +19,8 @@ import org.springframework.web.servlet.ModelAndView;
 @Component
 @RequestScope
 public class Workspace {
+  private record SessionIdentity(long id, long version) {}
+  private static final Pattern CAMPUS_PATH = Pattern.compile("/events(?:/[a-z0-9-]{1,80})?");
   private final HttpServletRequest request;
   private final Directory directory;
   private final EventTime time;
@@ -28,8 +33,8 @@ public class Workspace {
 
   public Account viewer() {
     var session = request.getSession(false);
-    if (session == null || !(session.getAttribute("identity") instanceof Long id)) return null;
-    return directory.byId(id).orElse(null);
+    if (session == null || !(session.getAttribute("identity") instanceof SessionIdentity identity)) return null;
+    return directory.signedIn(identity.id(), identity.version()).orElse(null);
   }
 
   public <T extends Account> T require(Class<T> role) {
@@ -39,13 +44,17 @@ public class Workspace {
     return role.cast(actor);
   }
 
-  public void signIn(Account actor) {
+  public void signIn(Account actor, long version) {
     request.getSession().invalidate();
-    request.getSession(true).setAttribute("identity", actor.id());
+    request.getSession(true).setAttribute("identity", new SessionIdentity(actor.id(), version));
   }
 
   public void signOut() {
     request.getSession().invalidate();
+  }
+
+  static String campusDestination(String path) {
+    return path != null && CAMPUS_PATH.matcher(path).matches() ? path : null;
   }
 
   public ModelAndView page(String template, String section, String title, String subtitle) {
@@ -59,6 +68,8 @@ public class Workspace {
     page.addObject("title", title);
     page.addObject("subtitle", subtitle);
     page.addObject("viewer", actor);
+    page.addObject("canOrganise", actor instanceof Organiser);
+    page.addObject("isAdmin", actor instanceof Admin);
     page.addObject(
         "hasTeam",
         actor instanceof Participant

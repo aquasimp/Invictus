@@ -1,0 +1,96 @@
+.glass-reveal {
+  --reveal-size: 180px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, var(--reveal-size));
+  aspect-ratio: 1;
+  flex: none;
+}
+
+.glass-reveal::before, .glass-reveal::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid var(--feature-edge);
+  border-radius: 50%;
+}
+
+.glass-reveal::before {
+  background: radial-gradient(circle, var(--ambient), transparent 70%);
+  box-shadow: inset 0 1px var(--rim);
+}
+
+.glass-reveal::after { inset: 15%; border-color: var(--feature-inset); }
+
+/* A transparent CSS lens keeps the page surface visible through the mark. */
+.glass-reveal__lens {
+  position: absolute;
+  inset: 15%;
+  border: 1px solid var(--feature-edge);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 38% 25%, color-mix(in srgb, var(--rim) 22%, transparent), transparent 76%);
+  box-shadow: inset 0 1px var(--rim), 0 16px 35px -22px var(--feature-accent);
+  pointer-events: none;
+}
+
+.glass-reveal__mark {
+  position: absolute;
+  inset: 27%;
+  background: linear-gradient(140deg, var(--feature-accent), var(--feature-ink));
+  mask: url("/invictus-glyph.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.glass-reveal.is-revealing .glass-reveal__lens {
+  animation: lens-reveal 720ms cubic-bezier(.2,.7,.25,1) both;
+}
+
+.glass-reveal.is-revealing .glass-reveal__mark {
+  animation: mark-reveal 720ms cubic-bezier(.2,.7,.25,1) both;
+}
+
+@keyframes lens-reveal {
+  0%, 100% { transform: scale(1); }
+  42% { transform: scale(1.075); opacity: .76; }
+}
+
+@keyframes mark-reveal {
+  0%, 100% { transform: translateY(0) scale(1); }
+  36% { transform: translateY(-6%) scale(1.06); }
+  72% { transform: translateY(1%) scale(.99); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-reveal.is-revealing :is(.glass-reveal__lens, .glass-reveal__mark) { animation: none; }
+}
+
+.glass-reveal--auth { --reveal-size: 300px; }
+.glass-reveal--compact { --reveal-size: 130px; inline-size: var(--reveal-size); }
+
+.pageheading.glass-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(4px, 2vw, 30px);
+  padding: 8px clamp(15px, 3.2vw, 34px);
+  border: 1px solid var(--feature-edge);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 88% 25%, var(--feature-glow), var(--feature-bg) 68%);
+  box-shadow: var(--shadow-sm), inset 0 1px var(--rim);
+  overflow-wrap: anywhere;
+}
+
+.glass-heading h1 { color: var(--feature-ink); }
+.glass-heading p { color: var(--feature-muted); }
+
+@media (max-width: 830px) {
+  .glass-reveal--auth { --reveal-size: 118px; }
+}
+
+@media (max-width: 540px) {
+  .glass-reveal--compact { --reveal-size: 88px; }
+}

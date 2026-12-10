@@ -1,6 +1,20 @@
 setupNavigation();
 setupScorePreview();
+setupEventLink();
+protectRosterHistory();
 document.querySelectorAll("form.form[method=post]").forEach(enhanceForm);
+
+function protectRosterHistory() {
+  const roster = document.querySelector("[data-private-roster]");
+  if (!roster) return;
+  // A cached history entry must recheck the session before showing the roster again.
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) roster.hidden = true;
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+}
 
 function setupNavigation() {
   const toggle = document.querySelector("#menutoggle");
@@ -60,6 +74,22 @@ function setupScorePreview() {
   update();
 }
 
+function setupEventLink() {
+  const button = document.querySelector("[data-copy-event]");
+  if (!button || !navigator.clipboard) return;
+  const link = document.querySelector("#public-event-link");
+  const status = document.querySelector("#event-copy-status");
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(link.href);
+      status.textContent = "Event link copied.";
+    } catch {
+      status.textContent = "Copy the address from the public event link.";
+    }
+  });
+}
+
 function enhanceForm(form) {
   const submit = form.querySelector("button");
   const message = document.createElement("p");
@@ -90,6 +120,9 @@ function enhanceForm(form) {
     message.hidden = true;
   });
 
+  // Native navigation preserves the activity fragment in the server's redirect.
+  if (form.hasAttribute("data-native-submit")) return;
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -112,7 +145,7 @@ function enhanceForm(form) {
       const fieldErrors = {
         email: /email address/i,
         password: /password/i,
-        link: /HTTPS project URL/i,
+        link: /project URL/i,
         code: /pass reference/i
       };
       const name = Object.keys(fieldErrors).find(field => form.elements[field] && fieldErrors[field].test(reason));

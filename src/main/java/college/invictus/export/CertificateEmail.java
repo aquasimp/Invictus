@@ -33,16 +33,17 @@ public class CertificateEmail {
           """
           Hello %s,
 
-          Your certificate for %s is attached. Your team, %s, placed #%d.
+          Your certificate for %s is attached. Your team, %s, placed #%d with %s.
           Verification reference: %s
 
           Invictus organising desk
           """
               .formatted(
                   credential.holder(),
-                  credential.project(),
+                  credential.eventTitle(),
                   credential.team(),
                   credential.rank(),
+                  credential.project(),
                   credential.code()),
           "UTF-8");
       var attachment = new MimeBodyPart();

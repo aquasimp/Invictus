@@ -19,9 +19,15 @@ public class OverviewController {
   }
 
   @GetMapping("/")
+  public ModelAndView home() {
+    return ws.page("home", "Home", "Invictus Event Manager", null)
+        .addObject("hackathon", events.event());
+  }
+
+  @GetMapping("/hackathon")
   public ModelAndView overview() {
     var event = events.event();
-    return ws.page("overview", "Overview", "Event overview", "Your hackathon at a glance.")
+    return ws.page("overview", "Hackathon", event.title(), null)
         .addObject("event", event)
         .addObject("open", event.acceptingAt(clock.instant()))
         .addObject("counts", events.counts())

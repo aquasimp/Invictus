@@ -1,4 +1,8 @@
 <th:block th:fragment="content">
+  <section class="panel">
+    <div class="panel-head"><h2>Campus events</h2><a href="/organiser/events">Manage events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
+    <p>Create a fest, tournament or hackathon and manage all its activities under one registration link.</p>
+  </section>
   <div th:replace="~{fragments :: eventCounts}"></div>
 
   <section class="panel">
@@ -14,13 +18,12 @@
   </section>
 
   <div class="columns section-space">
-    <div class="stack">
       <section class="panel" th:unless="${published}">
         <div class="panel-head"><h2>Check in a participant</h2></div>
-        <p>Scan a pass with a keyboard scanner or enter the 8-character pass reference.</p>
+        <p>Scan a pass with a keyboard scanner or enter the full reference printed on the participant’s pass.</p>
         <form class="form" method="post" action="/organiser/check-in">
           <input th:replace="~{fragments :: token}">
-          <label class="field">Pass reference<input required name="code" maxlength="20" autocomplete="off" placeholder="e.g. A1B2C3D4"></label>
+          <label class="field">Pass reference<input required name="code" maxlength="20" autocomplete="off"></label>
           <button>Check in</button>
         </form>
       </section>
@@ -31,17 +34,6 @@
         <a class="rowlink" href="/organiser/results"><span>Review coverage &amp; publication</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
         <a class="rowlink" href="/certificates"><span>Certificate register</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
       </section>
-    </div>
-
-    <section class="panel" th:unless="${published}">
-      <div class="panel-head"><h2>Add a judge</h2><span class="pill">Common panel</span></div>
-      <p>Every panel member scores every current project revision before results can be published.</p>
-      <form class="form" method="post" action="/organiser/judges">
-        <input th:replace="~{fragments :: token}">
-        <th:block th:replace="~{fragments :: accountFields}"></th:block>
-        <button>Create judge account</button>
-      </form>
-    </section>
   </div>
 
   <section class="panel section-space">

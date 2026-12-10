@@ -9,8 +9,9 @@
   <section class="panel">
     <div class="panel-head"><h2>Event logistics</h2></div>
     <dl class="rubric">
-      <dt>Venue</dt>
-      <dd>Innovation Lab, Hall B · Check-in opens at the main desk with your participant QR pass.</dd>
+      <dt th:unless="${event.venue.isBlank()}">Venue</dt>
+      <dd th:unless="${event.venue.isBlank()}" th:text="${event.venue}"></dd>
+      <dt>Check-in</dt><dd>Show your participant QR pass at the event check-in desk.</dd>
       <dt>Submission cutoff</dt>
       <dd th:text="|${time.format(event.deadline, 'dd MMM yyyy · HH:mm:ss')} IST|"></dd>
       <dt>Judging rubric</dt>

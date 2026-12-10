@@ -71,7 +71,10 @@ public class ProjectStore {
 
   public List<Review> reviews(long project) {
     return db.query(
-        "select * from review where project_id=? order by judge_id",
+        """
+        select r.* from review r join account a on a.id=r.judge_id
+        where r.project_id=? and a.on_jury order by r.judge_id
+        """,
         (r, n) ->
             new Review(
                 r.getLong("judge_id"),

@@ -1,4 +1,17 @@
-<div th:fragment="content" class="columns">
+<th:block th:fragment="content">
+  <section class="panel">
+    <div class="panel-head"><h2>Campus activities</h2><a href="/participant/events">My registrations <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
+    <a class="btn secondary" href="/events">Browse campus events</a>
+  </section>
+  <section class="panel" th:unless="${member.hackathonMember}">
+    <h2 th:text="${event.title}"></h2>
+    <p th:text="${open ? 'Join the hackathon to get a check-in pass and find teammates.' : 'Hackathon registration has closed.'}"></p>
+    <form th:if="${open}" class="form" method="post" action="/participant/hackathon">
+      <input th:replace="~{fragments :: token}">
+      <button>Join the hackathon</button>
+    </form>
+  </section>
+  <div class="columns section-space" th:if="${member.hackathonMember}">
   <div class="stack">
     <section class="panel">
       <div class="panel-head">
@@ -12,7 +25,9 @@
         <strong th:text="|${time.format(event.deadline, 'dd MMM · HH:mm')} IST|"></strong>
       </div>
       <div class="actions section-space">
-        <a class="btn secondary" href="/teams">Open team directory</a>
+        <a class="btn secondary" th:if="${member.teamId == null}" href="/teams">Open team directory</a>
+        <a class="btn secondary" th:if="${member.teamId != null}"
+           th:href="@{/teams/{id}(id=${member.teamId})}">Open team folder</a>
         <a class="btn" th:if="${member.team != null}" href="/submission">Team submission <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
       </div>
     </section>
@@ -22,10 +37,22 @@
       <form th:if="${open}" class="form" method="post" action="/participant/profile">
         <input th:replace="~{fragments :: token}">
         <label class="field">Skills<input required name="skills" maxlength="160" th:value="${member.skills}" placeholder="e.g. Java, UI design, pitching"></label>
-        <label class="check"><input type="checkbox" name="contact" value="true" th:checked="${member.contactEmail != null}"> Show my email to signed-in builders while I am looking for a team.</label>
         <button>Save skills</button>
       </form>
       <p th:unless="${open}" th:text="${#strings.isEmpty(member.skills) ? 'No skills added.' : member.skills}"></p>
+    </section>
+
+    <section class="panel">
+      <h2>College</h2>
+      <form class="form" method="post" action="/participant/college">
+        <input th:replace="~{fragments :: token}">
+        <label class="field">College name
+          <input name="college" maxlength="120" autocomplete="organization" th:value="${member.college}"
+                 aria-describedby="college-visibility">
+        </label>
+        <p id="college-visibility" class="muted">Your college appears with your name in the team directory.</p>
+        <button>Save college</button>
+      </form>
     </section>
 
     <section class="panel">
@@ -44,7 +71,7 @@
       <span class="pill" th:classappend="${member.checked == null ? 'pill-warn' : 'pill-good'}" th:text="${member.checked == null ? 'Awaiting check-in' : 'Checked in'}"></span>
     </div>
     <div class="pass-body">
-      <p>Show this QR code or pass reference at the Innovation Lab check-in desk.</p>
+      <p>Show this QR code or pass reference at the event check-in desk.</p>
       <div class="passqr-frame">
         <img class="passqr" src="/participant/pass.png" alt="QR code for your check-in reference" width="160" height="160">
       </div>
@@ -55,4 +82,5 @@
       </div>
     </div>
   </section>
-</div>
+  </div>
+</th:block>

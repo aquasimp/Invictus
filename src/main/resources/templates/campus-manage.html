@@ -1,0 +1,62 @@
+<th:block th:fragment="content">
+  <a class="textlink" href="/organiser/events">All managed events</a>
+  <section class="panel section-space campus-card">
+    <div class="campus-actions actions">
+      <span class="pill" th:classappend="${event.published ? 'pill-good' : 'pill-warn'}"
+            th:text="${event.published ? 'Published' : 'Draft'}"></span>
+      <span class="pill" th:text="${event.details.category}"></span>
+    </div>
+    <p class="campus-meta">
+      <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+      <span th:replace="~{campus-event :: dates(${event.details.startsAt}, ${event.details.endsAt})}"></span>
+    </p>
+    <p class="campus-meta">
+      <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
+    </p>
+    <p class="campus-description" th:text="${event.details.description}"></p>
+    <div class="actions campus-actions section-space">
+      <a class="btn secondary" th:href="@{/organiser/events/{slug}/edit(slug=${event.slug})}">Edit event details</a>
+      <th:block th:if="${event.published}">
+        <a class="btn" id="public-event-link" th:href="@{/events/{slug}(slug=${event.slug})}">Open public event page</a>
+        <button class="secondary" type="button" data-copy-event hidden>Copy event link</button>
+        <span class="muted" role="status" id="event-copy-status"></span>
+      </th:block>
+      <form class="form campus-inline" th:if="${!event.published and !activities.isEmpty()}" method="post"
+            th:action="@{/organiser/events/{slug}/publish(slug=${event.slug})}">
+        <input th:replace="~{fragments :: token}">
+        <button>Publish event</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="section-head section-space campus-actions">
+    <h2>Activities</h2>
+    <a class="btn" th:href="@{/organiser/events/{slug}/activities/new(slug=${event.slug})}">Add activity</a>
+  </div>
+  <section class="panel section-space" th:if="${activities.isEmpty()}">
+    <h2>Add your first activity</h2>
+    <p>Give students an activity to register for before you publish.</p>
+  </section>
+  <div class="grid section-space" th:unless="${activities.isEmpty()}">
+    <article class="card campus-card" th:each="activity : ${activities}">
+      <span class="pill" th:classappend="${activity.canJoin(now) ? 'pill-good' : ''}"
+            th:text="${event.published ? (activity.registrationOpen ? activity.registrationStatus(now).label() : 'Registration paused') : 'Draft activity'}"></span>
+      <h3 th:text="${activity.details.title}"></h3>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+        <span th:replace="~{campus-event :: dates(${activity.details.startsAt}, ${activity.details.endsAt})}"></span>
+      </p>
+      <p th:text="|${activity.registered}${activity.details.capacity == null ? '' : ' / ' + activity.details.capacity} registered · ${activity.checkedIn} checked in|"></p>
+      <div class="actions campus-actions section-space">
+        <a class="btn btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/roster(slug=${event.slug},id=${activity.id})}">View roster</a>
+        <a class="btn secondary btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/edit(slug=${event.slug},id=${activity.id})}">Edit activity</a>
+      </div>
+      <form th:if="${event.published and now < activity.details.deadline()}" class="form" method="post"
+            th:action="@{/organiser/events/{slug}/activities/{id}/registration(slug=${event.slug},id=${activity.id})}">
+        <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="open" th:value="${!activity.registrationOpen}">
+        <button class="secondary btn-sm" th:text="${activity.registrationOpen ? 'Pause registration' : 'Resume registration'}"></button>
+      </form>
+    </article>
+  </div>
+</th:block>

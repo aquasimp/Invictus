@@ -1,55 +1,62 @@
-# Invictus
+# Invictus Event Manager
 
-A Java 21 and Spring Boot application for running a college hackathon from QR check-in to final certificates. Each team submits a timestamped revision. Judges review that exact revision, and the organiser can see who still owes a scorecard before publishing the results.
-
-![Invictus event overview, showing attendance, submissions and the event schedule](docs/overview.png)
+A Java 21 and Spring Boot application for organising college events. Each published event has one page for its schedule and every activity registration. The built-in Campus Hackathon also supports team submissions, judging and certificates.
 
 [Class diagram](#class-diagram) · [OOP choices](#oop-choices) · [15 viva questions](#15-likely-viva-questions)
 
-## Run the seeded event
+## Set up the first admin
 
-Install JDK 21. The Maven wrapper downloads the build tools and dependencies on first use.
+Install JDK 21. On the first startup, Invictus creates the admin from the credentials you supply. In PowerShell, enter an unused email address and choose a password with at least 12 characters.
 
-```bash
-./mvnw spring-boot:run
+```powershell
+$env:INVICTUS_ADMIN_EMAIL = Read-Host "Admin user ID (email)"
+$secret = Read-Host "Admin password" -AsSecureString
+$env:INVICTUS_ADMIN_PASSWORD = [pscredential]::new($env:INVICTUS_ADMIN_EMAIL, $secret).GetNetworkCredential().Password
+.\mvnw.cmd spring-boot:run
 ```
 
-On Windows PowerShell, run `.\mvnw.cmd spring-boot:run`. Open [Invictus](http://localhost:8080), select **Sign in**, then open **Explore the demo** and choose a role. The first startup seeds an open event with teams, solo participants and partially reviewed projects. The H2 file keeps the event between restarts.
+On macOS or Linux, export the two variables and run `./mvnw spring-boot:run`. Sign in using the admin email as your user ID, then use **Administration** to create organiser and judge accounts with their initial passwords. Staff can change those passwords from **My account**. Admin resets and staff access changes end the affected account’s existing sessions. [Open Invictus](http://localhost:8080)
+
+The app uses the environment credentials only when a database has no admin. For an existing database, use an email that is free and the app adds the admin alongside existing accounts and events. An admin can set a password for an account that previously used Google sign-in by finding the person in **Manage access**. To start a live event with an empty database, set `INVICTUS_DB` to a new file path.
 
 ## Rehearse the event
 
 | Role | What to try |
 | --- | --- |
-| Participant | Register, collect a QR pass, find teammates by skill, submit a project and revise it. Both receipts remain visible. |
+| Participant | Register, collect a QR pass, open a team folder, submit a project and revise it. Both receipts remain visible. |
 | Organiser | Check in a participant twice, post an announcement and close submissions with a reason. Review missing scorecards and unusually wide score differences. |
-| Judge | Score each current project for impact (40%), execution (40%) and originality (20%). Use the second demo judge to complete the common panel. |
+| Judge | Score each current project for impact (40%), execution (40%) and originality (20%). Create at least two judge accounts for the common panel. |
 | Organiser and participant | Publish after the cutoff and full review coverage. Checked-in team members can download an individual PDF. Anyone with its reference can verify the award. The organiser can also export all PDFs or download addressed email drafts. |
 
 When two teams have the same weighted mean, mean impact and then mean execution break the tie. Teams still equal share a place. The [ranking tests](src/test/java/college/invictus/domain/RankingTest.java) cover both ordinary and shared ranks.
+
+## Hackathon team folders
+
+The **Teams** directory opens each roster in its own glass folder. Guests and participants see team names, participant names and colleges. Invictus serves email, skills and check-in information only to signed-in organisers and judges. Previous contact-sharing preferences no longer publish email addresses. Organisers can edit the team name, track and skills wanted until results are published.
+
+Participants can add or update their college in **My workspace**. The theme-aware folder layout uses Thymeleaf and `src/main/resources/static/team-folders.css`, adapted from the supplied Glass Folder Cards design.
+
+## Host a campus event
+
+1. Sign in as an organiser and open **Manage campus events**. Create a draft with your own event name, type, dates, venue and description.
+2. Add activities such as cricket, basketball and volleyball. Each activity can have its own venue, schedule, registration window, participant limit and one required short-answer question such as team name. For a standalone event, add a single activity.
+3. Publish and copy the public event link. Students can use the same Invictus account to register for several activities and track them in **My registrations**. They can withdraw before the activity starts if they haven't checked in.
+4. Open an activity's **View roster** to see names, email addresses and registration answers, mark attendance, or export a CSV. The roster is visible to the organiser who owns the event.
+
+Registration closes at the activity start unless you set an earlier cutoff. Pausing registration keeps existing signups in place. Campus activities use individual registrations, including when you ask students for their team name. The built-in Campus Hackathon has its own team, project, judging and certificate workflow.
 
 ## Configuration and tests
 
 | Setting | Default or purpose |
 | --- | --- |
 | `PORT` | `8080` |
-| `INVICTUS_DB` | `jdbc:h2:file:./data/invictus`. Use a new database name for a separate event or rehearsal. |
+| `INVICTUS_DB` | `jdbc:h2:file:./data/invictus`. One database holds multiple campus events. Use a different database name for an isolated rehearsal. |
 | `INVICTUS_DB_PASSWORD` | Optional H2 database password. |
-| `INVICTUS_DEMO` | Defaults to `true`. Set to `false` for a private event. |
-| `INVICTUS_ORGANISER_PASSWORD` | For a new private database, set a passphrase of at least 12 characters and sign in as `organiser@invictus.test`. |
-| `INVICTUS_GOOGLE_CLIENT_ID` | OAuth client ID for a Google Web application. |
-| `INVICTUS_GOOGLE_CLIENT_SECRET` | OAuth client secret. Set both Google credentials to enable the button. |
-| `INVICTUS_GOOGLE_REDIRECT_URI` | Defaults to `http://localhost:8080/login/oauth2/code/google` and follows `PORT`. For hosting, use the public HTTPS URL with the same callback path. |
+| `INVICTUS_ADMIN_EMAIL` | User ID for the first admin in this database. |
+| `INVICTUS_ADMIN_PASSWORD` | Password for the first admin. Use at least 12 characters and at most 72 UTF-8 bytes. |
 | `INVICTUS_SECURE_COOKIES` | Set to `true` when the public site uses HTTPS. Defaults to `false` for local HTTP. |
 
 Run `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). The executable is `target/invictus-1.0.0.jar`. Tests cover team capacity under contention, cutoff timing, judge coverage, publication, exports and the HTTP journey. [CI workflow](.github/workflows/verify.yml)
-
-### Enable Google sign-in
-
-Create a **Web application** OAuth client in Google Auth Platform. Register `http://localhost:8080/login/oauth2/code/google` as an authorised redirect URI for local testing, then supply the client ID and secret as environment variables before starting Invictus. If your Google app is in testing mode, add the Google accounts you plan to use as test users. The redirect URI must match the application's configured URL exactly. [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
-
-The login page displays **Continue with Google** even before setup. It becomes clickable once both OAuth credentials are set and the server restarts.
-
-First-time Google users can register as participants while submissions are open. Existing participants with the same email confirm their Invictus password once to link accounts. Organisers and judges use their assigned Invictus credentials. Returning Google participants can sign in after registration closes.
 
 ### Theme selector
 
@@ -64,11 +71,15 @@ Run `npm install styled-components` in that frontend for the supplied TSX. With 
 
 </details>
 
+### Liquid glass logo reveal
+
+The logo uses a transparent CSS lens and the Invictus mark. It animates when it enters the viewport and when a pointer enters the logo. Reduced-motion settings show the steady mark.
+
 ## The Java design
 
-Spring MVC controllers build view models for Thymeleaf. Services own transactions and call JDBC repositories. `EventGate` locks the single event row before a mutation so a concurrent check-in, revision or publication sees a consistent event state. Export classes generate QR passes, CSV, PDF and MIME email drafts.
+Spring MVC controllers build view models for Thymeleaf. Services own transactions and call JDBC repositories. Campus event mutations lock the parent event row so concurrent registrations respect each activity's capacity. `EventGate` coordinates check-in, revisions and publication for the built-in hackathon. Export classes generate QR passes, CSV, PDF and MIME email drafts.
 
-Password sign-in and registration live in `AccountController`. `GoogleOAuthConfiguration` handles the provider exchange and `GoogleAccountController` handles the return to Invictus and password confirmation for existing accounts. Shared UI styles live in `style.css`. The sign-in layout uses `auth.css`, and the event overview loads its own `overview.css` and `countdown.js`.
+Password sign-in and registration live in `AccountController`. `AdminController` manages staff access and password resets. The live judging panel follows judge access, and publishing freezes its membership. Shared UI styles live in `style.css`. The sign-in layout uses `auth.css`, and the event overview loads its own `overview.css` and `countdown.js`.
 
 ### Class diagram
 

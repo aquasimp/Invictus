@@ -46,13 +46,20 @@ public class EventController {
     return go("/organiser/event");
   }
 
+  @PostMapping("/organiser/event/details")
+  public ResponseEntity<Void> details(@RequestParam String title, @RequestParam String venue) {
+    service.eventDetails(ws.require(Organiser.class), title, venue);
+    ws.flash("Hackathon details updated.");
+    return go("/organiser/event");
+  }
+
   @PostMapping("/organiser/deadline")
   public ResponseEntity<Void> deadline(
       @RequestParam long expected, @RequestParam String when, @RequestParam String reason) {
     var actor = ws.require(Organiser.class);
     try {
       service.deadline(actor, expected, EventTime.fromLocal(when), reason);
-    } catch (java.time.format.DateTimeParseException ex) {
+    } catch (java.time.DateTimeException | ArithmeticException ex) {
       throw new EventRuleException("Enter a valid local cutoff date and time.");
     }
     ws.flash("Deadline changed and recorded in the feed.");

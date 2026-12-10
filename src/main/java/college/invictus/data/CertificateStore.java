@@ -16,7 +16,13 @@ public class CertificateStore {
       String project,
       int rank,
       Instant issued,
-      String recipient) {}
+      String recipient,
+      String eventTitle) {}
+
+  // Publication locks the hackathon title along with its results.
+  private static final String CERTIFICATES = """
+      select c.*, e.title event_title from certificate c join event_state e on e.id=1
+      """;
 
   private final JdbcTemplate db;
 
@@ -33,17 +39,18 @@ public class CertificateStore {
         r.getString("project_title"),
         r.getInt("placing"),
         Instant.ofEpochMilli(r.getLong("issued_at")),
-        r.getString("recipient"));
+        r.getString("recipient"),
+        r.getString("event_title"));
   }
 
   public List<Credential> all() {
-    return db.query("select * from certificate order by placing,holder", this::map);
+    return db.query(CERTIFICATES + " order by placing,holder", this::map);
   }
 
   public Optional<Credential> byCode(String code) {
     return db
         .query(
-            "select * from certificate where code=?",
+            CERTIFICATES + " where code=?",
             this::map,
             code.strip().toUpperCase(Locale.ROOT))
         .stream()
@@ -51,7 +58,7 @@ public class CertificateStore {
   }
 
   public Optional<Credential> forPerson(long id) {
-    return db.query("select * from certificate where participant_id=?", this::map, id).stream()
+    return db.query(CERTIFICATES + " where participant_id=?", this::map, id).stream()
         .findFirst();
   }
 }

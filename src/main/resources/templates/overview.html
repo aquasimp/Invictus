@@ -3,15 +3,18 @@
   <div class="hero-inner">
     <div class="hero-copy">
       <span class="hero-phase" th:classappend="${open ? 'phase-live' : ''}" th:text="${event.published != null ? 'Results published' : (open ? 'Build sprint live' : 'Judging in progress')}"></span>
-      <h1>Invictus <span>Hackathon</span></h1>
-      <p class="hero-lead" th:text="${open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore the projects built at Innovation Lab and follow the final standings.'}"></p>
+      <h1 th:text="${event.title}"></h1>
+      <p class="hero-lead" th:text="${open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore team projects and follow the final standings.'}"></p>
       <div class="hero-actions">
-        <a th:if="${viewer == null and open}" class="hero-action" href="/register">Register for Invictus <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a th:if="${viewer == null and open}" class="hero-action" href="/register">Register for this hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
         <a th:if="${viewer != null}" class="hero-action" th:href="${hasTeam and open ? '/submission' : viewer.deskPath()}"><span th:text="${hasTeam and open ? 'Team submission' : viewer.deskLabel()}"></span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
         <a th:if="${viewer == null and !open}" class="hero-action" href="/leaderboard">View standings <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
         <a class="hero-ghost" th:href="${open ? '/teams' : '/projects'}" th:text="${open ? 'Browse teams' : 'Project gallery'}"></a>
+        <a class="hero-ghost" href="/events">Browse campus events</a>
       </div>
     </div>
+    <div class="hero-aside">
+    <div th:replace="~{fragments :: glassReveal('hero')}"></div>
     <section class="hero-card" aria-labelledby="event-status">
       <h2 id="event-status" class="hero-card-title">
         <svg th:replace="~{fragments :: icon('clock')}"></svg>
@@ -32,9 +35,9 @@
           <dt><svg th:replace="~{fragments :: icon('calendar')}"></svg> Submission deadline</dt>
           <dd th:text="|${time.format(event.deadline, 'dd MMM yyyy · HH:mm')} IST|"></dd>
         </div>
-        <div class="hero-detail">
+        <div class="hero-detail" th:unless="${event.venue.isBlank()}">
           <dt><svg th:replace="~{fragments :: icon('pin')}"></svg> Venue</dt>
-          <dd>Innovation Lab, Hall B</dd>
+          <dd th:text="${event.venue}"></dd>
         </div>
         <div class="hero-detail">
           <dt><svg th:replace="~{fragments :: icon('trophy')}"></svg> Judging rubric</dt>
@@ -42,6 +45,7 @@
         </div>
       </dl>
     </section>
+    </div>
   </div>
 </section>
 <div th:replace="~{fragments :: eventCounts}"></div>

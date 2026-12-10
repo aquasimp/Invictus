@@ -1,21 +1,23 @@
 <th:block th:fragment="content">
-  <th:block th:if="${googleEnabled}">
-    <div th:replace="~{fragments :: googleButton}"></div>
-    <div class="auth-divider"><span>or register with email</span></div>
-  </th:block>
   <form class="form auth-form" method="post" action="/register">
     <input th:replace="~{fragments :: token}">
+    <input th:if="${next != null}" type="hidden" name="next" th:value="${next}">
     <label class="field">Display name
       <input name="name" required maxlength="80" autocomplete="name" placeholder="Full name" th:value="${nameValue}">
     </label>
-    <label class="field">Email address
+    <label class="field">User ID (email)
       <input name="email" required type="email" maxlength="180" autocomplete="email" placeholder="you@college.edu" th:value="${emailValue}">
     </label>
     <div th:replace="~{fragments :: authPassword('new-password')}"></div>
-    <label class="field">Skills you can contribute
+    <label class="field" th:if="${next == null}">College
+      <input name="college" maxlength="120" autocomplete="organization" placeholder="College name"
+             th:value="${collegeValue}" aria-describedby="register-college-visibility">
+      <small id="register-college-visibility">Your name and college appear in the hackathon team directory.</small>
+    </label>
+    <label class="field" th:if="${next == null}">Skills you can contribute
       <input name="skills" required maxlength="160" placeholder="e.g. Java, UI design, pitching" th:value="${skillsValue}">
     </label>
     <button class="auth-submit">Create participant account <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
   </form>
-  <p class="auth-switch">Already registered? <a href="/login">Sign in</a></p>
+  <p class="auth-switch">Already registered? <a th:href="${next == null} ? @{/login} : @{/login(next=${next})}">Sign in</a></p>
 </th:block>

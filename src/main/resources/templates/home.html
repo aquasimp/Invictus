@@ -1,0 +1,20 @@
+<th:block th:fragment="content">
+  <section class="hero hero-home">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <h1>Invictus <span>Event Manager</span></h1>
+        <p class="hero-lead">Find college events, register for activities, and manage hackathons from registration to results.</p>
+        <div class="hero-actions">
+          <a class="hero-action" href="/events">Browse campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+          <a th:if="${viewer == null}" class="hero-ghost" href="/login">Sign in</a>
+          <a th:if="${viewer != null}" class="hero-ghost" th:href="${viewer.deskPath()}" th:text="${viewer.deskLabel()}"></a>
+        </div>
+      </div>
+      <div class="home-mark"><div th:replace="~{fragments :: glassReveal('hero')}"></div></div>
+    </div>
+  </section>
+  <section class="panel section-space">
+    <div class="panel-head"><h2 th:text="${hackathon.title}"></h2><a href="/hackathon">Open hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
+    <p>Find your team, check the submission deadline, and follow judging and results.</p>
+  </section>
+</th:block>

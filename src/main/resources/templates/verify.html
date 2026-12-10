@@ -2,6 +2,7 @@
   <th:block th:if="${credential != null}">
     <span class="verify-seal"><svg th:replace="~{fragments :: icon('shield')}"></svg> Verified</span>
     <h2 class="section-space" th:text="${credential.holder}"></h2>
+    <p th:text="${credential.eventTitle}"></p>
     <p th:text="|${credential.team} · ${credential.project}|"></p>
     <div class="actions section-space">
       <span class="pill pill-accent" th:text="|Final rank #${credential.rank}|"></span>

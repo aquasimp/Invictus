@@ -1,10 +1,19 @@
 <th:block xmlns:th="http://www.thymeleaf.org">
 <svg th:fragment="icon(name)" class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use th:href="|/icons.svg#${name}|"></use></svg>
+<th:block th:fragment="glassAssets">
+  <link rel="stylesheet" href="/glass-reveal.css">
+  <script type="module" src="/glass-reveal.js"></script>
+</th:block>
+<div th:fragment="glassReveal(variant)" class="glass-reveal" th:classappend="|glass-reveal--${variant}|"
+     data-glass-reveal aria-hidden="true">
+  <span class="glass-reveal__lens"></span>
+  <span class="glass-reveal__mark"></span>
+</div>
 <a th:fragment="nav(path, symbol, label)" class="nav" th:classappend="${section == label ? 'selected' : ''}" th:attr="aria-current=${section == label ? 'page' : null}" th:href="${path}">
   <svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span>
 </a>
 <input th:fragment="token" type="hidden" name="_csrf" th:value="${csrf}">
-<a th:fragment="brand" class="brand" href="/" aria-label="Invictus overview">
+<a th:fragment="brand" class="brand" href="/" aria-label="Invictus Event Manager home">
   <img class="brandmark" src="/mark.svg" alt="" width="36" height="36">
   <span>Invictus</span>
 </a>
@@ -20,17 +29,6 @@
     <span class="theme-glider" aria-hidden="true"></span>
   </div>
 </fieldset>
-<div th:fragment="googleButton" class="google-option">
-  <a th:if="${googleEnabled}" class="google-button" href="/oauth2/authorization/google">
-    <img src="/google-g.png" alt="" width="18" height="18"> Continue with Google
-  </a>
-  <th:block th:unless="${googleEnabled}">
-    <button class="google-button" type="button" aria-describedby="google-status" disabled>
-      <img src="/google-g.png" alt="" width="18" height="18"> Continue with Google
-    </button>
-    <p id="google-status" class="google-status">Google sign-in needs server setup.</p>
-  </th:block>
-</div>
 <div th:fragment="authPassword(mode)" class="field">
   <label for="auth-password" th:text="${mode == 'new-password' ? 'Password (10 or more characters)' : 'Password'}"></label>
   <div class="password-field">
@@ -43,11 +41,7 @@
     </button>
   </div>
 </div>
-<th:block th:fragment="accountFields">
-  <label class="field">Display name<input required name="name" maxlength="80" autocomplete="name" placeholder="Full name"></label>
-  <label class="field">Email<input required type="email" name="email" maxlength="180" autocomplete="email" placeholder="you@college.edu"></label>
-  <label class="field">Password (10 or more characters)<input required type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"></label>
-</th:block>
+
 <div th:fragment="stat(symbol, color, value, label)" class="stat">
   <span class="tile" th:classappend="${color}"><svg th:replace="~{fragments :: icon(${symbol})}"></svg></span>
   <div><strong th:text="${value}"></strong><span th:text="${label}"></span></div>

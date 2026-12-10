@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:with="glassHeading=${template == 'campus-events' or template == 'campus-event' or template == 'campus-organiser'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="|${title} · Invictus|">Invictus</title>
+  <title th:text="${template == 'home' ? title : title + ' · Invictus Event Manager'}">Invictus Event Manager</title>
   <script src="/appearance.js"></script>
   <script defer src="/workspace.js"></script>
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
   <link rel="stylesheet" href="/style.css">
-  <th:block th:if="${template == 'overview'}">
-    <link rel="stylesheet" href="/overview.css">
-    <script defer src="/countdown.js"></script>
-  </th:block>
+  <link th:if="${template == 'teams' or template == 'team-folder'}" rel="stylesheet" href="/team-folders.css">
+  <th:block th:if="${glassHeading or template == 'overview' or template == 'home'}"><th:block th:replace="~{fragments :: glassAssets}"></th:block></th:block>
+  <link th:if="${template == 'overview' or template == 'home'}" rel="stylesheet" href="/overview.css">
+  <script th:if="${template == 'overview'}" defer src="/countdown.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -19,13 +20,18 @@
 <aside id="sidebar">
   <a th:replace="~{fragments :: brand}"></a>
   <button class="drawer-close" type="button" aria-label="Close navigation">&times;</button>
-  <div class="event-switch">
-    <span class="event-icon"><svg th:replace="~{fragments :: icon('flag')}"></svg></span>
-    <div><strong>Campus Hackathon</strong><small>Innovation Lab · Hall B</small></div>
-  </div>
-  <nav class="navscroll" aria-label="Event navigation">
-    <div class="navlabel">Workspace</div>
-    <a th:replace="~{fragments :: nav('/', 'overview', 'Overview')}"></a>
+  <nav class="navscroll" aria-label="Workspace navigation">
+    <div class="navlabel">Campus</div>
+    <a th:replace="~{fragments :: nav('/', 'overview', 'Home')}"></a>
+    <a th:replace="~{fragments :: nav('/events', 'calendar', 'Campus events')}"></a>
+    <th:block th:if="${canOrganise}">
+      <a th:replace="~{fragments :: nav('/organiser/events', 'settings', 'Manage campus events')}"></a>
+    </th:block>
+    <th:block th:if="${viewer != null and viewer.roleLabel() == 'Participant'}">
+      <a th:replace="~{fragments :: nav('/participant/events', 'check', 'My registrations')}"></a>
+    </th:block>
+    <div class="navlabel">Competition</div>
+    <a th:replace="~{fragments :: nav('/hackathon', 'flag', 'Hackathon')}"></a>
     <a th:replace="~{fragments :: nav('/teams', 'teams', 'Teams')}"></a>
     <a th:replace="~{fragments :: nav('/projects', 'projects', 'Projects')}"></a>
     <a th:replace="~{fragments :: nav('/leaderboard', 'board', 'Leaderboard')}"></a>
@@ -36,8 +42,10 @@
     <th:block th:if="${viewer != null}">
       <div class="navlabel">My account</div>
       <a th:replace="~{fragments :: nav(${viewer.deskPath()}, 'settings', ${viewer.deskLabel()})}"></a>
+      <a th:if="${isAdmin}" href="/organiser" class="nav"><svg th:replace="~{fragments :: icon('flag')}"></svg><span>Organiser desk</span></a>
+      <a th:replace="~{fragments :: nav('/account/password', 'shield', 'Change password')}"></a>
       <th:block th:if="${hasTeam}"><a th:replace="~{fragments :: nav('/submission', 'bolt', 'Team submission')}"></a></th:block>
-      <th:block th:if="${viewer.roleLabel() == 'Organiser'}">
+      <th:block th:if="${canOrganise}">
         <a th:replace="~{fragments :: nav('/organiser/event', 'clock', 'Event & deadline')}"></a>
         <a th:replace="~{fragments :: nav('/organiser/results', 'check', 'Results gate')}"></a>
       </th:block>
@@ -58,18 +66,19 @@
     <label class="menu" for="menutoggle"><svg th:replace="~{fragments :: icon('menu')}"></svg></label>
     <span class="breadcrumb">Workspace <b>/</b> <strong th:text="${section}"></strong></span>
     <fieldset th:replace="~{fragments :: appearance}"></fieldset>
-    <a th:if="${viewer == null}" class="btn secondary btn-sm" href="/login">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <a th:if="${viewer == null}" class="btn secondary btn-sm" th:href="${next == null} ? @{/login} : @{/login(next=${next})}">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
     <form th:if="${viewer != null}" method="post" action="/logout">
       <input th:replace="~{fragments :: token}">
       <button class="secondary btn-sm">Sign out</button>
     </form>
   </header>
-  <main id="main">
-    <div class="pageheading" th:unless="${template == 'overview'}">
+  <main id="main" th:attr="data-private-roster=${staffRoster != null or isAdmin and template == 'admin' ? 'true' : null}">
+    <div class="pageheading" th:classappend="${glassHeading ? 'glass-heading' : ''}" th:unless="${template == 'overview' or template == 'home'}">
       <div>
         <h1 th:text="${title}"></h1>
         <p th:if="${subtitle}" th:text="${subtitle}"></p>
       </div>
+      <th:block th:if="${glassHeading}"><div th:replace="~{fragments :: glassReveal('compact')}"></div></th:block>
     </div>
     <div class="flash" role="status" th:if="${flash}">
       <svg th:replace="~{fragments :: icon('check')}"></svg>
@@ -78,7 +87,7 @@
     <th:block th:replace="~{__${template}__ :: content}"></th:block>
   </main>
   <footer>
-    <span>Invictus Hackathon</span>
+    <span>Invictus Event Manager</span>
     <span>All times in IST (UTC+05:30)</span>
   </footer>
 </div>

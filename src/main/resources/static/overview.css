@@ -13,9 +13,10 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("/invictus-champagne.webp") right -20px center / clamp(460px, 53vw, 740px) auto no-repeat;
-  mask-image: linear-gradient(90deg, transparent 32%, #000 65%);
-  filter: var(--art-filter);
+  background:
+    radial-gradient(ellipse at 72% 28%, var(--feature-glow), transparent 54%),
+    repeating-linear-gradient(134deg, transparent 0 32px, var(--feature-inset) 33px 34px);
+  mask-image: linear-gradient(90deg, transparent 32%, #0006 100%);
 }
 .hero-inner {
   display: grid;
@@ -24,6 +25,11 @@
   gap: clamp(24px, 3vw, 48px);
   padding: clamp(26px, 4vw, 58px);
 }
+
+.hero-aside { display: grid; gap: 2px; min-width: 0; }
+.hero-aside .glass-reveal { --reveal-size: clamp(138px, 15vw, 202px); justify-self: center; }
+.home-mark { display: grid; place-items: center; }
+.home-mark .glass-reveal { --reveal-size: clamp(150px, 21vw, 290px); }
 .hero-phase {
   display: inline-flex;
   align-items: center;
@@ -57,6 +63,7 @@
   display: block;
   color: var(--feature-accent);
 }
+.hero-home h1 { font-size: clamp(39px, 4.3vw, 74px); }
 .hero-lead {
   max-width: 40ch;
   margin: 0 0 24px;
@@ -151,16 +158,12 @@
 
 @media (min-width: 761px) and (max-width: 1040px) {
   .hero-inner { grid-template-columns: minmax(0, 1fr); }
-  .hero-card { max-width: 480px; }
+  .hero-aside { grid-template-columns: minmax(110px, 1fr) minmax(245px, 2fr); align-items: center; gap: 12px; }
 }
 
 @media (max-width: 760px) {
   .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px; }
-  .hero::before {
-    background-position: right -55px top -60px;
-    background-size: min(380px, 96%) auto;
-    mask-image: linear-gradient(90deg, transparent 42%, #000 100%);
-  }
+  .hero-aside .glass-reveal { --reveal-size: 122px; }
   .hero h1 { font-size: clamp(41px, 9.4vw, 66px); }
   .hero-lead { margin-bottom: 18px; }
 }

@@ -8,6 +8,7 @@
     <p class="prose section-space" th:text="${project.pitch}"></p>
     <div class="actions section-space">
       <a class="btn secondary btn-sm" rel="noreferrer" th:href="${project.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      <a class="btn secondary btn-sm" th:href="@{/teams/{id}(id=${project.teamId})}">Open team folder</a>
     </div>
     <h3 class="section-space">Rubric anchors</h3>
     <dl class="rubric">

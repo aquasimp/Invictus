@@ -1,10 +1,18 @@
 package college.invictus.domain;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public final class Rules {
   private Rules() {}
+
+  public static void password(String password, int minimum) {
+    if (password == null || password.length() < minimum
+        || password.getBytes(StandardCharsets.UTF_8).length > 72)
+      throw new EventRuleException(
+          "Use a password of at least " + minimum + " characters and at most 72 UTF-8 bytes.");
+  }
 
   public static String text(String value, String label, int max) {
     String clean = value == null ? "" : value.strip();
@@ -27,12 +35,25 @@ public final class Rules {
     return value;
   }
 
+  public static String college(String value) {
+    if (value == null || value.isBlank()) return "";
+    String college = text(value, "College", 120);
+    if (college.chars().anyMatch(Character::isISOControl))
+      throw new EventRuleException("Enter the college name on one line.");
+    return college;
+  }
+
   public static String projectLink(String raw) {
     try {
       URI uri = URI.create(text(raw, "Project URL", 600));
       if ("https".equalsIgnoreCase(uri.getScheme())
           && uri.getHost() != null
-          && uri.getUserInfo() == null) return uri.toASCIIString();
+          && uri.getUserInfo() == null) {
+        String encoded = uri.toASCIIString();
+        if (encoded.length() > 600)
+          throw new EventRuleException("The encoded project URL must fit within 600 characters.");
+        return encoded;
+      }
     } catch (IllegalArgumentException ignored) {
     }
     throw new EventRuleException("Enter a full HTTPS project URL.");

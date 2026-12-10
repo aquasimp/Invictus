@@ -1,15 +1,19 @@
 package college.invictus.web;
 
-import college.invictus.data.*;
+import college.invictus.data.Directory;
+import college.invictus.data.EventStore;
+import college.invictus.domain.Account;
+import college.invictus.domain.Judge;
+import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import college.invictus.service.PeopleService;
 import java.time.Clock;
-import java.util.*;
-import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 public class TeamController {
@@ -31,58 +35,66 @@ public class TeamController {
   @GetMapping("/teams")
   public ModelAndView teams(@RequestParam(defaultValue = "") String q) {
     var actor = ws.viewer();
-    var own = actor instanceof Participant ? directory.member(actor.id()) : null;
-    String query = q.strip().toLowerCase(Locale.ROOT);
-    var roster = actor == null ? List.<Directory.Member>of() : directory.roster();
-    var solo =
-        roster.stream()
-            .filter(m -> m.teamId() == null && matches(query, m.name(), m.skills()))
-            .toList();
-    var teamMembers =
-        roster.stream()
-            .filter(m -> m.teamId() != null)
-            .collect(
-                Collectors.groupingBy(
-                    Directory.Member::teamId,
-                    Collectors.mapping(Directory.Member::name, Collectors.toList())));
-    var teammates =
-        teamMembers.entrySet().stream()
-            .collect(Collectors.toMap(Map.Entry::getKey, e -> String.join(" · ", e.getValue())));
-    var teams =
-        directory.teams().stream()
-            .filter(
-                t ->
-                    matches(
-                        query,
-                        t.name(),
-                        t.track(),
-                        t.wanted(),
-                        teammates.getOrDefault(t.id(), "")))
-            .toList();
-    var ownTeam =
-        own == null || own.teamId() == null
-            ? null
-            : directory.teams().stream()
-                .filter(t -> t.id() == own.teamId())
-                .findFirst()
-                .orElse(null);
-    return ws.page(
-            "teams",
-            "Teams",
-            "Team directory",
-            "Find teammates by track or skill. Each team has up to four places.")
-        .addObject("teams", teams)
-        .addObject("own", own)
-        .addObject("ownTeam", ownTeam)
-        .addObject("solo", solo)
-        .addObject("teammates", teammates)
-        .addObject("teamMembers", teamMembers)
-        .addObject("query", q)
-        .addObject("open", events.event().acceptingAt(clock.instant()));
+    var own = hackathonProfile(actor);
+    boolean open = events.event().acceptingAt(clock.instant());
+    String query = q.strip();
+    var page = ws.page("teams", "Teams", "Hackathon teams",
+            "Open a folder to meet the team, or search by team, participant or college.")
+        .addObject("teams", directory.searchFolders(query))
+        .addObject("ownTeamId", own == null ? null : own.teamId())
+        .addObject("canCreate", own != null && own.teamId() == null && open)
+        .addObject("query", query)
+        .addObject("open", open);
+    if (staff(actor)) {
+      page.addObject("staffRoster", directory.staffMembers(null, query));
+    } else if (actor instanceof Participant) {
+      page.addObject("members", directory.publicMembers(null, query));
+    }
+    return page;
   }
 
-  private boolean matches(String query, String... fields) {
-    return Arrays.stream(fields).anyMatch(f -> f.toLowerCase(Locale.ROOT).contains(query));
+  @GetMapping("/teams/{id}")
+  public ModelAndView folder(@PathVariable long id) {
+    var actor = ws.viewer();
+    var folder = directory.folder(id)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Team folder unavailable."));
+    var own = hackathonProfile(actor);
+    var event = events.event();
+    boolean open = event.acceptingAt(clock.instant());
+    boolean ownTeam = own != null && own.teamId() != null && own.teamId() == id;
+    var page = ws.page("team-folder", "Teams", folder.name(), null)
+        .addObject("folder", folder)
+        .addObject("ownTeam", ownTeam)
+        .addObject("canJoin", own != null && own.teamId() == null && folder.hasRoom() && open)
+        .addObject("canLeave", ownTeam && !folder.submitted() && open);
+    // The public page never queries or receives a staff roster.
+    if (staff(actor)) {
+      page.addObject("staffRoster", directory.staffMembers(id, ""));
+      page.addObject("settings", directory.team(id));
+      page.addObject("canEdit", actor instanceof Organiser && event.published() == null);
+    } else {
+      page.addObject("members", directory.publicMembers(id, ""));
+    }
+    return page;
+  }
+
+  private boolean staff(Account actor) {
+    return actor instanceof Organiser || actor instanceof Judge;
+  }
+
+  private Directory.Member hackathonProfile(Account actor) {
+    if (!(actor instanceof Participant participant)) return null;
+    var profile = directory.member(participant.id());
+    return profile.hackathonMember() ? profile : null;
+  }
+
+  @PostMapping("/teams/{id}/settings")
+  public ResponseEntity<Void> settings(
+      @PathVariable long id, @RequestParam String name,
+      @RequestParam String track, @RequestParam String wanted) {
+    people.editTeam(ws.require(Organiser.class), id, name, track, wanted);
+    ws.flash("Team details saved.");
+    return Workspace.go("/teams/" + id);
   }
 
   @PostMapping("/teams/create")

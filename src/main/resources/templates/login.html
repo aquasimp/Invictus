@@ -1,27 +1,12 @@
 <th:block th:fragment="content">
-  <div th:replace="~{fragments :: googleButton}"></div>
-  <div class="auth-divider"><span>or sign in with email</span></div>
   <form class="form auth-form" method="post" action="/login">
     <input th:replace="~{fragments :: token}">
-    <label class="field">Email address
+    <input th:if="${next != null}" type="hidden" name="next" th:value="${next}">
+    <label class="field">User ID (email)
       <input name="email" type="email" required autocomplete="username" maxlength="180" placeholder="you@college.edu" th:value="${emailValue}">
     </label>
     <div th:replace="~{fragments :: authPassword('current-password')}"></div>
     <button class="auth-submit">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
   </form>
-  <p class="auth-switch">New to Invictus? <a href="/register">Create an account</a></p>
-  <details class="demo-access" th:if="${demo}">
-    <summary><svg th:replace="~{fragments :: icon('spark')}"></svg> Explore the demo <svg th:replace="~{fragments :: icon('chevron')}"></svg></summary>
-    <div class="demo-choices">
-      <form th:replace="~{login :: role('participant','Participant','pass')}"></form>
-      <form th:replace="~{login :: role('organiser','Organiser','settings')}"></form>
-      <form th:replace="~{login :: role('judge','Judge','check')}"></form>
-      <form th:replace="~{login :: role('judge2','Second judge','check')}"></form>
-    </div>
-  </details>
+  <p class="auth-switch">New to Invictus? <a th:href="@{/register(next=${next ?: '/events'})}">Create an account</a></p>
 </th:block>
-<form th:fragment="role(alias, label, symbol)" method="post" action="/demo">
-  <input th:replace="~{fragments :: token}">
-  <input type="hidden" name="alias" th:value="${alias}">
-  <button class="secondary"><svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span></button>
-</form>

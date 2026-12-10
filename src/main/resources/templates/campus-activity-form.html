@@ -1,0 +1,49 @@
+<th:block th:fragment="content" th:with="details=${activity?.details}">
+  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Back to event</a>
+  <section class="panel section-space campus-form-panel">
+    <form class="form" method="post"
+          th:action="${activity == null} ? @{/organiser/events/{slug}/activities(slug=${event.slug})} : @{/organiser/events/{slug}/activities/{id}/edit(slug=${event.slug},id=${activity.id})}">
+      <input th:replace="~{fragments :: token}">
+      <label class="field">Activity name
+        <input name="title" required maxlength="100" placeholder="e.g. Basketball" th:value="${details?.title}">
+      </label>
+      <label class="field">Description and rules
+        <textarea name="description" required maxlength="2000" rows="4" th:text="${details?.description}"></textarea>
+      </label>
+      <label class="field">Activity venue (optional)
+        <input name="venue" maxlength="120" th:placeholder="|Uses ${event.details.venue} by default|" th:value="${details?.venue}">
+      </label>
+      <div class="form-row">
+        <label class="field">Activity start (IST)
+          <input name="startsAt" type="datetime-local" required
+                 th:value="${time.formatMillis(details == null ? event.details.startsAt : details.startsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
+        </label>
+        <label class="field">Activity end (IST, optional)
+          <input name="endsAt" type="datetime-local"
+                 th:value="${details?.endsAt == null ? '' : time.formatMillis(details.endsAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="field">Registration opens (IST, optional)
+          <input name="opensAt" type="datetime-local" aria-describedby="campus-opens-help"
+                 th:value="${details?.opensAt == null ? '' : time.formatMillis(details.opensAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
+          <small id="campus-opens-help">Leave blank to open on publication.</small>
+        </label>
+        <label class="field">Registration closes (IST, optional)
+          <input name="closesAt" type="datetime-local" aria-describedby="campus-closes-help"
+                 th:value="${details?.closesAt == null ? '' : time.formatMillis(details.closesAt, &quot;yyyy-MM-dd'T'HH:mm&quot;)}">
+          <small id="campus-closes-help">Leave blank to close at the activity start.</small>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="field">Participant capacity (optional)
+          <input name="capacity" type="number" min="1" step="1" placeholder="Unlimited" th:value="${details?.capacity}">
+        </label>
+        <label class="field">Required question at signup (optional)
+          <input name="question" maxlength="160" placeholder="e.g. What is your team name?" th:value="${details?.question}">
+        </label>
+      </div>
+      <button th:text="${activity == null ? 'Add activity' : 'Save activity'}"></button>
+    </form>
+  </section>
+</th:block>

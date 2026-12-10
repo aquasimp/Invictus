@@ -25,13 +25,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
+@org.springframework.context.annotation.Import(TestRoster.class)
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
+    properties = {"invictus.admin-email=" + TestRoster.EMAIL,
+      "invictus.admin-password=" + TestRoster.PASSWORD,
       "spring.datasource.url=jdbc:h2:mem:invictusWebFlow",
-      "invictus.demo=true",
-      "invictus.google.client-id=",
-      "invictus.google.client-secret="
+
+
+
     })
 class WebFlowTest {
   private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
@@ -77,13 +79,31 @@ class WebFlowTest {
       assertThat(res.headers().firstValue("Content-Security-Policy")).isPresent();
     }
 
-    assertThat(get(client, base, "/login").body())
-        .contains("Continue with Google", "disabled", "Google sign-in needs server setup.")
-        .doesNotContain("href=\"/oauth2/authorization/google\"");
+    var loginPageHtml = get(client, base, "/login").body();
+    assertThat(loginPageHtml).contains("User ID (email)").doesNotContain("Explore the demo", "Continue with Google");
+    assertThat(post(client, base, "/demo", Map.of("_csrf", token(loginPageHtml), "alias", "organiser"))
+        .statusCode()).isEqualTo(404);
     assertThat(get(client, base, "/verify?code=MISSING").statusCode()).isEqualTo(404);
     assertThat(get(client, base, "/verify").statusCode()).isEqualTo(404);
+    var freshDirectory = get(HttpClient.newHttpClient(), base, "/teams");
+    assertThat(freshDirectory.body()).contains("href=\"/teams/1\"").doesNotContain(";jsessionid=");
+    var admin = HttpClient.newBuilder()
+        .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+    assertThat(post(admin, base, "/login", Map.of(
+        "_csrf", token(get(admin, base, "/login").body()), "email", TestRoster.EMAIL,
+        "password", TestRoster.PASSWORD)).statusCode()).isEqualTo(303);
+    var assignedJudge = directory.byEmail("judge@invictus.test").orElseThrow();
+    long scoredProject = projects.current().stream().filter(p -> projects.reviews(p.id()).stream()
+        .anyMatch(r -> r.judgeId() == assignedJudge.id())).findFirst().orElseThrow().id();
+    String accessPath = "/admin/staff/" + assignedJudge.id() + "/access";
+    assertThat(post(admin, base, accessPath, Map.of(
+        "_csrf", token(get(admin, base, "/admin").body()), "enabled", "false")).statusCode()).isEqualTo(303);
+    assertThat(projects.reviews(scoredProject)).noneMatch(r -> r.judgeId() == assignedJudge.id());
+    assertThat(post(admin, base, accessPath, Map.of(
+        "_csrf", token(get(admin, base, "/admin").body()), "enabled", "true")).statusCode()).isEqualTo(303);
+    assertThat(projects.reviews(scoredProject)).anyMatch(r -> r.judgeId() == assignedJudge.id());
 
-    // 2. Register participant, verify QR pass, contact opt-in, team formation, submission & revision
+    // 2. Register participant, verify QR pass, team formation, submission & revision
     String csrf = token(get(client, base, "/register").body());
     var reg =
         post(
@@ -95,6 +115,7 @@ class WebFlowTest {
                 "name", "Sora <Lin>",
                 "email", "sora@invictus.test",
                 "password", "strong-builder-pass",
+                "college", "River <Institute>",
                 "skills", "Backend & <script>alert(1)</script>"));
     assertThat(reg.statusCode()).isEqualTo(303);
     assertThat(reg.headers().firstValue("Location")).contains("/participant");
@@ -105,7 +126,7 @@ class WebFlowTest {
     assertThat(workspace.body()).doesNotContain("<script>alert(1)</script>");
     assertThat(workspace.body()).doesNotContain("href=\"/submission\"");
 
-    // Opt in to solo contact sharing
+    // The retired contact field cannot make a participant's email discoverable.
     var profileRes =
         post(
             client,
@@ -125,12 +146,11 @@ class WebFlowTest {
             .getText();
     assertThat(decodedPass).isEqualTo(soraMember.pass());
 
-    // Teams directory shows solo opt-in mailto links and hides opted-out emails
+    // The directory only serves public participant fields.
     var teamsPage = get(client, base, "/teams");
     assertThat(teamsPage.statusCode()).isEqualTo(200);
-    assertThat(teamsPage.body()).contains("mailto:sora@invictus.test");
-    assertThat(teamsPage.body()).contains("mailto:builder13@invictus.test");
-    assertThat(teamsPage.body()).doesNotContain("mailto:builder15@invictus.test");
+    assertThat(teamsPage.body()).contains("Sora &lt;Lin&gt;", "River &lt;Institute&gt;")
+        .doesNotContain("sora@invictus.test", "builder13@invictus.test", "Java, Spring", soraMember.pass());
     assertThat(get(client, base, "/teams?q=Ari").body()).contains("Ari West");
 
     // Join and leave an open team before creating own team
@@ -148,9 +168,9 @@ class WebFlowTest {
                     Map.of("_csrf", token(teamsPage.body()), "team", String.valueOf(openTeamId)))
                 .statusCode())
         .isEqualTo(303);
-    teamsPage = get(client, base, "/teams");
-    assertThat(teamsPage.body()).contains("Your team", "Leave team");
-    assertThat(post(client, base, "/teams/leave", Map.of("_csrf", token(teamsPage.body()))).statusCode())
+    var joinedFolder = get(client, base, "/teams/" + openTeamId);
+    assertThat(joinedFolder.body()).contains("Team submission", "Leave team");
+    assertThat(post(client, base, "/teams/leave", Map.of("_csrf", token(joinedFolder.body()))).statusCode())
         .isEqualTo(303);
     teamsPage = get(client, base, "/teams");
 
@@ -167,6 +187,20 @@ class WebFlowTest {
                 "wanted", "Design"));
     assertThat(createTeam.statusCode()).isEqualTo(303);
     assertThat(get(client, base, "/participant").body()).contains("href=\"/submission\"");
+    long beacon = directory.member(soraMember.id()).teamId();
+    String folderPath = "/teams/" + beacon;
+    for (var reader : List.of(client, HttpClient.newHttpClient())) {
+      var folder = get(reader, base, folderPath + "?role=organiser");
+      assertThat(folder.statusCode()).isEqualTo(200);
+      assertThat(folder.headers().firstValue("Cache-Control")).contains("no-store");
+      assertThat(folder.body()).contains("Beacon Lab", "Sora &lt;Lin&gt;", "River &lt;Institute&gt;")
+          .doesNotContain("sora@invictus.test", "Java, Spring", soraMember.pass(), "Staff roster", "Campus tools");
+    }
+    assertThat(get(client, base, "/teams?q=River").body()).contains("Beacon Lab");
+    assertThat(get(client, base, "/teams?q=Java%2C%20Spring").body()).doesNotContain("Beacon Lab");
+    var teamForm = Map.of("_csrf", token(get(client, base, folderPath).body()),
+        "name", "Beacon Lab", "track", "Staff classified track", "wanted", "Design");
+    assertThat(post(client, base, folderPath + "/settings", teamForm).statusCode()).isEqualTo(403);
 
     // Invalid project URL renders 422 in workspace layout
     var subPage = get(client, base, "/submission");
@@ -220,10 +254,16 @@ class WebFlowTest {
     }
 
     // 3. Organiser checks panel coverage (waiting judge + split score), check-in, announcement, cutoff
-    signInDemo(client, base, "organiser");
+    signInStaff(client, base, "organiser");
     var organiserHome = get(client, base, "/organiser");
     assertThat(organiserHome.statusCode()).isEqualTo(200);
     assertThat(organiserHome.body()).contains("Event &amp; deadline").contains("Results gate");
+    var staffFolder = get(client, base, folderPath);
+    assertThat(staffFolder.body()).contains("Staff roster", "sora@invictus.test", "Java, Spring",
+        "River &lt;Institute&gt;", "Awaiting check-in", "Edit team details").doesNotContain(soraMember.pass());
+    assertThat(post(client, base, folderPath + "/settings", Map.of("_csrf", token(staffFolder.body()),
+        "name", "Beacon Lab", "track", "Staff classified track", "wanted", "Design")).statusCode()).isEqualTo(303);
+    assertThat(get(client, base, folderPath).body()).contains("Staff classified track");
 
     // Check in Sora
     var checkIn =
@@ -298,7 +338,12 @@ class WebFlowTest {
             .orElseThrow();
     var beaconOld = projects.history(beaconCurrent.teamId()).getLast();
 
-    signInDemo(client, base, "judge");
+    signInStaff(client, base, "judge");
+    var juryFolder = get(client, base, folderPath);
+    assertThat(juryFolder.body()).contains("sora@invictus.test", "Java, Spring", "Checked in",
+        "Staff classified track").doesNotContain("Edit team details", soraMember.pass());
+    assertThat(post(client, base, folderPath + "/settings", Map.of("_csrf", token(juryFolder.body()),
+        "name", "Beacon Lab", "track", "Other track", "wanted", "Design")).statusCode()).isEqualTo(403);
     assertThat(get(client, base, "/judge/project/not-a-number").statusCode()).isEqualTo(400);
     // Superseded revision is read-only and rejected on POST
     var oldReviewPage = get(client, base, "/judge/project/" + beaconOld.id());
@@ -336,7 +381,7 @@ class WebFlowTest {
                 .statusCode())
         .isEqualTo(303);
 
-    signInDemo(client, base, "judge2");
+    signInStaff(client, base, "judge2");
     for (var p : projects.current()) {
       var rp = get(client, base, "/judge/project/" + p.id());
       assertThat(rp.statusCode()).isEqualTo(200);
@@ -357,7 +402,7 @@ class WebFlowTest {
     }
 
     // 5. Organiser sees split warning, publishes results, downloads artifacts
-    signInDemo(client, base, "organiser");
+    signInStaff(client, base, "organiser");
     var readyPage = get(client, base, "/organiser/results");
     assertThat(readyPage.statusCode()).isEqualTo(200);
     assertThat(readyPage.body()).contains("Scores differ by at least 20 points");
@@ -436,11 +481,14 @@ class WebFlowTest {
             post(client, base, "/logout", Map.of("_csrf", token(soraSubmission.body()))).statusCode())
         .isEqualTo(303);
     assertThat(get(client, base, "/participant").statusCode()).isEqualTo(403);
+    assertThat(get(client, base, folderPath).body()).doesNotContain("sora@invictus.test",
+        "Staff classified track", "Staff roster");
   }
 
-  private void signInDemo(HttpClient client, URI base, String alias) throws Exception {
+  private void signInStaff(HttpClient client, URI base, String alias) throws Exception {
     var login = get(client, base, "/login");
-    var res = post(client, base, "/demo", Map.of("_csrf", token(login.body()), "alias", alias));
+    var res = post(client, base, "/login", Map.of("_csrf", token(login.body()),
+        "email", alias + "@invictus.test", "password", TestRoster.PASSWORD));
     assertThat(res.statusCode()).isEqualTo(303);
   }
 

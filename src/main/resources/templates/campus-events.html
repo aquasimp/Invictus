@@ -1,0 +1,25 @@
+<th:block th:fragment="content">
+  <div class="actions section-space campus-actions">
+    <a class="btn" th:if="${viewer == null}" th:href="@{/register(next='/events')}">Create an account</a>
+    <a class="btn" th:if="${canOrganise}" href="/organiser/events">Manage campus events</a>
+    <a class="btn secondary" th:if="${viewer != null and viewer.roleLabel() == 'Participant'}" href="/participant/events">My registrations</a>
+  </div>
+  <section class="panel section-space" th:if="${events.isEmpty()}">
+    <h2>No campus events yet</h2>
+    <p>Published events will appear here.</p>
+  </section>
+  <div class="grid section-space" th:unless="${events.isEmpty()}">
+    <article class="card card-hover campus-card" th:each="event : ${events}">
+      <span class="pill pill-accent" th:text="${event.details.category}"></span>
+      <h2 th:text="${event.details.title}"></h2>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+        <span th:text="${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')}"></span>
+      </p>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
+      </p>
+      <a class="textlink" th:href="@{/events/{slug}(slug=${event.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </article>
+  </div>
+</th:block>
