@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 
@@ -20,6 +22,17 @@ public class RuleAdvice {
   @ExceptionHandler(EventRuleException.class)
   public ModelAndView rule(EventRuleException problem) {
     return explain(HttpStatus.UNPROCESSABLE_CONTENT, problem.getMessage());
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ModelAndView uploadTooLarge() {
+    return explain(HttpStatus.UNPROCESSABLE_CONTENT,
+        "Uploaded files exceed the maximum allowed size (25 MB per file).");
+  }
+
+  @ExceptionHandler(MultipartException.class)
+  public ModelAndView invalidUpload() {
+    return explain(HttpStatus.BAD_REQUEST, "Could not process the uploaded file. Check the form and try again.");
   }
 
   @ExceptionHandler(CampusEventService.NotFound.class)
