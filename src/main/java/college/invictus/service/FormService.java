@@ -122,6 +122,11 @@ public class FormService {
       Answer previous) {
     String param = "cf_" + field.id();
     String otherParam = "cf_other_" + field.id();
+    if (field.type() == FieldType.AGREEMENT) {
+      String value = cleanText(request.getParameter(param));
+      boolean agreed = "yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "on".equalsIgnoreCase(value);
+      return Answer.text(agreed ? "Agreed" : "");
+    }
     if (field.type() == FieldType.CHECKBOXES) {
       String[] vals = request.getParameterValues(param);
       List<String> list = vals == null ? List.of()
@@ -222,10 +227,7 @@ public class FormService {
     }
 
     if (field.type() == FieldType.AGREEMENT) {
-      String agreed = cleanText(request.getParameter("cf_" + field.id()));
-      if ("yes".equalsIgnoreCase(agreed) || "true".equalsIgnoreCase(agreed) || "on".equalsIgnoreCase(agreed)) {
-        return Answer.text("Agreed");
-      }
+      if (!raw.isEmpty()) return raw;
       if (field.required()) {
         throw new EventRuleException("Please confirm '" + label + "'.");
       }

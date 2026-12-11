@@ -136,6 +136,11 @@ class AdvancedFormsAndUploadsTest {
     assertThat(page(organiser, "/organiser/forms?tab=submission")).contains("Project Submission Form");
 
     var regFields = List.of(
+        new Field("contact", FieldType.AGREEMENT, "Contact me", "", "", false,
+            List.of(), false, null, null, null, null, null, null, null),
+        new Field("contact_time", FieldType.SHORT_TEXT, "Preferred contact time", "", "", true,
+            List.of(), false, null, null, null, null, null, null,
+            new Condition("contact", ConditionOperator.EQUALS, "Agreed")),
         new Field("year", FieldType.DROPDOWN, "Academic Year", "", "", true,
             List.of("1st Year", "2nd Year", "3rd Year", "Final Year"), false, null, null, null, null, null, null, null),
         new Field("diet", FieldType.SINGLE_CHOICE, "Food preference", "", "", true,
@@ -189,6 +194,8 @@ class AdvancedFormsAndUploadsTest {
     regParams.put("password", "strong-student-pass");
     regParams.put("college", "Invictus Tech");
     regParams.put("skills", "Spring Boot, React");
+    regParams.put("cf_contact", "yes");
+    regParams.put("cf_contact_time", "Weekday afternoons");
     regParams.put("cf_year", "3rd Year");
     regParams.put("cf_diet", "Non-Veg"); // Notice: cf_allergy is NOT sent because diet != Veg!
     regParams.put("teammates", "4"); // 5 members total -> allowed because maxTeamSize=5!
@@ -227,6 +234,7 @@ class AdvancedFormsAndUploadsTest {
     // 4. Participant workspace shows PENDING_REVIEW status, registration answers, and Team Intake link
     String participantHome = page(student, "/participant");
     assertThat(participantHome).contains("Pending review", "My registration answers", "3rd Year", "resume.pdf", "Team intake &amp; deck");
+    assertThat(participantHome).contains("Weekday afternoons");
 
     long mayaId = directory.byEmail("maya@invictus.test").orElseThrow().id();
     long apexTeamId = directory.member(mayaId).teamId();

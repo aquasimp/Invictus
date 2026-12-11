@@ -41,22 +41,6 @@ function setupDynamicForm(container) {
   container.querySelectorAll("input, select, textarea").forEach(el => {
     if (el.required) el.dataset.wasRequired = "true";
   });
-  container.querySelectorAll("[data-other-wrap]").forEach(wrap => {
-    const fieldId = wrap.dataset.otherWrap;
-    const otherInput = wrap.querySelector("input");
-    const syncOther = () => {
-      const checked = form.querySelectorAll(`[name="cf_${CSS.escape(fieldId)}"]:checked`);
-      const show = Array.from(checked).some(el => el.value === "__other__");
-      wrap.hidden = !show;
-      if (otherInput) {
-        otherInput.disabled = !show;
-        otherInput.required = show && wrap.closest("[data-field-id]")?.hidden === false;
-      }
-    };
-    form.addEventListener("change", syncOther);
-    syncOther();
-  });
-
   form.addEventListener("input", () => evaluateDynamicContainer(container));
   form.addEventListener("change", () => evaluateDynamicContainer(container));
   evaluateDynamicContainer(container);
@@ -124,8 +108,16 @@ function evaluateDynamicContainer(container) {
   for (const el of nodes) {
     const show = isVisible(el.dataset.fieldId);
     el.hidden = !show;
+    const other = el.querySelector("[data-other-wrap]");
+    if (other) {
+      other.hidden = !show || !el.querySelector('input[value="__other__"]:checked');
+    }
     el.querySelectorAll("input, select, textarea").forEach(ctrl => {
-      if (ctrl.closest("[data-other-wrap]")) return;
+      if (other?.contains(ctrl)) {
+        ctrl.disabled = other.hidden;
+        ctrl.required = !other.hidden;
+        return;
+      }
       ctrl.disabled = !show;
       if (ctrl.dataset.wasRequired === "true") {
         const keep = el.querySelector("[data-keep-token]")?.value;
