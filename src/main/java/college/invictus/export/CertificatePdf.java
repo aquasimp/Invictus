@@ -44,16 +44,19 @@ public class CertificatePdf {
       bg.rectangle(18, 0, 5, 595);
       bg.fill();
       line(doc, "INVICTUS   /   " + c.eventTitle(), 15, Font.BOLD, INK, 28);
-      line(doc, "CERTIFICATE OF PARTICIPATION", 13, Font.BOLD, PURPLE, 10);
+      line(doc, c.isCampus() ? "CERTIFICATE OF ACHIEVEMENT" : "CERTIFICATE OF PARTICIPATION", 13, Font.BOLD, PURPLE, 10);
       line(doc, c.holder(), 33, Font.BOLD, INK, 10);
-      line(
-          doc,
-          "contributed to " + c.project() + " with " + c.team() + ".",
-          17,
-          Font.NORMAL,
-          INK,
-          10);
-      line(doc, "Final team rank   #" + c.rank(), 15, Font.BOLD, PURPLE, 18);
+      String achievement = c.isCampus()
+          ? (c.team().isBlank()
+              ? "participated in " + c.project() + "."
+              : "represented " + c.team() + " in " + c.project() + ".")
+          : "contributed to " + c.project() + " with " + c.team() + ".";
+      line(doc, achievement, 17, Font.NORMAL, INK, 10);
+      String recognition = c.isCampus()
+          ? "Recognition: " + c.awardTitle()
+          : "Final team rank   #" + c.rank()
+              + (c.awardTitle() == null || c.awardTitle().isBlank() ? "" : "   ·   " + c.awardTitle());
+      line(doc, recognition, 15, Font.BOLD, PURPLE, 18);
       var formatter =
           DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.ENGLISH)
               .withZone(ZoneId.of("Asia/Kolkata"));

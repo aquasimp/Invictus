@@ -9,6 +9,7 @@ import java.util.zip.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 
 @Controller
@@ -17,6 +18,7 @@ public class ResultsController {
   private final PublicationService publication;
   private final CertificateStore certs;
   private final EventStore events;
+  private final CampusEventStore campusEvents;
   private final CertificatePdf pdf;
   private final CertificateEmail email;
 
@@ -25,12 +27,14 @@ public class ResultsController {
       PublicationService publication,
       CertificateStore certs,
       EventStore events,
+      CampusEventStore campusEvents,
       CertificatePdf pdf,
       CertificateEmail email) {
     this.ws = ws;
     this.publication = publication;
     this.certs = certs;
     this.events = events;
+    this.campusEvents = campusEvents;
     this.pdf = pdf;
     this.email = email;
   }
@@ -68,8 +72,10 @@ public class ResultsController {
                 "Collect and verify individual event credentials.")
             .addObject("published", events.event().published() != null);
     if (actor instanceof Organiser) page.addObject("issued", certs.all());
-    if (actor instanceof Participant)
+    if (actor instanceof Participant) {
       page.addObject("personal", certs.forPerson(actor.id()).orElse(null));
+      page.addObject("campusPersonal", certs.campusForPerson(actor.id()));
+    }
     return page;
   }
 
@@ -90,10 +96,17 @@ public class ResultsController {
   private CertificateStore.Credential accessible(String code) {
     var actor = ws.require(Account.class);
     var c = certs.byCode(code).orElseThrow(() -> new EventRuleException("Certificate not found."));
-    if (!(actor instanceof Organiser) && c.person() != actor.id())
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.FORBIDDEN,
-          "This PDF belongs to another participant.");
+    if (actor instanceof Admin) return c;
+    if (c.isCampus()) {
+      boolean isOwner = actor instanceof Organiser org && campusEvents.isActivityOwnedBy(c.activityId(), org.id());
+      if (!isOwner && c.person() != actor.id()) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This PDF belongs to another participant.");
+      }
+      return c;
+    }
+    if (!(actor instanceof Organiser) && c.person() != actor.id()) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This PDF belongs to another participant.");
+    }
     return c;
   }
 
@@ -105,8 +118,11 @@ public class ResultsController {
 
   @GetMapping("/certificates/{code}.eml")
   public ResponseEntity<byte[]> mail(@PathVariable String code) {
-    ws.require(Organiser.class);
+    var actor = ws.require(Organiser.class);
     var c = accessible(code);
+    if (c.isCampus() && !(actor instanceof Admin) && !campusEvents.isActivityOwnedBy(c.activityId(), actor.id())) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Certificate unavailable.");
+    }
     return attachment("message/rfc822", "Invictus-" + c.code() + ".eml", email.draft(c));
   }
 

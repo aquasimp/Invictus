@@ -1,42 +1,173 @@
 <th:block th:fragment="content">
-  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Back to event</a>
-  <section class="panel section-space">
-    <div class="panel-head campus-actions">
-      <h2 th:text="|${entries.size()} registered · ${checkedIn} checked in|"></h2>
-      <a class="btn secondary btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/roster.csv(slug=${event.slug},id=${activity.id})}">Export CSV</a>
+  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">
+    Back to <span th:text="${event.details.title}"></span>
+  </a>
+
+  <section class="panel section-space campus-card">
+    <div class="spread">
+      <div class="actions">
+        <span class="pill pill-good" th:text="|${totalCount} registered|"></span>
+        <span class="pill" th:text="|${checkedIn} checked in|"></span>
+        <span class="pill pill-accent" th:if="${!issuedCerts.isEmpty()}"
+              th:text="|${#lists.size(issuedCerts)} certificates issued|"></span>
+      </div>
+      <div class="actions campus-actions">
+        <a class="btn secondary btn-sm"
+           th:href="@{/organiser/events/{slug}/activities/{id}/roster.csv(slug=${event.slug},id=${activity.id})}">Download CSV</a>
+        <a class="btn secondary btn-sm" th:if="${hasFiles}"
+           th:href="@{/organiser/events/{slug}/activities/{id}/files.zip(slug=${event.slug},id=${activity.id})}">Download all files (.zip)</a>
+        <a class="btn secondary btn-sm" th:if="${!issuedCerts.isEmpty()}"
+           th:href="@{/organiser/events/{slug}/activities/{id}/certificates.zip(slug=${event.slug},id=${activity.id})}">Certificates (.zip)</a>
+        <form class="form campus-inline" method="post"
+              th:action="@{/organiser/events/{slug}/activities/{id}/certificates/issue(slug=${event.slug},id=${activity.id})}">
+          <input th:replace="~{fragments :: token}">
+          <button class="btn-sm" type="submit">Issue certificates</button>
+        </form>
+      </div>
     </div>
-    <p class="empty" th:if="${entries.isEmpty()}">Registrations for this activity will appear here.</p>
-    <div class="tablewrap" th:unless="${entries.isEmpty()}">
-      <table>
-        <thead>
-          <tr><th scope="col">Participant</th><th scope="col">Registered</th>
-            <th scope="col" th:unless="${activity.details.question.isEmpty()}" th:text="${activity.details.question}"></th>
-            <th scope="col">Attendance</th><th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr th:each="person : ${entries}">
-            <td><strong th:text="${person.name}"></strong><br><small th:text="${person.email}"></small></td>
-            <td th:text="|${time.formatMillis(person.joinedAt, 'dd MMM · HH:mm')} IST|"></td>
-            <td th:unless="${activity.details.question.isEmpty()}" th:text="${person.answer}"></td>
-            <td>
-              <span class="pill" th:classappend="${person.checkedAt != null ? 'pill-good' : ''}"
-                    th:text="${person.checkedAt == null ? 'Expected' : 'Checked in'}"></span>
-              <small th:if="${person.checkedAt != null}" th:text="|${time.formatMillis(person.checkedAt, 'dd MMM · HH:mm')} IST|"></small>
-            </td>
-            <td>
-              <form class="form campus-inline" method="post"
-                    th:action="@{/organiser/events/{slug}/activities/{id}/attendance(slug=${event.slug},id=${activity.id})}">
-                <input th:replace="~{fragments :: token}">
-                <input type="hidden" name="participant" th:value="${person.participantId}">
-                <input type="hidden" name="checked" th:value="${person.checkedAt == null}">
-                <button class="secondary btn-sm" th:text="${person.checkedAt == null ? 'Check in' : 'Undo check-in'}"
-                        th:aria-label="${person.checkedAt == null ? 'Check in ' + person.name : 'Undo check-in for ' + person.name}"></button>
-              </form>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+
+    <div class="split section-space">
+      <form class="form" method="post"
+            th:action="@{/organiser/events/{slug}/activities/{id}/checkin-code(slug=${event.slug},id=${activity.id})}">
+        <input th:replace="~{fragments :: token}">
+        <label for="checkin-pass-code">Quick pass-code check-in</label>
+        <div class="actions">
+          <input id="checkin-pass-code" name="passCode" maxlength="16" required
+                 placeholder="Enter 12-char pass code" style="text-transform: uppercase;">
+          <button class="btn-sm" type="submit">Check in</button>
+        </div>
+      </form>
+
+      <form class="form" method="get"
+            th:action="@{/organiser/events/{slug}/activities/{id}/roster(slug=${event.slug},id=${activity.id})}">
+        <label for="roster-search">Search &amp; filter roster</label>
+        <div class="actions">
+          <input id="roster-search" name="q" th:value="${q}" placeholder="Name, email, team or pass code">
+          <select name="status" aria-label="Filter by status">
+            <option value="" th:selected="${statusFilter.isEmpty()}">All statuses</option>
+            <option value="APPROVED" th:selected="${statusFilter == 'APPROVED'}">Approved</option>
+            <option value="PENDING_REVIEW" th:selected="${statusFilter == 'PENDING_REVIEW'}">Pending review</option>
+            <option value="WAITLISTED" th:selected="${statusFilter == 'WAITLISTED'}">Waitlisted</option>
+            <option value="REJECTED" th:selected="${statusFilter == 'REJECTED'}">Not selected</option>
+          </select>
+          <button class="secondary btn-sm" type="submit">Filter</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel section-space" th:if="${!summary.isEmpty()}">
+    <div class="panel-head">
+      <h2>Response Summary</h2>
+      <span class="muted" th:text="|Across ${totalCount} registrations|"></span>
+    </div>
+    <div th:replace="~{fragments :: summaryAnalytics(${summary})}"></div>
+  </section>
+
+  <section class="panel section-space">
+    <div class="panel-head">
+      <h2>Participants</h2>
+      <span class="muted" th:text="|Showing ${#lists.size(entries)} of ${totalCount}|"></span>
+    </div>
+
+    <form id="bulk-roster-form" class="form" method="post" th:unless="${entries.isEmpty()}"
+          th:action="@{/organiser/events/{slug}/activities/{id}/bulk-status(slug=${event.slug},id=${activity.id})}">
+      <input th:replace="~{fragments :: token}">
+      <div class="actions">
+        <label class="choice-item">
+          <input type="checkbox" data-select-all="participants">
+          <span>Select all visible</span>
+        </label>
+        <select name="status" aria-label="Bulk status action">
+          <option value="APPROVED">Approve / Shortlist</option>
+          <option value="WAITLISTED">Move to waitlist</option>
+          <option value="REJECTED">Mark not selected</option>
+          <option value="PENDING_REVIEW">Mark pending review</option>
+        </select>
+        <input name="note" maxlength="240" placeholder="Optional organiser note">
+        <button class="secondary btn-sm" type="submit">Apply to selected</button>
+      </div>
+    </form>
+
+    <p class="empty section-space" th:if="${entries.isEmpty()}">No registrations match this view.</p>
+
+    <div class="stack section-space" th:unless="${entries.isEmpty()}">
+      <article class="card" th:each="entry : ${entries}"
+               th:with="ansMap=${parsedAnswers.get(entry.participantId)}">
+        <div class="spread">
+          <div class="actions">
+            <input type="checkbox" name="participants" form="bulk-roster-form"
+                   th:value="${entry.participantId}" th:aria-label="|Select ${entry.name}|">
+            <div>
+              <strong th:text="${entry.name}"></strong>
+              <span class="muted" th:text="| · ${entry.email}|"></span>
+            </div>
+          </div>
+          <div class="actions">
+            <span th:replace="~{fragments :: screeningBadge(${entry.status})}"></span>
+            <span class="pill" th:classappend="${entry.checkedAt != null ? 'pill-good' : ''}"
+                  th:text="${entry.checkedAt != null ? 'Checked in' : 'Not checked in'}"></span>
+            <span class="pill pill-mono" th:if="${!entry.passCode.isEmpty()}" th:text="${entry.passCode}"></span>
+            <span class="pill pill-good" th:if="${!entry.awardLabel.isEmpty()}" th:text="${entry.awardLabel}"></span>
+          </div>
+        </div>
+
+        <p class="muted section-space" th:if="${!entry.teamName.isEmpty()}">
+          <strong>Team:</strong> <span th:text="${entry.teamName}"></span>
+          <span th:if="${!entry.teamMembers.isEmpty()}"
+                th:text="| (${#strings.listJoin(entry.teamMembers, ', ')})|"></span>
+        </p>
+
+        <div class="section-space" th:if="${!activity.details.formFields.isEmpty() and ansMap != null}">
+          <dl th:replace="~{fragments :: answerDetails(${activity.details.formFields}, ${ansMap})}"></dl>
+        </div>
+        <p class="section-space" th:if="${activity.details.formFields.isEmpty() and !entry.answer.isEmpty()}">
+          <strong th:text="|${activity.details.question}: |"></strong>
+          <span th:text="${entry.answer}"></span>
+        </p>
+
+        <p class="muted" th:if="${!entry.reviewNote.isEmpty()}" th:text="|Note: ${entry.reviewNote}|"></p>
+
+        <div class="actions section-space" th:if="${!entry.certificateCode.isEmpty()}">
+          <span class="pill pill-mono" th:text="${entry.certificateCode}"></span>
+          <a class="textlink" th:href="@{/certificates/{code}.pdf(code=${entry.certificateCode})}">Download PDF</a>
+          <a class="textlink" th:href="@{/verify(code=${entry.certificateCode})}">Verify link</a>
+        </div>
+
+        <div class="actions campus-actions section-space">
+          <form class="form campus-inline" method="post"
+                th:action="@{/organiser/events/{slug}/activities/{id}/attendance(slug=${event.slug},id=${activity.id})}">
+            <input th:replace="~{fragments :: token}">
+            <input type="hidden" name="participant" th:value="${entry.participantId}">
+            <input type="hidden" name="checked" th:value="${entry.checkedAt == null}">
+            <button class="btn-sm" th:classappend="${entry.checkedAt == null ? '' : ' secondary'}"
+                    type="submit" th:text="${entry.checkedAt == null ? 'Check in' : 'Undo check-in'}"></button>
+          </form>
+
+          <form class="form campus-inline" method="post"
+                th:action="@{/organiser/events/{slug}/activities/{id}/status(slug=${event.slug},id=${activity.id})}">
+            <input th:replace="~{fragments :: token}">
+            <input type="hidden" name="participant" th:value="${entry.participantId}">
+            <select name="status" aria-label="Registration status">
+              <option value="APPROVED" th:selected="${entry.status == 'APPROVED'}">Approved</option>
+              <option value="PENDING_REVIEW" th:selected="${entry.status == 'PENDING_REVIEW'}">Pending</option>
+              <option value="WAITLISTED" th:selected="${entry.status == 'WAITLISTED'}">Waitlisted</option>
+              <option value="REJECTED" th:selected="${entry.status == 'REJECTED'}">Not selected</option>
+            </select>
+            <input name="note" maxlength="240" th:value="${entry.reviewNote}" placeholder="Review note">
+            <button class="secondary btn-sm" type="submit">Save status</button>
+          </form>
+
+          <form class="form campus-inline" method="post"
+                th:action="@{/organiser/events/{slug}/activities/{id}/award(slug=${event.slug},id=${activity.id})}">
+            <input th:replace="~{fragments :: token}">
+            <input type="hidden" name="participant" th:value="${entry.participantId}">
+            <input name="awardLabel" maxlength="80" th:value="${entry.awardLabel}"
+                   placeholder="Award (e.g. Best Speaker)">
+            <button class="secondary btn-sm" type="submit">Save award</button>
+          </form>
+        </div>
+      </article>
     </div>
   </section>
 </th:block>

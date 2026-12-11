@@ -1,14 +1,49 @@
 <th:block th:fragment="content">
-  <a class="btn secondary" href="/events">Browse campus events</a>
+  <div class="actions">
+    <a class="btn secondary" href="/events">Browse campus events</a>
+    <a class="btn secondary" href="/certificates" th:if="${!campusCerts.isEmpty()}">All my certificates</a>
+  </div>
+
   <section class="panel section-space" th:if="${signups.isEmpty()}">
     <h2>You haven’t registered for an activity yet</h2>
+    <p class="muted">Explore published campus events and submit your registration to get your entry QR pass.</p>
   </section>
+
   <div class="grid section-space" th:unless="${signups.isEmpty()}">
     <article class="card campus-card" th:each="signup : ${signups}">
-      <span class="pill pill-good" th:text="${signup.checkedAt == null ? 'Registered' : 'Checked in'}"></span>
+      <div class="actions">
+        <span th:replace="~{fragments :: screeningBadge(${signup.status})}"></span>
+        <span class="pill" th:classappend="${signup.checkedAt != null ? 'pill-good' : ''}"
+              th:text="${signup.checkedAt != null ? 'Checked in' : 'Registered'}"></span>
+        <span class="pill pill-mono" th:if="${!signup.passCode.isEmpty()}" th:text="${signup.passCode}"></span>
+        <span class="pill pill-good" th:if="${!signup.awardLabel.isEmpty()}" th:text="${signup.awardLabel}"></span>
+      </div>
+
       <h2 th:text="${signup.activity}"></h2>
+      <p th:if="${!signup.teamName.isEmpty()}" th:text="|Team: ${signup.teamName}|"></p>
       <p th:text="|${signup.event} · ${time.formatMillis(signup.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
-      <a class="textlink" th:href="@{/events/{slug}(slug=${signup.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+
+      <div class="actions section-space" th:if="${!signup.passCode.isEmpty()}" style="align-items: center;">
+        <img th:src="@{/events/{slug}/activities/{id}/pass.png(slug=${signup.slug},id=${signup.activityId})}"
+             alt="Activity check-in QR pass" width="84" height="84"
+             style="border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 4px;">
+        <div class="stack" style="gap: .3rem;">
+          <a class="textlink" th:href="@{/events/{slug}/activities/{id}(slug=${signup.slug},id=${signup.activityId})}">
+            Activity pass &amp; form
+          </a>
+          <a class="textlink" th:href="@{/events/{slug}(slug=${signup.slug})}">
+            View event <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+          </a>
+          <th:block th:if="${!signup.certificateCode.isEmpty()}">
+            <a class="btn btn-sm" th:href="@{/certificates/{code}.pdf(code=${signup.certificateCode})}">Download certificate PDF</a>
+            <a class="textlink" th:href="@{/verify(code=${signup.certificateCode})}">Verify credential</a>
+          </th:block>
+        </div>
+      </div>
+
+      <div class="actions section-space" th:if="${signup.passCode.isEmpty()}">
+        <a class="textlink" th:href="@{/events/{slug}(slug=${signup.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
     </article>
   </div>
 </th:block>

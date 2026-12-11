@@ -1,11 +1,15 @@
 package college.invictus.export;
 
+import college.invictus.domain.CampusEvent.ActivityDetails;
 import college.invictus.domain.CampusEvent.RosterEntry;
+import college.invictus.domain.FormSchema.Answer;
+import college.invictus.domain.FormSchema.Field;
+import college.invictus.service.FormService;
 import java.io.StringWriter;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
-import java.util.List;
+import java.util.*;
 import org.h2.tools.Csv;
 import org.h2.tools.SimpleResultSet;
 
@@ -18,7 +22,7 @@ public final class CampusRosterCsv {
       column(records, "Email");
       column(records, "Registered at (UTC)");
       column(records, "Checked in at (UTC)");
-      boolean withAnswer = !question.isBlank();
+      boolean withAnswer = question != null && !question.isBlank();
       if (withAnswer) column(records, "Answer — " + question);
       for (var person : entries) {
         String registered = Instant.ofEpochMilli(person.joinedAt()).toString();
@@ -37,11 +41,58 @@ public final class CampusRosterCsv {
     }
   }
 
+  public static String export(ActivityDetails details, List<RosterEntry> entries, FormService forms) {
+    if (details.formFields().isEmpty() && !details.isTeamActivity()
+        && details.approvalMode() == college.invictus.domain.CampusEvent.ApprovalMode.INSTANT
+        && !details.allowWaitlist()) {
+      return export(details.question(), entries);
+    }
+    List<String> headers = new ArrayList<>();
+    headers.add("Participant");
+    headers.add("Email");
+    headers.add("Status");
+    headers.add("Pass Code");
+    if (details.isTeamActivity()) {
+      headers.add("Team Name");
+      headers.add("Teammates");
+    }
+    headers.add("Registered at (UTC)");
+    headers.add("Checked in at (UTC)");
+    boolean withLegacy = details.formFields().isEmpty() && !details.question().isBlank();
+    if (withLegacy) headers.add("Answer — " + details.question());
+    List<Field> inputFields = details.formFields().stream().filter(f -> f.type().isInput()).toList();
+    for (Field f : inputFields) headers.add(f.label());
+
+    List<List<String>> rows = new ArrayList<>();
+    for (var person : entries) {
+      List<String> row = new ArrayList<>();
+      row.add(person.name());
+      row.add(person.email());
+      row.add(person.status());
+      row.add(person.passCode());
+      if (details.isTeamActivity()) {
+        row.add(person.teamName());
+        row.add(String.join(", ", person.teamMembers()));
+      }
+      row.add(Instant.ofEpochMilli(person.joinedAt()).toString());
+      row.add(person.checkedAt() == null ? "" : Instant.ofEpochMilli(person.checkedAt()).toString());
+      if (withLegacy) row.add(person.answer());
+      Map<String, Answer> parsed = forms.parseAnswers(person.answersJson());
+      for (Field f : inputFields) {
+        Answer a = parsed.get(f.id());
+        row.add(a == null ? "" : a.displayValue());
+      }
+      rows.add(row);
+    }
+    return DynamicRosterCsv.export(headers, rows);
+  }
+
   private static void column(SimpleResultSet records, String name) {
     records.addColumn(name, Types.VARCHAR, 0, 0);
   }
 
   private static String cell(String value) {
+    if (value == null || value.isEmpty()) return "";
     String first = value.stripLeading();
     return !first.isEmpty() && "=+-@＝＋－＠".indexOf(first.charAt(0)) >= 0 ? "'" + value : value;
   }

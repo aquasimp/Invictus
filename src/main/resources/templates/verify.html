@@ -3,9 +3,10 @@
     <span class="verify-seal"><svg th:replace="~{fragments :: icon('shield')}"></svg> Verified</span>
     <h2 class="section-space" th:text="${credential.holder}"></h2>
     <p th:text="${credential.eventTitle}"></p>
-    <p th:text="|${credential.team} · ${credential.project}|"></p>
+    <p th:text="${credential.team.isEmpty() ? credential.project : credential.team + ' · ' + credential.project}"></p>
     <div class="actions section-space">
-      <span class="pill pill-accent" th:text="|Final rank #${credential.rank}|"></span>
+      <span class="pill pill-good" th:if="${!credential.awardTitle.isEmpty()}" th:text="${credential.awardTitle}"></span>
+      <span class="pill pill-accent" th:if="${credential.rank > 0}" th:text="|Final rank #${credential.rank}|"></span>
       <span class="pill" th:text="|Issued ${time.format(credential.issued, 'dd MMM yyyy')}|"></span>
       <span class="pill pill-mono" th:text="${credential.code}"></span>
     </div>

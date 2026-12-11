@@ -1,11 +1,16 @@
 <th:block th:fragment="content" th:with="details=${activity?.details}">
   <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Back to event</a>
-  <section class="panel section-space campus-form-panel">
+  <input type="hidden" id="activity-presets-json" th:value="${presetsJson}">
+
+  <section class="panel section-space">
     <form class="form" method="post"
           th:action="${activity == null} ? @{/organiser/events/{slug}/activities(slug=${event.slug})} : @{/organiser/events/{slug}/activities/{id}/edit(slug=${event.slug},id=${activity.id})}">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="allowEditPresent" value="true">
+      <input type="hidden" id="activity-schema-input" name="schemaJson" th:value="${schemaJson}">
+
       <label class="field">Activity name
-        <input name="title" required maxlength="100" placeholder="e.g. Basketball" th:value="${details?.title}">
+        <input name="title" required maxlength="100" placeholder="e.g. Basketball or Ideathon Pitch" th:value="${details?.title}">
       </label>
       <label class="field">Description and rules
         <textarea name="description" required maxlength="2000" rows="4" th:text="${details?.description}"></textarea>
@@ -13,6 +18,7 @@
       <label class="field">Activity venue (optional)
         <input name="venue" maxlength="120" th:placeholder="|Uses ${event.details.venue} by default|" th:value="${details?.venue}">
       </label>
+
       <div class="form-row">
         <div th:replace="~{fragments :: dateField('startsAt', 'Activity start (IST)', ${details != null ? time.formatMillis(details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;) : (time.formatMillis(event.details.startsAt, 'yyyy-MM-dd').compareTo(eventToday) < 0 ? '' : time.formatMillis(event.details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;))}, true, ${details != null}, null)}"></div>
         <div th:replace="~{fragments :: dateField('endsAt', 'Activity end (IST, optional)', ${details?.endsAt == null ? '' : time.formatMillis(details.endsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, null)}"></div>
@@ -21,14 +27,64 @@
         <div th:replace="~{fragments :: dateField('opensAt', 'Registration opens (IST, optional)', ${details?.opensAt == null ? '' : time.formatMillis(details.opensAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to open on publication.')}"></div>
         <div th:replace="~{fragments :: dateField('closesAt', 'Registration closes (IST, optional)', ${details?.closesAt == null ? '' : time.formatMillis(details.closesAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to close at the activity start.')}"></div>
       </div>
+
       <div class="form-row">
-        <label class="field">Participant capacity (optional)
+        <label class="field">Participant / team capacity (optional)
           <input name="capacity" type="number" min="1" step="1" placeholder="Unlimited" th:value="${details?.capacity}">
         </label>
-        <label class="field">Required question at signup (optional)
-          <input name="question" maxlength="160" placeholder="e.g. What is your team name?" th:value="${details?.question}">
+        <label class="field">Quick single question (legacy / simple)
+          <input id="legacy-activity-question" name="question" maxlength="160"
+                 placeholder="Or use the Advanced Form Builder below" th:value="${details?.question}">
         </label>
       </div>
+
+      <div class="form-row">
+        <label class="field">Participation format
+          <select name="participationMode">
+            <option value="INDIVIDUAL" th:selected="${details == null or details.participationMode.name() == 'INDIVIDUAL'}">Individual registration</option>
+            <option value="TEAM" th:selected="${details != null and details.participationMode.name() == 'TEAM'}">Team registration (Team name + teammates)</option>
+          </select>
+        </label>
+        <label class="field">Approval / screening mode
+          <select name="approvalMode">
+            <option value="INSTANT" th:selected="${details == null or details.approvalMode.name() == 'INSTANT'}">Instant confirmation</option>
+            <option value="ORGANISER_REVIEW" th:selected="${details != null and details.approvalMode.name() == 'ORGANISER_REVIEW'}">Organiser screening (Approve / Shortlist / Reject)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="field">Min team size (when Team mode is selected)
+          <input name="minTeamSize" type="number" min="1" max="10" th:value="${details?.minTeamSize ?: 2}">
+        </label>
+        <label class="field">Max team size (when Team mode is selected)
+          <input name="maxTeamSize" type="number" min="1" max="10" th:value="${details?.maxTeamSize ?: 4}">
+        </label>
+      </div>
+
+      <div class="check-grid">
+        <label class="checkbox-tile">
+          <input type="checkbox" name="allowWaitlist" value="true" th:checked="${details != null and details.allowWaitlist}">
+          Enable waitlist when full
+        </label>
+        <label class="checkbox-tile">
+          <input type="checkbox" name="allowEdit" value="true" th:checked="${details == null or details.allowEdit}">
+          Allow participants to edit answers / re-upload PPT/PDF before cutoff
+        </label>
+      </div>
+
+      <div class="stack section-space">
+        <div>
+          <h2>Advanced Registration Form Builder</h2>
+          <small>Design custom questions (PPT/PDF uploads, choices, checkboxes, linear scales, conditional logic) — replaces the quick single question when at least 1 field is added.</small>
+        </div>
+        <div data-form-builder
+             data-schema-input="#activity-schema-input"
+             data-presets-input="#activity-presets-json"
+             data-default-preset="campus_pitch"
+             data-legacy-question="#legacy-activity-question"></div>
+      </div>
+
       <button th:text="${activity == null ? 'Add activity' : 'Save activity'}"></button>
     </form>
   </section>

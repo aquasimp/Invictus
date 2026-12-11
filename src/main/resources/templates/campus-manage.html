@@ -26,6 +26,43 @@
         <input th:replace="~{fragments :: token}">
         <button>Publish event</button>
       </form>
+      <form class="form campus-inline" method="post"
+            th:action="@{/organiser/events/{slug}/duplicate(slug=${event.slug})}">
+        <input th:replace="~{fragments :: token}">
+        <button class="secondary" type="submit">Duplicate event</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel section-space">
+    <div class="panel-head">
+      <h2>Event announcements</h2>
+      <span class="muted" th:text="|${#lists.size(bulletins)} posted|"></span>
+    </div>
+    <form class="form" method="post" th:action="@{/organiser/events/{slug}/announce(slug=${event.slug})}">
+      <input th:replace="~{fragments :: token}">
+      <div class="split">
+        <div class="field">
+          <label for="bulletin-title">Announcement title</label>
+          <input id="bulletin-title" name="title" maxlength="100" required placeholder="Venue update, check-in desk or kit pickup">
+        </div>
+        <div class="field">
+          <label for="bulletin-body">Message</label>
+          <textarea id="bulletin-body" name="body" rows="2" maxlength="2000" required placeholder="Updates appear immediately on the public campus event page"></textarea>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="secondary">Post announcement</button>
+      </div>
+    </form>
+    <div class="stack section-space" th:unless="${bulletins.isEmpty()}">
+      <article class="card" th:each="b : ${bulletins}">
+        <div class="actions">
+          <strong th:text="${b.title}"></strong>
+          <span class="pill" th:text="|${time.formatMillis(b.postedAt, 'dd MMM yyyy · HH:mm')} IST · ${b.authorName}|"></span>
+        </div>
+        <p th:text="${b.body}"></p>
+      </article>
     </div>
   </section>
 
@@ -50,6 +87,12 @@
       <div class="actions campus-actions section-space">
         <a class="btn btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/roster(slug=${event.slug},id=${activity.id})}">View roster</a>
         <a class="btn secondary btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/edit(slug=${event.slug},id=${activity.id})}">Edit activity</a>
+        <a class="btn secondary btn-sm" th:if="${event.published}" th:href="@{/events/{slug}/activities/{id}(slug=${event.slug},id=${activity.id})}">Shareable form</a>
+        <form class="form campus-inline" method="post"
+              th:action="@{/organiser/events/{slug}/activities/{id}/duplicate(slug=${event.slug},id=${activity.id})}">
+          <input th:replace="~{fragments :: token}">
+          <button class="secondary btn-sm" type="submit">Duplicate</button>
+        </form>
       </div>
       <form th:if="${event.published and now < activity.details.deadline()}" class="form" method="post"
             th:action="@{/organiser/events/{slug}/activities/{id}/registration(slug=${event.slug},id=${activity.id})}">

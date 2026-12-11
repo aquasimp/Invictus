@@ -249,6 +249,10 @@
   </article>
 </div>
 
+<span th:fragment="screeningBadge(status)" class="pill"
+      th:classappend="${status == 'APPROVED' ? 'pill-good' : (status == 'PENDING_REVIEW' ? 'pill-warn' : (status == 'REJECTED' ? 'pill-danger' : 'pill-accent'))}"
+      th:text="${status == 'APPROVED' ? 'Shortlisted / Approved' : (status == 'PENDING_REVIEW' ? 'Pending review' : (status == 'WAITLISTED' ? 'Waitlisted' : (status == 'REJECTED' ? 'Not selected' : status)))}"></span>
+
 <div th:fragment="glassReveal(variant)" class="glass-reveal" th:classappend="|glass-reveal--${variant}|"
      data-glass-reveal aria-hidden="true">
   <span class="glass-reveal__lens"></span>

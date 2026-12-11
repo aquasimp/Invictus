@@ -130,10 +130,14 @@ function enhanceForm(form) {
     message.hidden = true;
     try {
       // The preview request leaves the flash message for the visible navigation.
+      const isMultipart = form.enctype === "multipart/form-data" || form.querySelector("input[type=file]") !== null;
+      const formData = new FormData(form);
+      const headers = { "X-Invictus-Form": "preview" };
+      if (form.elements._csrf?.value) headers["X-CSRF-Token"] = form.elements._csrf.value;
       const response = await fetch(form.action, {
         method: "POST",
-        body: new URLSearchParams(new FormData(form)),
-        headers: { "X-Invictus-Form": "preview" }
+        body: isMultipart ? formData : new URLSearchParams(formData),
+        headers
       });
       if (response.ok && response.redirected) {
         location.assign(response.url);
