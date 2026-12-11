@@ -62,6 +62,35 @@ Event and activity date fields use IST and accept today or later. Existing saved
 
 Run `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). The executable is `target/invictus-1.0.0.jar`. Tests cover team capacity under contention, cutoff timing, judge coverage, publication, exports and the HTTP journey. [CI workflow](.github/workflows/verify.yml)
 
+### Deploy a development demo to Zoho Catalyst
+
+Invictus serves its pages and React controls from Spring Boot. In the Catalyst **Development** environment, use **Serverless → Compute → AppSail → Deploy from Console**. [AppSail console guide](https://docs.catalyst.zoho.com/en/serverless/help/appsail/catalyst-managed-runtimes/deploy-from-console/)
+
+Build the upload ZIP from PowerShell with JDK 21 and Node.js 24 installed.
+
+```powershell
+.\mvnw.cmd clean verify
+if ($LASTEXITCODE -ne 0) { throw 'Invictus build failed.' }
+Compress-Archive -Path .\target\invictus-1.0.0.jar -DestinationPath .\target\invictus-appsail.zip -Force
+```
+
+Select **Catalyst-Managed Runtime → Java 21 → Java SE**, upload `target/invictus-appsail.zip`, and enter `java -jar invictus-1.0.0.jar` as the startup command. You can keep AppSail's default port of `9000`. Invictus reads the port Catalyst supplies through `X_ZOHO_CATALYST_LISTEN_PORT`. [Runtime configuration](https://docs.catalyst.zoho.com/en/serverless/help/appsail/catalyst-managed-runtimes/key-concepts/)
+
+Add these environment variables in AppSail before deploying.
+
+| Variable | Value |
+| --- | --- |
+| `INVICTUS_ADMIN_EMAIL` | The email you want to use for the first admin |
+| `INVICTUS_ADMIN_PASSWORD` | Your own password of at least 12 characters and at most 72 UTF-8 bytes |
+| `INVICTUS_SECURE_COOKIES` | `true` |
+| `INVICTUS_DB` | `jdbc:h2:mem:invictus;DB_CLOSE_DELAY=-1` |
+
+After deploying, open the **AppSail URL** shown on the service's Overview page and sign in with the admin credentials you set. The Slate URL belongs to the static deployment. [AppSail URLs](https://docs.catalyst.zoho.com/en/serverless/help/appsail/console/overview/)
+
+The demo's in-memory database starts fresh on each instance. For a live event using the existing H2 setup, run Invictus on a single Java server with a persistent disk and put `INVICTUS_DB` on that disk. [AppSail instance lifecycle](https://docs.catalyst.zoho.com/en/serverless/help/appsail/appsail-basics/)
+
+The Slate app in `deployment/slate` forwards page requests, assets, and form submissions to the AppSail service. For a new backend URL, update `appSailOrigin` in `next.config.mjs` and re-upload the Slate ZIP. Include `package.json`, `package-lock.json`, `next.config.mjs`, and `pages/` at the root of the ZIP. Slate builds it with **Next.js**, **Node 22**, and the `.next` build path. [Slate direct upload](https://docs.catalyst.zoho.com/en/slate/help/direct-upload/)
+
 ### Theme selector
 
 Invictus renders reusable UI with Thymeleaf fragments in `src/main/resources/templates/fragments.html`. Shared styles are in `src/main/resources/static/style.css`, and `appearance.js` stores the selection and follows the device theme in System mode. The glass selector uses native radios and has no npm dependencies. Browsers that support the View Transition API crossfade the page when the palette changes. Reduced-motion settings switch the theme immediately.
