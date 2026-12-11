@@ -15,6 +15,7 @@
   <link th:if="${template == 'overview' or template == 'home'}" rel="stylesheet" href="/overview.css">
   <script th:if="${template == 'overview'}" defer src="/countdown.js"></script>
   <th:block th:if="${template == 'campus-event-form' or template == 'campus-activity-form' or template == 'admin' or template == 'event' or template == 'participant' or template == 'teams' or template == 'team-folder' or template == 'team-intake' or template == 'campus-events' or template == 'campus-event' or template == 'campus-activity-view' or template == 'hackathon-forms' or template == 'submission'}"><th:block th:replace="~{fragments :: reactAssets}"></th:block></th:block>
+  <th:block th:replace="~{page-loading :: assets}"></th:block>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -76,7 +77,7 @@
       <button class="secondary btn-sm">Sign out</button>
     </form>
   </header>
-  <main id="main" th:attr="data-private-roster=${staffRoster != null or isAdmin and template == 'admin' ? 'true' : null}">
+  <main id="main" data-loading-content th:attr="data-private-roster=${staffRoster != null or isAdmin and template == 'admin' ? 'true' : null}">
     <div class="pageheading" th:classappend="${glassHeading ? 'glass-heading' : ''}" th:unless="${template == 'overview' or template == 'home'}">
       <div>
         <h1 th:text="${title}"></h1>
@@ -90,6 +91,7 @@
     </div>
     <th:block th:replace="~{__${template}__ :: content}"></th:block>
   </main>
+  <th:block th:replace="~{page-loading :: workspace}"></th:block>
   <footer>
     <span>Invictus Event Manager</span>
     <span>All times in IST (UTC+05:30)</span>

@@ -12,6 +12,7 @@
   <th:block th:replace="~{fragments :: glassAssets}"></th:block>
   <link rel="stylesheet" href="/auth.css">
   <th:block th:if="${template == 'register' and next == null}"><th:block th:replace="~{fragments :: reactAssets}"></th:block></th:block>
+  <th:block th:replace="~{page-loading :: assets}"></th:block>
 </head>
 <body class="auth">
 <a class="skip" href="#main">Skip to content</a>
@@ -33,7 +34,7 @@
       </figcaption>
     </figure>
     <section class="auth-panel" aria-labelledby="auth-title">
-      <div class="auth-content">
+      <div class="auth-content" data-loading-content>
         <div class="auth-heading">
           <h1 id="auth-title" th:text="${title}">Sign in</h1>
           <p th:text="${subtitle}"></p>
@@ -42,6 +43,7 @@
         <p th:if="${flash}" class="flash" role="status" th:text="${flash}"></p>
         <th:block th:replace="~{__${template}__ :: content}"></th:block>
       </div>
+      <th:block th:replace="~{page-loading :: auth}"></th:block>
     </section>
   </div>
 </main>
