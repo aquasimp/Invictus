@@ -50,6 +50,205 @@
   </select>
   <small id="teammate-help">Choose how many people can join you through the team directory.</small>
 </div>
+<div th:fragment="dynamicFields(fields, answers)" data-dynamic-form th:if="${fields != null and !fields.isEmpty()}">
+  <th:block th:each="f : ${fields}" th:with="ans=${answers != null ? answers.get(f.id) : null}">
+    <div th:if="${f.type.name() == 'SECTION'}" class="dynamic-section"
+         th:attr="data-field-id=${f.id},data-field-type='SECTION',
+                  data-condition-field=${f.condition != null ? f.condition.fieldId : null},
+                  data-condition-op=${f.condition != null ? f.condition.operator.name() : null},
+                  data-condition-value=${f.condition != null ? f.condition.value : null}">
+      <h3 th:text="${f.label}"></h3>
+      <p th:if="${!f.helpText.isEmpty()}" th:text="${f.helpText}"></p>
+    </div>
+
+    <div th:unless="${f.type.name() == 'SECTION'}" class="field dynamic-field"
+         th:attr="data-field-id=${f.id},data-field-type=${f.type.name()},
+                  data-condition-field=${f.condition != null ? f.condition.fieldId : null},
+                  data-condition-op=${f.condition != null ? f.condition.operator.name() : null},
+                  data-condition-value=${f.condition != null ? f.condition.value : null}">
+      <label class="dynamic-label" th:for="|cf-input-${f.id}|">
+        <span th:text="${f.label}"></span>
+        <span class="req-mark" th:if="${f.required}"> *</span>
+      </label>
+      <small th:if="${!f.helpText.isEmpty()}" th:text="${f.helpText}"></small>
+
+      <input th:if="${f.type.name() == 'SHORT_TEXT'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="text"
+             th:required="${f.required}" th:maxlength="${f.effectiveMaxLength()}"
+             th:minlength="${f.minLength}" th:placeholder="${f.placeholder}"
+             th:pattern="${!f.pattern.isEmpty() ? f.pattern : null}"
+             th:title="${!f.patternHint.isEmpty() ? f.patternHint : null}"
+             th:value="${ans?.text}">
+
+      <textarea th:if="${f.type.name() == 'PARAGRAPH'}"
+                th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" rows="3"
+                th:required="${f.required}" th:maxlength="${f.effectiveMaxLength()}"
+                th:minlength="${f.minLength}" th:placeholder="${f.placeholder}" th:text="${ans?.text}"></textarea>
+
+      <input th:if="${f.type.name() == 'EMAIL'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="email" maxlength="180"
+             th:required="${f.required}" th:placeholder="${f.placeholder}" th:value="${ans?.text}">
+
+      <input th:if="${f.type.name() == 'PHONE'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="tel" maxlength="20"
+             th:required="${f.required}" th:placeholder="${f.placeholder.isEmpty() ? '+91 ...' : f.placeholder}" th:value="${ans?.text}">
+
+      <input th:if="${f.type.name() == 'URL'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="url" maxlength="600"
+             pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Enter a full HTTPS URL."
+             th:required="${f.required}" th:placeholder="${f.placeholder.isEmpty() ? 'https://...' : f.placeholder}" th:value="${ans?.text}">
+
+      <input th:if="${f.type.name() == 'DATE'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="date"
+             th:required="${f.required}" th:value="${ans?.text}">
+
+      <input th:if="${f.type.name() == 'TIME'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="time"
+             th:required="${f.required}" th:value="${ans?.text}">
+
+      <label th:if="${f.type.name() == 'AGREEMENT'}" class="choice-item">
+        <input type="checkbox" th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" value="yes"
+               th:required="${f.required}" th:checked="${ans != null and !ans.isEmpty()}">
+        <span>I agree / confirm</span>
+      </label>
+
+      <input th:if="${f.type.name() == 'NUMBER'}"
+             th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="number" step="any"
+             th:min="${f.minNumber}" th:max="${f.maxNumber}"
+             th:required="${f.required}" th:placeholder="${f.placeholder}" th:value="${ans?.text}">
+
+      <select th:if="${f.type.name() == 'DROPDOWN'}"
+              th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" th:required="${f.required}">
+        <option value="">Select an option…</option>
+        <option th:each="opt : ${f.options}" th:value="${opt}" th:text="${opt}"
+                th:selected="${ans != null and opt == ans.text}"></option>
+      </select>
+
+      <th:block th:if="${f.type.name() == 'SINGLE_CHOICE'}">
+        <div class="choice-list">
+          <label class="choice-item" th:each="opt, iter : ${f.options}">
+            <input type="radio" th:name="|cf_${f.id}|" th:value="${opt}"
+                   th:required="${f.required and iter.first}"
+                   th:checked="${ans != null and opt == ans.text}">
+            <span th:text="${opt}"></span>
+          </label>
+          <label class="choice-item" th:if="${f.allowOther}">
+            <input type="radio" th:name="|cf_${f.id}|" value="__other__"
+                   th:checked="${ans != null and '__other__' == ans.text}">
+            <span>Other (please specify)</span>
+          </label>
+        </div>
+        <div th:if="${f.allowOther}" th:attr="data-other-wrap=${f.id}"
+             th:hidden="${ans == null or '__other__' != ans.text}">
+          <input type="text" th:name="|cf_other_${f.id}|" maxlength="160"
+                 placeholder="Specify your answer" th:value="${ans?.otherText}">
+        </div>
+      </th:block>
+
+      <th:block th:if="${f.type.name() == 'CHECKBOXES'}">
+        <div class="choice-list">
+          <label class="choice-item" th:each="opt : ${f.options}">
+            <input type="checkbox" th:name="|cf_${f.id}|" th:value="${opt}"
+                   th:checked="${ans != null and ans.choices != null and ans.choices.contains(opt)}">
+            <span th:text="${opt}"></span>
+          </label>
+          <label class="choice-item" th:if="${f.allowOther}">
+            <input type="checkbox" th:name="|cf_${f.id}|" value="__other__"
+                   th:checked="${ans != null and ans.choices != null and ans.choices.contains('__other__')}">
+            <span>Other (please specify)</span>
+          </label>
+        </div>
+        <div th:if="${f.allowOther}" th:attr="data-other-wrap=${f.id}"
+             th:hidden="${ans == null or ans.choices == null or !ans.choices.contains('__other__')}">
+          <input type="text" th:name="|cf_other_${f.id}|" maxlength="160"
+                 placeholder="Specify your answer" th:value="${ans?.otherText}">
+        </div>
+      </th:block>
+
+      <div th:if="${f.type.name() == 'LINEAR_SCALE'}" class="scale-row">
+        <small th:if="${!f.scaleConfig.minLabel.isEmpty()}" th:text="${f.scaleConfig.minLabel}"></small>
+        <div class="scale-options">
+          <label class="scale-chip" th:each="val, iter : ${f.scaleConfig.values()}">
+            <input type="radio" th:name="|cf_${f.id}|" th:value="${val}"
+                   th:required="${f.required and iter.first}"
+                   th:checked="${ans != null and #strings.toString(val) == ans.text}">
+            <span th:text="${val}"></span>
+          </label>
+        </div>
+        <small th:if="${!f.scaleConfig.maxLabel.isEmpty()}" th:text="${f.scaleConfig.maxLabel}"></small>
+      </div>
+
+      <div th:if="${f.type.name() == 'FILE_UPLOAD'}" class="file-dropzone" data-file-dropzone
+           th:attr="data-max-mb=${f.fileConfig.maxSizeMb},data-allowed-ext=${#strings.listJoin(f.fileConfig.allowedExtensions, ',')}">
+        <div class="kept-file-row" th:if="${ans != null and ans.isFile()}" data-kept-file>
+          <input type="hidden" th:name="|cf_keep_${f.id}|" th:value="${ans.fileToken}" data-keep-token>
+          <span>
+            Current file: <a class="textlink" th:href="|/files/${ans.fileToken}|" th:text="${ans.displayValue()}"></a>
+          </span>
+          <button type="button" class="secondary btn-sm" data-clear-kept-file>Remove</button>
+        </div>
+        <input th:id="|cf-input-${f.id}|" th:name="|cf_${f.id}|" type="file"
+               th:accept="${f.fileConfig.acceptAttribute()}"
+               th:required="${f.required and (ans == null or !ans.isFile())}">
+        <small th:text="|Allowed: ${f.fileConfig.summaryLabel()}|"></small>
+        <span class="file-status" data-file-status role="status"></span>
+      </div>
+    </div>
+  </th:block>
+</div>
+
+<dl th:fragment="answerDetails(fields, answers)" class="answer-dl"
+    th:if="${fields != null and !fields.isEmpty() and answers != null}">
+  <th:block th:each="f : ${fields}" th:with="ans=${answers.get(f.id)}">
+    <div th:if="${f.type.isInput() and ans != null and !ans.isEmpty()}">
+      <dt th:text="${f.label}"></dt>
+      <dd th:if="${ans.isFile()}">
+        <div class="actions">
+          <a class="btn secondary btn-sm" th:href="|/files/${ans.fileToken}|">
+            <svg th:replace="~{fragments :: icon('download')}"></svg>
+            <span th:text="${ans.displayValue()}"></span>
+          </a>
+          <a class="textlink" th:if="${ans.fileExt == 'pdf' or ans.fileExt == 'png' or ans.fileExt == 'jpg' or ans.fileExt == 'jpeg' or ans.fileExt == 'webp'}"
+             target="_blank" rel="noreferrer" th:href="|/files/${ans.fileToken}?inline=1|">Preview</a>
+        </div>
+      </dd>
+      <dd th:if="${!ans.isFile() and f.type.name() == 'URL'}">
+        <a class="textlink" target="_blank" rel="noreferrer" th:href="${ans.displayValue()}" th:text="${ans.displayValue()}"></a>
+      </dd>
+      <dd th:if="${!ans.isFile() and f.type.name() != 'URL'}" class="prose" th:text="${ans.displayValue()}"></dd>
+    </div>
+  </th:block>
+</dl>
+
+<div th:fragment="summaryAnalytics(summaries)" class="summary-grid" th:if="${summaries != null and !summaries.isEmpty()}">
+  <article class="summary-card" th:each="s : ${summaries}">
+    <div class="spread">
+      <h3 th:text="${s.label}"></h3>
+      <span class="pill" th:text="|${s.responseCount} responses|"></span>
+    </div>
+    <p class="muted" th:if="${!s.averageLabel.isEmpty()}" th:text="${s.averageLabel}"></p>
+    <div class="summary-bars" th:if="${!s.breakdown.isEmpty()}">
+      <div class="summary-bar-row" th:each="bar : ${s.breakdown}">
+        <div class="summary-bar-head">
+          <span th:text="${bar.label}"></span>
+          <strong th:text="|${bar.count} (${bar.percent}%)|"></strong>
+        </div>
+        <div class="summary-bar-track">
+          <div class="summary-bar-fill" th:style="|width: ${bar.percent}%|"></div>
+        </div>
+      </div>
+    </div>
+    <ul class="team-files" th:if="${!s.files.isEmpty()}">
+      <li th:each="f : ${s.files}">
+        <a class="textlink" th:href="|/files/${f.fileToken}|" th:text="${f.displayValue()}"></a>
+      </li>
+    </ul>
+    <div th:if="${!s.recentTexts.isEmpty()}">
+      <p class="muted" th:each="t : ${s.recentTexts}" th:text="${t}"></p>
+    </div>
+  </article>
+</div>
+
 <div th:fragment="glassReveal(variant)" class="glass-reveal" th:classappend="|glass-reveal--${variant}|"
      data-glass-reveal aria-hidden="true">
   <span class="glass-reveal__lens"></span>

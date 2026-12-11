@@ -40,11 +40,13 @@ for (const section of document.querySelectorAll<HTMLElement>('[data-team-registr
   const team = section.querySelector<HTMLSelectElement>('[name=team]');
   const newTeam = section.querySelector<HTMLElement>('[data-new-team]')!;
   const details = section.querySelector<HTMLElement>('[data-team-details]')!;
-  const fields = details.querySelectorAll<HTMLInputElement>('input');
+  const fields = details.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name=teamName], [name=track]');
   function syncTeamFields() {
     newTeam.hidden = !!team?.value;
     details.hidden = Number(teammates.value) === 0;
-    for (const field of fields) field.required = !newTeam.hidden && !details.hidden;
+    const active = !newTeam.hidden && !details.hidden;
+    for (const field of fields) field.required = active;
+    section.dispatchEvent(new CustomEvent('invictus:team-toggle', { bubbles: true, detail: { active } }));
   }
   section.addEventListener('input', syncTeamFields);
   section.addEventListener('change', syncTeamFields);
@@ -67,5 +69,27 @@ if (roster) {
   void import('@/components/ui/team-roster').then(({ TeamRoster }) => {
     createRoot(roster).render(<TeamRoster members={Number(roster.dataset.members)}
       capacity={Number(roster.dataset.capacity)} canShare={roster.dataset.share === 'true'} />);
+  });
+}
+
+const formBuilders = document.querySelectorAll<HTMLElement>('[data-form-builder]');
+if (formBuilders.length) {
+  void import('@/components/ui/form-builder').then(({ FormBuilder }) => {
+    for (const host of formBuilders) {
+      const schemaSelector = host.dataset.schemaInput!;
+      const schemaInput = document.querySelector<HTMLInputElement>(schemaSelector);
+      const presetsSelector = host.dataset.presetsInput;
+      const presetsInput = presetsSelector ? document.querySelector<HTMLInputElement>(presetsSelector) : null;
+      if (schemaInput) {
+        createRoot(host).render(
+          <FormBuilder
+            schemaInput={schemaInput}
+            presetsJson={presetsInput?.value ?? '{}'}
+            defaultPreset={host.dataset.defaultPreset}
+            legacyQuestionSelector={host.dataset.legacyQuestion}
+          />,
+        );
+      }
+    }
   });
 }

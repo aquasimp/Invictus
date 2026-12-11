@@ -243,6 +243,73 @@
   background: var(--tint);
 }
 .event-filter-count { color: var(--subtle); font-size: .8rem; }
+
+.fb-shell { display: grid; gap: 14px; }
+.fb-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-muted);
+}
+.fb-mode-tabs, .fb-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fb-presets select {
+  min-height: 34px; padding: 5px 10px; border: 1px solid var(--edge); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); font-size: 13px; max-width: min(100%, 340px);
+}
+.fb-empty {
+  padding: 20px; border: 1px dashed var(--edge); border-radius: var(--radius-md);
+  background: var(--surface-muted); color: var(--muted); text-align: center;
+}
+.fb-list { display: grid; gap: 12px; }
+.fb-card {
+  border: 1px solid var(--line); border-left: 4px solid var(--action); border-radius: var(--radius-md);
+  background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-xs); display: grid; gap: 12px;
+}
+.fb-card[data-section-card="true"] { border-left-color: var(--sage); background: var(--surface-muted); }
+.fb-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fb-card-head select {
+  min-height: 36px; padding: 5px 10px; border: 1px solid var(--edge); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); font-size: 13px; margin-right: auto;
+}
+.fb-card-actions { display: flex; align-items: center; gap: 6px; }
+.fb-danger-icon { color: var(--danger); }
+.fb-card-body { display: grid; gap: 12px; }
+.fb-inline-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fb-sublabel { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--subtle); }
+.fb-options { display: grid; gap: 8px; }
+.fb-option-row { display: flex; align-items: center; gap: 8px; }
+.fb-option-row input {
+  flex: 1; padding: 8px 11px; border: 1px solid var(--edge); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); font-size: 13.5px;
+}
+.fb-check-inline {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+  color: var(--ink); cursor: pointer;
+}
+.fb-file-settings { display: grid; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-muted); border: 1px solid var(--line); }
+.fb-file-presets { display: grid; gap: 6px; }
+.fb-ext-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-ext-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.fb-max-mb { max-width: 220px; }
+.fb-card-footer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.fb-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: 1; }
+.fb-condition-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-condition-controls select, .fb-condition-controls input {
+  min-height: 34px; padding: 5px 10px; border: 1px solid var(--edge); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); font-size: 13px;
+}
+.fb-palette {
+  display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed var(--edge); border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+.fb-palette-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+.fb-preview { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.scale-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.scale-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
 @keyframes show-control {
   from { opacity: 0; transform: translateY(5px) scale(.985); }
   to { opacity: 1; transform: none; }
