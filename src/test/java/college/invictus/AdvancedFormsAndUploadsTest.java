@@ -86,6 +86,273 @@ class AdvancedFormsAndUploadsTest {
   }
 
   @Test
+  void hackathonSupportsOrganiserFormBuilderPptPdfUploadsScreeningAndCustomRubric() throws Exception {
+    var organiser = browser();
+    var student = browser();
+    var outsider = browser();
+    var judge = browser();
+
+    signInStaff(organiser, "organiser");
+    signInStaff(judge, "judge");
+
+    // 1. Organiser visits & updates expanded Hackathon settings (/organiser/event)
+    String eventHtml = page(organiser, "/organiser/event");
+    assertThat(eventHtml).contains("Hackathon settings &amp; rules", "Open Form Studio");
+
+    // Rubric weights not summing to 100 must fail (422)
+    var badConfig = new LinkedHashMap<String, String>();
+    badConfig.put("title", "Invictus Pro");
+    badConfig.put("venue", "Innovation Arena");
+    badConfig.put("tracksText", "AI & Agents, FinTech");
+    badConfig.put("minTeamSize", "1");
+    badConfig.put("maxTeamSize", "5");
+    badConfig.put("screeningMode", "ORGANISER_REVIEW");
+    badConfig.put("deckPolicy", "REQUIRED");
+    badConfig.put("allowedDeckTypes", "pdf");
+    badConfig.put("maxDeckMb", "10");
+    badConfig.put("impactLabel", "Impact");
+    badConfig.put("impactWeight", "50");
+    badConfig.put("executionLabel", "Execution");
+    badConfig.put("executionWeight", "50");
+    badConfig.put("originalityLabel", "Originality");
+    badConfig.put("originalityWeight", "50");
+    assertThat(postForm(organiser, "/organiser/event/config", eventHtml, badConfig).statusCode()).isEqualTo(422);
+
+    // Valid config: 5-member teams, strict tracks, screening enabled, required PPTX/PDF deck, repo & video required, 50/30/20 rubric
+    var goodConfig = new LinkedHashMap<String, String>(badConfig);
+    goodConfig.put("description", "Build real campus solutions with a required pitch deck.");
+    goodConfig.put("requireRepoLink", "true");
+    goodConfig.put("requireVideoLink", "true");
+    goodConfig.put("allowResponseEdits", "true");
+    goodConfig.put("originalityWeight", "20");
+    goodConfig.put("executionWeight", "30");
+    var configRes = postFormMultiValues(organiser, "/organiser/event/config", eventHtml,
+        goodConfig, Map.of("allowedDeckTypes", List.of("pdf", "pptx")));
+    assertThat(seeOther(configRes)).isEqualTo("/organiser/event");
+
+    // 2. Organiser configures Form Studio (/organiser/forms): Registration, Team (Round 1 PPT/PDF), Submission
+    assertThat(page(organiser, "/organiser/forms?tab=registration")).contains("Participant Registration Form");
+    assertThat(page(organiser, "/organiser/forms?tab=team")).contains("Team &amp; Round 1 Intake Form");
+    assertThat(page(organiser, "/organiser/forms?tab=submission")).contains("Project Submission Form");
+
+    var regFields = List.of(
+        new Field("year", FieldType.DROPDOWN, "Academic Year", "", "", true,
+            List.of("1st Year", "2nd Year", "3rd Year", "Final Year"), false, null, null, null, null, null, null, null),
+        new Field("diet", FieldType.SINGLE_CHOICE, "Food preference", "", "", true,
+            List.of("Veg", "Non-Veg"), true, null, null, null, null, null, null, null),
+        new Field("allergy", FieldType.SHORT_TEXT, "Specify dietary note", "", "", true,
+            List.of(), false, null, 120, null, null, null, null,
+            new Condition("diet", ConditionOperator.EQUALS, "Veg")),
+        new Field("resume", FieldType.FILE_UPLOAD, "Resume (PDF)", "", "", false,
+            List.of(), false, null, null, null, null, new FileConfig(List.of("pdf"), 5), null, null)
+    );
+    assertThat(seeOther(postForm(organiser, "/organiser/forms/registration",
+        page(organiser, "/organiser/forms?tab=registration"),
+        Map.of("schemaJson", json.writeValueAsString(regFields))))).isEqualTo("/organiser/forms?tab=registration");
+
+    var teamFields = List.of(
+        new Field("abstract", FieldType.PARAGRAPH, "Idea Abstract", "", "", true,
+            List.of(), false, 10, 1000, null, null, null, null, null),
+        new Field("r1_deck", FieldType.FILE_UPLOAD, "Round 1 Pitch Deck", "", "", true,
+            List.of(), false, null, null, null, null, new FileConfig(List.of("pdf", "pptx"), 15), null, null),
+        new Field("need_hw", FieldType.SINGLE_CHOICE, "Need hardware kit?", "", "", true,
+            List.of("No", "Yes"), false, null, null, null, null, null, null, null),
+        new Field("hw_detail", FieldType.SHORT_TEXT, "Hardware items", "", "", true,
+            List.of(), false, null, 150, null, null, null, null,
+            new Condition("need_hw", ConditionOperator.EQUALS, "Yes"))
+    );
+    assertThat(seeOther(postForm(organiser, "/organiser/forms/team",
+        page(organiser, "/organiser/forms?tab=team"),
+        Map.of("schemaJson", json.writeValueAsString(teamFields))))).isEqualTo("/organiser/forms?tab=team");
+
+    var subFields = List.of(
+        new Field("deliverables", FieldType.CHECKBOXES, "Deliverables", "", "", true,
+            List.of("Prototype", "Pitch Deck", "Video"), false, null, null, null, null, null, null, null),
+        new Field("readiness", FieldType.LINEAR_SCALE, "Readiness", "", "", true,
+            List.of(), false, null, null, null, null, null, new ScaleConfig(1, 5, "Idea", "Ready"), null)
+    );
+    assertThat(seeOther(postForm(organiser, "/organiser/forms/submission",
+        page(organiser, "/organiser/forms?tab=submission"),
+        Map.of("schemaJson", json.writeValueAsString(subFields))))).isEqualTo("/organiser/forms?tab=submission");
+
+    // 3. Student registers with custom fields + 5-member team + PPTX Round 1 deck (and fake PDF is rejected!)
+    String regPage = page(student, "/register");
+    assertThat(regPage).contains("Academic Year", "Round 1 Pitch Deck", "4 teammates", "AI &amp; Agents");
+
+    byte[] validPdf = samplePdf("Invictus Pitch Deck");
+    byte[] validPptx = sampleZip("ppt/presentation.xml", "<p:presentation/>");
+    byte[] fakeHtmlAsPdf = "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8);
+
+    Map<String, String> regParams = new LinkedHashMap<>();
+    regParams.put("name", "Maya Verma");
+    regParams.put("email", "maya@invictus.test");
+    regParams.put("password", "strong-student-pass");
+    regParams.put("college", "Invictus Tech");
+    regParams.put("skills", "Spring Boot, React");
+    regParams.put("cf_year", "3rd Year");
+    regParams.put("cf_diet", "Non-Veg"); // Notice: cf_allergy is NOT sent because diet != Veg!
+    regParams.put("teammates", "4"); // 5 members total -> allowed because maxTeamSize=5!
+    regParams.put("teamName", "Apex Builders");
+    regParams.put("track", "AI & Agents");
+    regParams.put("cf_abstract", "Automated campus lab assistant with RAG and scheduling.");
+    regParams.put("cf_need_hw", "No"); // cf_hw_detail hidden & omitted!
+
+    // Fake HTML disguised as PDF must be rejected (422)
+    var badUpload = postMultipart(student, "/register", regPage, regParams,
+        List.of(
+            new MultipartFilePart("cf_resume", "evil.pdf", "application/pdf", fakeHtmlAsPdf),
+            new MultipartFilePart("cf_r1_deck", "pitch.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", validPptx)
+        ));
+    assertThat(badUpload.statusCode()).isEqualTo(422);
+
+    // Disallowed track must be rejected (422) because allowCustomTrack=false
+    var badTrackParams = new LinkedHashMap<>(regParams);
+    badTrackParams.put("track", "Random Unconfigured Track");
+    var badTrack = postMultipart(student, "/register", regPage, badTrackParams,
+        List.of(
+            new MultipartFilePart("cf_resume", "resume.pdf", "application/pdf", validPdf),
+            new MultipartFilePart("cf_r1_deck", "pitch.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", validPptx)
+        ));
+    assertThat(badTrack.statusCode()).isEqualTo(422);
+
+    // Valid multipart registration succeeds -> /participant
+    var okReg = postMultipart(student, "/register", regPage, regParams,
+        List.of(
+            new MultipartFilePart("cf_resume", "resume.pdf", "application/pdf", validPdf),
+            new MultipartFilePart("cf_r1_deck", "round1-deck.pptx",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation", validPptx)
+        ));
+    assertThat(seeOther(okReg)).isEqualTo("/participant");
+
+    // 4. Participant workspace shows PENDING_REVIEW status, registration answers, and Team Intake link
+    String participantHome = page(student, "/participant");
+    assertThat(participantHome).contains("Pending review", "My registration answers", "3rd Year", "resume.pdf", "Team intake &amp; deck");
+
+    long mayaId = directory.byEmail("maya@invictus.test").orElseThrow().id();
+    long apexTeamId = directory.member(mayaId).teamId();
+    assertThat(directory.team(apexTeamId).capacity()).isEqualTo(5);
+
+    String teamIntakePage = page(student, "/teams/" + apexTeamId + "/intake");
+    assertThat(teamIntakePage).contains("Apex Builders", "round1-deck.pptx", "Pending review");
+
+    // Extract Round 1 PPTX file token and check access boundaries
+    var tokenMatcher = Pattern.compile("/files/([a-f0-9]+)").matcher(teamIntakePage);
+    assertThat(tokenMatcher.find()).isTrue();
+    String r1DeckToken = tokenMatcher.group(1);
+
+    // Outsider / guest cannot download team's Round 1 PPTX -> 403
+    assertThat(get(outsider, "/files/" + r1DeckToken).statusCode()).isEqualTo(403);
+    // Organiser and Judge CAN download it and receive exact bytes
+    var orgDeckRes = getBytes(organiser, "/files/" + r1DeckToken);
+    assertThat(orgDeckRes.statusCode()).isEqualTo(200);
+    assertThat(orgDeckRes.body()).isEqualTo(validPptx);
+    assertThat(get(judge, "/files/" + r1DeckToken).statusCode()).isEqualTo(200);
+
+    // 5. Organiser screens participant & team; check-in blocked until APPROVED
+    String mayaPass = directory.member(mayaId).pass();
+    assertThat(postForm(organiser, "/organiser/check-in", page(organiser, "/organiser"),
+        Map.of("code", mayaPass)).statusCode()).isEqualTo(422);
+
+    String responsesParticipants = page(organiser, "/organiser/responses?tab=participants");
+    assertThat(responsesParticipants).contains("Maya Verma", "3rd Year", "resume.pdf", "Registration Summary");
+    assertThat(seeOther(postForm(organiser, "/organiser/responses/participants/" + mayaId + "/screen",
+        responsesParticipants, Map.of("status", "APPROVED", "note", "Strong profile"))))
+        .isEqualTo("/organiser/responses?tab=participants");
+
+    String responsesTeams = page(organiser, "/organiser/responses?tab=teams");
+    assertThat(responsesTeams).contains("Apex Builders", "round1-deck.pptx");
+    assertThat(seeOther(postForm(organiser, "/organiser/responses/teams/" + apexTeamId + "/screen",
+        responsesTeams, Map.of("status", "APPROVED", "note", "Shortlisted for finals"))))
+        .isEqualTo("/organiser/responses?tab=teams");
+
+    // Now check-in succeeds
+    assertThat(seeOther(postForm(organiser, "/organiser/check-in", page(organiser, "/organiser"),
+        Map.of("code", mayaPass)))).isEqualTo("/organiser");
+
+    // 6. Project submission with required PDF deck, repo link, video link, tech stack, and custom fields
+    String subPage = page(student, "/submission");
+    assertThat(subPage).contains("Presentation deck / report", "Repository URL", "Demo Video URL", "Deliverables");
+
+    // Missing required deck -> 422
+    var missingDeck = postMultipart(student, "/submission", subPage, Map.of(
+        "expected", "0",
+        "title", "Lab Copilot",
+        "pitch", "AI campus assistant",
+        "link", "https://example.org/lab-copilot",
+        "repoLink", "https://github.com/apex/lab-copilot",
+        "videoLink", "https://youtu.be/demo123",
+        "techStack", "Java, Spring Boot, React",
+        "cf_deliverables", "Prototype",
+        "cf_readiness", "4"
+    ), List.of());
+    assertThat(missingDeck.statusCode()).isEqualTo(422);
+
+    // Valid submission with PDF deck -> 303
+    var subRes1 = postMultipart(student, "/submission", subPage, Map.of(
+        "expected", "0",
+        "title", "Lab Copilot",
+        "pitch", "AI campus assistant",
+        "link", "https://example.org/lab-copilot",
+        "repoLink", "https://github.com/apex/lab-copilot",
+        "videoLink", "https://youtu.be/demo123",
+        "techStack", "Java, Spring Boot, React",
+        "cf_deliverables", "Prototype",
+        "cf_readiness", "4"
+    ), List.of(new MultipartFilePart("deckFile", "final-deck.pdf", "application/pdf", validPdf)));
+    assertThat(seeOther(subRes1)).isEqualTo("/submission");
+
+    subPage = page(student, "/submission");
+    assertThat(subPage).contains("final-deck.pdf", "Preview PDF", "Spring Boot");
+    var latestProject = projects.history(apexTeamId).getFirst();
+    assertThat(latestProject.hasDeck()).isTrue();
+    String subDeckToken = latestProject.deckFileToken();
+
+    // Revision 2 preserving keepDeckToken keeps the same PDF deck
+    var subRes2 = postMultipart(student, "/submission", subPage, Map.of(
+        "expected", "1",
+        "title", "Lab Copilot v2",
+        "pitch", "Updated pitch with benchmark metrics",
+        "link", "https://example.org/lab-copilot-v2",
+        "repoLink", "https://github.com/apex/lab-copilot",
+        "videoLink", "https://youtu.be/demo123",
+        "techStack", "Java 21, React",
+        "keepDeckToken", subDeckToken,
+        "cf_deliverables", "Pitch Deck",
+        "cf_readiness", "5"
+    ), List.of());
+    assertThat(seeOther(subRes2)).isEqualTo("/submission");
+    var rev2 = projects.history(apexTeamId).getFirst();
+    assertThat(rev2.revision()).isEqualTo(2);
+    assertThat(rev2.deckFileToken()).isEqualTo(subDeckToken);
+
+    // Judge sees deck, repo, video, Round 1 intake, custom submission answers, and custom 50/30/20 weights
+    String reviewHtml = page(judge, "/judge/project/" + rev2.id());
+    assertThat(reviewHtml).contains("final-deck.pdf", "round1-deck.pptx", "50%", "30%", "20%", "https://github.com/apex/lab-copilot");
+    assertThat(seeOther(postForm(judge, "/judge/project/" + rev2.id(), reviewHtml,
+        Map.of("impact", "10", "execution", "8", "originality", "5", "feedback", "Excellent deck and prototype."))))
+        .isEqualTo("/judge");
+    // 10*0.5*10 + 8*0.3*10 + 5*0.2*10 = 50 + 24 + 10 = 84.00
+    assertThat(page(judge, "/leaderboard")).contains("84.00");
+
+    // 7. Organiser CSV & ZIP exports contain custom answers and PPTX/PDF binaries
+    assertThat(page(organiser, "/organiser/responses/participants.csv"))
+        .contains("Academic Year", "3rd Year", "resume.pdf");
+    assertThat(page(organiser, "/organiser/responses/teams.csv"))
+        .contains("Round 1 Pitch Deck", "round1-deck.pptx", "Shortlisted for finals");
+
+    var zipRes = getBytes(organiser, "/organiser/responses/files.zip");
+    assertThat(zipRes.statusCode()).isEqualTo(200);
+    List<String> zipNames = new ArrayList<>();
+    try (var zip = new ZipInputStream(new ByteArrayInputStream(zipRes.body()))) {
+      ZipEntry e;
+      while ((e = zip.getNextEntry()) != null) zipNames.add(e.getName());
+    }
+    assertThat(zipNames).anyMatch(n -> n.contains("resume.pdf"))
+        .anyMatch(n -> n.contains("round1-deck.pptx"))
+        .anyMatch(n -> n.contains("final-deck.pdf"));
+  }
+
+  @Test
   void campusActivitySupportsTeamModeGoogleFormsPptPdfWaitlistApprovalAndExports() throws Exception {
     var organiser = browser();
     var leader1 = browser();

@@ -4,7 +4,10 @@
     <div class="hero-copy">
       <span class="hero-phase" th:classappend="${open ? 'phase-live' : ''}" th:text="${event.published != null ? 'Results published' : (open ? 'Build sprint live' : 'Judging in progress')}"></span>
       <h1 th:text="${event.title}"></h1>
-      <p class="hero-lead" th:text="${open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore team projects and follow the final standings.'}"></p>
+      <p class="hero-lead" th:text="${!config.description.isEmpty() ? config.description : (open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore team projects and follow the final standings.')}"></p>
+      <div class="chip-row" th:if="${!config.tracks.isEmpty()}">
+        <span class="pill pill-accent" th:each="t : ${config.tracks}" th:text="${t}"></span>
+      </div>
       <div class="hero-actions">
         <a th:if="${viewer == null and open}" class="hero-action" href="/register">Register for this hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
         <a th:if="${viewer != null}" class="hero-action" th:href="${hasTeam and open ? '/submission' : viewer.deskPath()}"><span th:text="${hasTeam and open ? 'Team submission' : viewer.deskLabel()}"></span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
@@ -41,7 +44,12 @@
         </div>
         <div class="hero-detail">
           <dt><svg th:replace="~{fragments :: icon('trophy')}"></svg> Judging rubric</dt>
-          <dd>40% Impact · 40% Execution · 20% Originality</dd>
+          <dd th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}"
+              th:text="|${imp.weight}% ${imp.label} · ${exe.weight}% ${exe.label} · ${ori.weight}% ${ori.label}|"></dd>
+        </div>
+        <div class="hero-detail">
+          <dt><svg th:replace="~{fragments :: icon('teams')}"></svg> Team size &amp; deck</dt>
+          <dd th:text="|${config.minTeamSize}–${config.maxTeamSize} members · Deck: ${config.deckPolicy.label()}|"></dd>
         </div>
       </dl>
     </section>
@@ -50,7 +58,7 @@
 </section>
 <div th:replace="~{fragments :: eventCounts}"></div>
 <div class="columns">
-  <section class="panel"><div class="panel-head"><h2>Event schedule</h2><a href="/schedule">Full schedule <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><div th:replace="~{fragments :: timeline}"></div></section>
+  <section class="panel"><div class="panel-head"><h2>Event schedule</h2><a href="/schedule">Full schedule <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><div th:replace="~{fragments :: timeline}"></div><ul class="stack section-space" th:if="${!scheduleItems.isEmpty()}"><li class="card" th:each="item, iter : ${scheduleItems}" th:if="${iter.index < 3}"><div class="actions"><span class="pill" th:text="|${time.format(item.startsAt, 'dd MMM · HH:mm')} IST|"></span><span class="pill pill-accent" th:text="${item.kind}"></span></div><strong th:text="${item.title}"></strong><span class="muted" th:if="${!item.location.isEmpty()}" th:text="| · ${item.location}|"></span></li></ul></section>
   <section class="panel"><div class="panel-head"><h2>Announcements</h2><a href="/announcements">View all <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><th:block th:replace="~{fragments :: notices}"></th:block></section>
 </div>
 </th:block>

@@ -3,9 +3,10 @@
     <div class="hero-inner">
       <div class="hero-copy">
         <h1>Invictus <span>Event Manager</span></h1>
-        <p class="hero-lead">Find college events, register for activities, and manage hackathons from registration to results.</p>
+        <p class="hero-lead">Build dynamic event registration forms, collect PPT/PDF decks, manage team sprints and publish verifiable certificates.</p>
         <div class="hero-actions">
           <a class="hero-action" href="/events">Browse campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+          <a class="hero-ghost" href="/hackathon" th:text="${hackathon.title}"></a>
           <a th:if="${viewer == null}" class="hero-ghost" href="/login">Sign in</a>
           <a th:if="${viewer != null}" class="hero-ghost" th:href="${viewer.deskPath()}" th:text="${viewer.deskLabel()}"></a>
         </div>
@@ -13,8 +14,42 @@
       <div class="home-mark"><div th:replace="~{fragments :: glassReveal('hero')}"></div></div>
     </div>
   </section>
+
+  <div th:replace="~{fragments :: eventCounts}"></div>
+
   <section class="panel section-space">
-    <div class="panel-head"><h2 th:text="${hackathon.title}"></h2><a href="/hackathon">Open hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
-    <p>Find your team, check the submission deadline, and follow judging and results.</p>
+    <div class="panel-head">
+      <div>
+        <h2 th:text="${hackathon.title}"></h2>
+        <small th:text="|Deadline: ${time.format(hackathon.deadline, 'dd MMM yyyy · HH:mm')} IST · Teams ${config.minTeamSize}–${config.maxTeamSize}|"></small>
+      </div>
+      <a href="/hackathon">Open hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </div>
+    <p th:text="${!config.description.isEmpty() ? config.description : 'Find your team, submit your PPT/PDF pitch deck and prototype before the cutoff, and follow live judging.'}"></p>
+    <div class="chip-row" th:if="${!config.tracks.isEmpty()}">
+      <span class="pill pill-accent" th:each="t : ${config.tracks}" th:text="${t}"></span>
+    </div>
   </section>
+
+  <div class="section-head section-space">
+    <h2>Published campus events</h2>
+    <a class="textlink" href="/events">View all campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+  </div>
+  <section class="panel" th:if="${campusEvents.isEmpty()}">
+    <p class="muted">No published campus events yet. Organisers can create festivals, workshops, and competitions from Manage campus events.</p>
+  </section>
+  <div class="grid" th:unless="${campusEvents.isEmpty()}">
+    <article class="card card-hover campus-card" th:each="ev : ${campusEvents}">
+      <span class="pill pill-accent" th:text="${ev.details.category}"></span>
+      <h3 th:text="${ev.details.title}"></h3>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+        <span th:text="|${time.formatMillis(ev.details.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></span>
+      </p>
+      <p class="campus-meta">
+        <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${ev.details.venue}"></span>
+      </p>
+      <a class="textlink" th:href="@{/events/{slug}(slug=${ev.slug})}">Open event &amp; register <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    </article>
+  </div>
 </th:block>

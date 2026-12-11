@@ -59,14 +59,22 @@ function setupScorePreview() {
   if (!form) return;
 
   const scores = ["impact", "execution", "originality"].map(name => form.elements[name]);
+  const weights = [
+    Number(form.dataset.weightImpact || 40),
+    Number(form.dataset.weightExecution || 40),
+    Number(form.dataset.weightOriginality || 20),
+  ];
   const output = form.querySelector("output");
   const progress = document.querySelector("#score-progress");
 
   function update() {
     const complete = scores.every(input => input.value !== "" && input.validity.valid);
     const [impact, execution, originality] = scores.map(input => input.valueAsNumber);
-    const total = complete ? 4 * impact + 4 * execution + 2 * originality : 0;
-    output.textContent = complete ? "Weighted score · " + total + " / 100" : "";
+    const total = complete
+      ? (weights[0] * impact + weights[1] * execution + weights[2] * originality) / 10
+      : 0;
+    const rounded = Number.isInteger(total) ? String(total) : total.toFixed(1);
+    output.textContent = complete ? "Weighted score · " + rounded + " / 100" : "";
     if (progress) progress.value = total;
   }
 

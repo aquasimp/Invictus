@@ -6,14 +6,29 @@
   <section class="panel" th:unless="${member.hackathonMember}">
     <h2 th:text="${event.title}"></h2>
     <p th:text="${open ? 'Join the hackathon to get a check-in pass and find teammates.' : 'Hackathon registration has closed.'}"></p>
-    <form th:if="${open}" class="form" method="post" action="/participant/hackathon">
+    <form th:if="${open}" class="form" method="post" action="/participant/hackathon" enctype="multipart/form-data">
       <input th:replace="~{fragments :: token}">
+      <th:block th:if="${config != null and !config.registrationForm.isEmpty()}">
+        <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, null)}"></div>
+      </th:block>
       <fieldset th:replace="~{fragments :: teamRegistration}"></fieldset>
       <button>Join the hackathon</button>
     </form>
   </section>
   <div class="columns section-space" th:if="${member.hackathonMember}">
   <div class="stack">
+    <section class="panel" th:if="${intake != null and (config.screeningEnabled() or intake.status != 'APPROVED' or !intake.note.isEmpty())}">
+      <div class="panel-head">
+        <h2>Registration status</h2>
+        <span th:replace="~{fragments :: screeningBadge(${intake.status})}"></span>
+      </div>
+      <p th:if="${intake.status == 'PENDING_REVIEW'}">Your registration is awaiting organiser screening.</p>
+      <p th:if="${intake.status == 'APPROVED'}">You are shortlisted / approved for this event.</p>
+      <p th:if="${intake.status == 'WAITLISTED'}">Your registration is currently waitlisted.</p>
+      <p th:if="${intake.status == 'REJECTED'}">Your registration was not shortlisted.</p>
+      <p class="alert-box warn-box" th:if="${!intake.note.isEmpty()}" th:text="${intake.note}"></p>
+    </section>
+
     <section class="panel">
       <div class="panel-head">
         <h2>My team</h2>
@@ -29,8 +44,23 @@
         <a class="btn secondary" th:if="${member.teamId == null}" href="/teams">Open team directory</a>
         <a class="btn secondary" th:if="${member.teamId != null}"
            th:href="@{/teams/{id}(id=${member.teamId})}">Open team folder</a>
+        <a class="btn secondary" th:if="${member.teamId != null}"
+           th:href="@{/teams/{id}/intake(id=${member.teamId})}">Team intake &amp; deck</a>
         <a class="btn" th:if="${member.team != null}" href="/submission">Team submission <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
       </div>
+    </section>
+
+    <section class="panel" th:if="${!config.registrationForm.isEmpty()}">
+      <div class="panel-head"><h2>My registration answers</h2></div>
+      <dl th:replace="~{fragments :: answerDetails(${config.registrationForm}, ${regAnswers})}"></dl>
+      <details th:if="${open and config.allowResponseEdits}" class="section-space">
+        <summary style="color: var(--action);">Edit answers / replace uploaded files</summary>
+        <form class="form section-space" method="post" action="/participant/hackathon/edit" enctype="multipart/form-data">
+          <input th:replace="~{fragments :: token}">
+          <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, ${regAnswers})}"></div>
+          <button>Save registration responses</button>
+        </form>
+      </details>
     </section>
 
     <section class="panel">

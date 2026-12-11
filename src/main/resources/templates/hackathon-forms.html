@@ -1,0 +1,69 @@
+<th:block th:fragment="content">
+  <div class="actions">
+    <a class="btn secondary btn-sm" href="/organiser/event">Hackathon settings</a>
+    <a class="btn secondary btn-sm" href="/organiser/responses">View submitted responses &amp; files</a>
+  </div>
+
+  <input type="hidden" id="presets-json-store" th:value="${presetsJson}">
+
+  <div class="tab-bar section-space" role="tablist" aria-label="Hackathon forms">
+    <a class="tab-link" th:classappend="${activeTab == 'registration' ? 'is-active' : ''}"
+       href="/organiser/forms?tab=registration">1. Participant Registration Form (<span th:text="${config.registrationForm.size()}"></span>)</a>
+    <a class="tab-link" th:classappend="${activeTab == 'team' ? 'is-active' : ''}"
+       href="/organiser/forms?tab=team">2. Team &amp; Round 1 Intake Form (<span th:text="${config.teamForm.size()}"></span>)</a>
+    <a class="tab-link" th:classappend="${activeTab == 'submission' ? 'is-active' : ''}"
+       href="/organiser/forms?tab=submission">3. Project Submission Form (<span th:text="${config.submissionForm.size()}"></span>)</a>
+  </div>
+
+  <section class="panel" th:if="${published}">
+    <p>Results are published and forms are locked.</p>
+  </section>
+
+  <section class="panel" th:if="${!published and activeTab == 'registration'}">
+    <div class="panel-head">
+      <div>
+        <h2>Participant Registration Form</h2>
+        <small>Shown when students register for the hackathon on /register or My workspace.</small>
+      </div>
+    </div>
+    <form class="form" method="post" action="/organiser/forms/registration">
+      <input th:replace="~{fragments :: token}">
+      <input type="hidden" id="reg-schema-input" name="schemaJson" th:value="${regSchemaJson}">
+      <div data-form-builder data-schema-input="#reg-schema-input"
+           data-presets-input="#presets-json-store" data-default-preset="hackathon_registration"></div>
+      <button>Save registration form</button>
+    </form>
+  </section>
+
+  <section class="panel" th:if="${!published and activeTab == 'team'}">
+    <div class="panel-head">
+      <div>
+        <h2>Team &amp; Round 1 Intake Form</h2>
+        <small>Shown when creating a team and editable in the team&apos;s Intake &amp; Round 1 Deck page (ideal for PPT/PDF screening).</small>
+      </div>
+    </div>
+    <form class="form" method="post" action="/organiser/forms/team">
+      <input th:replace="~{fragments :: token}">
+      <input type="hidden" id="team-schema-input" name="schemaJson" th:value="${teamSchemaJson}">
+      <div data-form-builder data-schema-input="#team-schema-input"
+           data-presets-input="#presets-json-store" data-default-preset="hackathon_team"></div>
+      <button>Save team intake form</button>
+    </form>
+  </section>
+
+  <section class="panel" th:if="${!published and activeTab == 'submission'}">
+    <div class="panel-head">
+      <div>
+        <h2>Project Submission Form</h2>
+        <small>Shown on /submission alongside Project Title, Pitch, URL, Pitch Deck (PPT/PDF), Repo, Video, and Tech Stack.</small>
+      </div>
+    </div>
+    <form class="form" method="post" action="/organiser/forms/submission">
+      <input th:replace="~{fragments :: token}">
+      <input type="hidden" id="sub-schema-input" name="schemaJson" th:value="${subSchemaJson}">
+      <div data-form-builder data-schema-input="#sub-schema-input"
+           data-presets-input="#presets-json-store" data-default-preset="hackathon_submission"></div>
+      <button>Save submission form</button>
+    </form>
+  </section>
+</th:block>

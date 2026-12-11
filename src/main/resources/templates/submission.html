@@ -8,14 +8,68 @@
       <span>Submission deadline</span>
       <strong th:text="|${time.format(event.deadline,'dd MMM yyyy, HH:mm:ss')} IST|"></strong>
     </div>
-    <th:block th:if="${open}">
+    <p class="alert-box warn-box section-space"
+       th:if="${teamIntake != null and config.screeningEnabled() and teamIntake.status != 'APPROVED'}">
+      <span th:text="${teamIntake.status == 'REJECTED' ? 'Your team was not shortlisted for final submission.' : 'Team screening is currently ' + teamIntake.status + '. Check Team intake for details.'}"></span>
+    </p>
+    <th:block th:if="${open and (teamIntake == null or !config.screeningEnabled() or teamIntake.status != 'REJECTED')}">
       <p class="section-space">Your first receipt fixes the team roster. Each new revision supersedes prior reviews and receives a fresh judge pass.</p>
-      <form class="form" method="post" action="/submission">
+      <form class="form" method="post" action="/submission" enctype="multipart/form-data">
         <input th:replace="~{fragments :: token}">
         <input type="hidden" name="expected" th:value="${latest?.revision ?: 0}">
         <label class="field">Project title<input name="title" required maxlength="100" th:value="${latest?.title}" placeholder="Give your project a concise title"></label>
         <label class="field">Project pitch<textarea name="pitch" required maxlength="1000" th:text="${latest?.pitch}" placeholder="Describe the problem, how your prototype works, and what you built during the sprint."></textarea></label>
         <label class="field">Project URL (HTTPS)<input name="link" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Enter a full HTTPS project URL." required type="url" maxlength="600" th:value="${latest?.link}" placeholder="https://github.com/your-team/project"></label>
+
+        <div class="form-row">
+          <label class="field">
+            <span th:text="${config.requireRepoLink ? 'Repository URL (HTTPS, required)' : 'Repository URL (HTTPS, optional)'}"></span>
+            <input name="repoLink" type="url" maxlength="600" pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
+                   title="Enter a full HTTPS repository URL."
+                   th:required="${config.requireRepoLink}"
+                   th:value="${latest?.repoLink}" placeholder="https://github.com/team/repo">
+          </label>
+          <label class="field">
+            <span th:text="${config.requireVideoLink ? 'Demo Video URL (HTTPS, required)' : 'Demo Video URL (HTTPS, optional)'}"></span>
+            <input name="videoLink" type="url" maxlength="600" pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
+                   title="Enter a full HTTPS video URL."
+                   th:required="${config.requireVideoLink}"
+                   th:value="${latest?.videoLink}" placeholder="https://youtu.be/...">
+          </label>
+        </div>
+
+        <label class="field">Tech stack / tags (comma-separated, optional)
+          <input name="techStack" maxlength="240" th:value="${latest?.techStack}" placeholder="e.g. Java, Spring Boot, React, PostgreSQL">
+        </label>
+
+        <div class="field" th:if="${config.deckPolicy.name() != 'DISABLED'}">
+          <span class="dynamic-label">
+            <span>Presentation deck / report (PPT / PDF)</span>
+            <span class="req-mark" th:if="${config.deckPolicy.name() == 'REQUIRED'}"> *</span>
+          </span>
+          <div class="file-dropzone" data-file-dropzone
+               th:attr="data-max-mb=${config.maxDeckMb},data-allowed-ext=${#strings.listJoin(config.allowedDeckTypes, ',')}">
+            <div class="kept-file-row" th:if="${latest != null and latest.hasDeck()}" data-kept-file>
+              <input type="hidden" name="keepDeckToken" th:value="${latest.deckFileToken}" data-keep-token>
+              <span>
+                Current deck: <a class="textlink" th:href="|/files/${latest.deckFileToken}|"
+                                 th:text="|${latest.deckFileName} (${latest.deckSizeLabel()})|"></a>
+              </span>
+              <button type="button" class="secondary btn-sm" data-clear-kept-file>Remove</button>
+            </div>
+            <input name="deckFile" type="file"
+                   th:accept="${config.deckFileConfig().acceptAttribute()}"
+                   th:required="${config.deckPolicy.name() == 'REQUIRED' and (latest == null or !latest.hasDeck())}">
+            <small th:text="|Allowed: ${config.deckFileConfig().summaryLabel()}|"></small>
+            <span class="file-status" data-file-status role="status"></span>
+          </div>
+        </div>
+
+        <th:block th:if="${!config.submissionForm.isEmpty()}">
+          <p class="overline">Additional Organiser Questions</p>
+          <div th:replace="~{fragments :: dynamicFields(${config.submissionForm}, ${latestAnswers})}"></div>
+        </th:block>
+
         <button>Submit revision</button>
       </form>
     </th:block>
@@ -29,17 +83,30 @@
         <span class="pill" th:text="|${history.size()} revisions|"></span>
       </div>
       <p th:if="${history.isEmpty()}">Your first submission creates a timestamped receipt.</p>
-      <article class="notice" th:each="p, iter : ${history}">
+      <article class="notice" th:each="p, iter : ${history}" th:with="revAns=${historyAnswers.get(p.id)}">
         <div class="notice-meta">
           <span class="pill pill-mono" th:classappend="${iter.first ? 'pill-accent' : ''}" th:text="${p.receipt()}"></span>
           <span class="pill pill-good" th:if="${iter.first}">Latest</span>
         </div>
         <h3 th:text="${p.title}"></h3>
-        <p class="prose" th:text="${p.pitch}"></p>
+        <div class="chip-row" th:if="${!p.techList().isEmpty()}">
+          <span class="chip" th:each="tag : ${p.techList()}" th:text="${tag}"></span>
+        </div>
+        <p class="prose section-space" th:text="${p.pitch}"></p>
         <div class="actions section-space">
-          <a class="textlink" th:href="${p.link}" rel="noreferrer">Submitted link <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <a class="textlink" target="_blank" rel="noreferrer" th:href="${p.link}">Submitted link <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <a class="textlink" th:if="${!p.repoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${p.repoLink}">Repo <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <a class="textlink" th:if="${!p.videoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${p.videoLink}">Demo video <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <a class="btn secondary btn-sm" th:if="${p.hasDeck()}" th:href="|/files/${p.deckFileToken}|">
+            <svg th:replace="~{fragments :: icon('download')}"></svg>
+            <span th:text="|${p.deckFileName} (${p.deckSizeLabel()})|"></span>
+          </a>
+          <a class="textlink" th:if="${p.hasDeck() and p.deckFileName != null and #strings.endsWith(#strings.toLowerCase(p.deckFileName), '.pdf')}"
+             target="_blank" rel="noreferrer" th:href="|/files/${p.deckFileToken}?inline=1|">Preview PDF</a>
           <small th:text="|${p.author} · ${time.format(p.received,'dd MMM yyyy, HH:mm:ss.SSS')} IST|"></small>
         </div>
+        <dl th:if="${!config.submissionForm.isEmpty() and revAns != null and !revAns.isEmpty()}"
+            th:replace="~{fragments :: answerDetails(${config.submissionForm}, ${revAns})}"></dl>
       </article>
     </section>
 

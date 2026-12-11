@@ -55,5 +55,32 @@ public class SeedData implements CommandLineRunner {
       db.update("insert into event_state(id,opens_at,deadline) values(1,?,?)",
           now, now + Duration.ofDays(7).toMillis());
     }
+    migrateLegacyTeamCapacityConstraint();
+  }
+
+  private void migrateLegacyTeamCapacityConstraint() {
+    try {
+      var legacy = db.queryForList("""
+          select tc.constraint_name
+          from information_schema.table_constraints tc
+          join information_schema.check_constraints cc
+            on tc.constraint_name = cc.constraint_name
+           and tc.constraint_schema = cc.constraint_schema
+          where upper(tc.table_name) = 'TEAM'
+            and tc.constraint_type = 'CHECK'
+            and lower(cc.check_clause) like '%capacity%'
+            and lower(cc.check_clause) like '%between 2 and 4%'
+          """, String.class);
+      for (String name : legacy) {
+        if (name.matches("[A-Za-z0-9_]+")) {
+          db.execute("alter table team drop constraint if exists " + name);
+        }
+      }
+      if (!legacy.isEmpty()) {
+        db.execute("alter table team add constraint team_capacity_range check (capacity between 1 and 10)");
+      }
+    } catch (RuntimeException ignored) {
+      // Non-H2 or already migrated databases are left untouched.
+    }
   }
 }

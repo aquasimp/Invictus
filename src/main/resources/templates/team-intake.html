@@ -1,0 +1,110 @@
+<th:block th:fragment="content">
+  <div class="actions">
+    <a class="textlink" th:href="@{/teams/{id}(id=${team.id})}">Back to team folder</a>
+  </div>
+
+  <div class="columns section-space">
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Team &amp; Round 1 Intake</h2>
+          <span th:replace="~{fragments :: screeningBadge(${team.status})}"></span>
+        </div>
+        <dl class="answer-dl">
+          <div><dt>Team</dt><dd th:text="${team.name}"></dd></div>
+          <div><dt>Track</dt><dd th:text="${team.track}"></dd></div>
+          <div><dt>Members</dt><dd th:text="|${team.members} of ${team.capacity} places filled|"></dd></div>
+          <div th:if="${!team.booth.isEmpty()}"><dt>Assigned Booth / Table</dt><dd th:text="${team.booth}"></dd></div>
+          <div th:if="${!team.demoSlot.isEmpty()}"><dt>Demo Time Slot</dt><dd th:text="${team.demoSlot}"></dd></div>
+          <div th:if="${!team.awardTitle.isEmpty()}"><dt>Award / Recognition</dt><dd th:text="${team.awardTitle}"></dd></div>
+          <div th:if="${!team.mentorNotes.isEmpty()}"><dt>Mentor / Desk Notes</dt><dd class="prose" th:text="${team.mentorNotes}"></dd></div>
+          <div th:if="${!team.note.isEmpty()}"><dt>Organiser screening note</dt><dd class="prose" th:text="${team.note}"></dd></div>
+        </dl>
+
+        <div class="section-space" th:if="${!config.teamForm.isEmpty() and !answers.isEmpty()}">
+          <h3>Submitted intake responses</h3>
+          <dl th:replace="~{fragments :: answerDetails(${config.teamForm}, ${answers})}"></dl>
+        </div>
+        <p class="muted section-space" th:if="${!config.teamForm.isEmpty() and answers.isEmpty()}">
+          No Round 1 intake answers or PPT/PDF uploaded yet.
+        </p>
+        <p class="muted section-space" th:if="${config.teamForm.isEmpty()}">
+          No custom Round 1 intake questions are configured by the organiser yet.
+        </p>
+      </section>
+
+      <section class="panel" th:if="${isMember or isStaff}">
+        <div class="panel-head">
+          <h2>Team join access</h2>
+          <span class="pill" th:classappend="${team.isInviteOnly() ? 'pill-accent' : 'pill-good'}"
+                th:text="${team.isInviteOnly() ? 'Invite-only' : 'Open to directory'}"></span>
+        </div>
+        <p th:if="${team.isInviteOnly()}">Share invite code <strong class="mono" th:text="${team.inviteCode}"></strong> with teammates joining this folder.</p>
+        <p th:unless="${team.isInviteOnly()}">Any solo hackathon participant can join while places remain open.</p>
+        <form th:if="${isMember and open and !team.submitted}" class="form section-space" method="post"
+              th:action="@{/teams/{id}/invite(id=${team.id})}">
+          <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="enable" th:value="${!team.isInviteOnly()}">
+          <button class="secondary btn-sm" th:text="${team.isInviteOnly() ? 'Switch to open joining' : 'Enable invite-only code'}"></button>
+        </form>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" th:if="${canEdit}">
+        <div class="panel-head"><h2>Update team intake &amp; deck</h2></div>
+        <form class="form" method="post" th:action="@{/teams/{id}/intake(id=${team.id})}" enctype="multipart/form-data">
+          <input th:replace="~{fragments :: token}">
+          <div class="form-row" th:unless="${team.submitted}">
+            <label class="field">Team name<input name="name" required maxlength="60" th:value="${team.name}"></label>
+            <th:block th:replace="~{fragments :: trackField('track', ${team.track}, ${config})}"></th:block>
+          </div>
+          <label class="field" th:unless="${team.submitted}">Skills wanted
+            <input name="wanted" maxlength="180" th:value="${team.wanted}" placeholder="e.g. Frontend, ML, Pitching">
+          </label>
+          <th:block th:if="${!config.teamForm.isEmpty()}">
+            <div th:replace="~{fragments :: dynamicFields(${config.teamForm}, ${answers})}"></div>
+          </th:block>
+          <button>Save team intake</button>
+        </form>
+      </section>
+
+      <section class="panel" th:if="${isOrganiser}">
+        <div class="panel-head"><h2>Organiser screening decision</h2></div>
+        <form class="form" method="post" th:action="@{/organiser/responses/teams/{id}/screen(id=${team.id})}">
+          <input th:replace="~{fragments :: token}">
+          <label class="field">Screening status
+            <select name="status">
+              <option value="APPROVED" th:selected="${team.status == 'APPROVED'}">Shortlisted / Approved</option>
+              <option value="PENDING_REVIEW" th:selected="${team.status == 'PENDING_REVIEW'}">Pending review</option>
+              <option value="WAITLISTED" th:selected="${team.status == 'WAITLISTED'}">Waitlisted</option>
+              <option value="REJECTED" th:selected="${team.status == 'REJECTED'}">Not selected / Rejected</option>
+            </select>
+          </label>
+          <label class="field">Feedback note for team (optional)
+            <textarea name="note" maxlength="400" rows="3" th:text="${team.note}" placeholder="Share review comments or next-round instructions."></textarea>
+          </label>
+          <button>Save screening status</button>
+        </form>
+      </section>
+
+      <section class="panel" th:if="${isOrganiser}">
+        <div class="panel-head"><h2>Booth, demo slot &amp; special award</h2></div>
+        <form class="form" method="post" th:action="@{/teams/{id}/logistics(id=${team.id})}">
+          <input th:replace="~{fragments :: token}">
+          <div class="form-row">
+            <label class="field">Booth / Table<input name="booth" maxlength="60" th:value="${team.booth}" placeholder="e.g. Hall A · Table 12"></label>
+            <label class="field">Demo slot<input name="demoSlot" maxlength="60" th:value="${team.demoSlot}" placeholder="e.g. 15:20 IST · Panel B"></label>
+          </div>
+          <label class="field">Special award / track prize (optional)
+            <input name="awardTitle" maxlength="100" th:value="${team.awardTitle}" placeholder="e.g. Best FinTech Solution">
+          </label>
+          <label class="field">Mentor / desk notes (optional)
+            <textarea name="mentorNotes" maxlength="500" rows="2" th:text="${team.mentorNotes}" placeholder="Mentor check-in feedback or AV notes"></textarea>
+          </label>
+          <button class="secondary">Save logistics &amp; award</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</th:block>

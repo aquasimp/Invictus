@@ -5,30 +5,54 @@
       <a class="textlink" href="/judge">Back to judge queue</a>
     </div>
     <h2 th:text="${project.title}"></h2>
+    <div class="chip-row" th:if="${!project.track.isEmpty() or !project.techList().isEmpty()}">
+      <span class="pill pill-accent" th:if="${!project.track.isEmpty()}" th:text="${project.track}"></span>
+      <span class="chip" th:each="tag : ${project.techList()}" th:text="${tag}"></span>
+    </div>
     <p class="prose section-space" th:text="${project.pitch}"></p>
     <div class="actions section-space">
-      <a class="btn secondary btn-sm" rel="noreferrer" th:href="${project.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      <a class="btn secondary btn-sm" target="_blank" rel="noreferrer" th:href="${project.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      <a class="btn secondary btn-sm" th:if="${!project.repoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${project.repoLink}">Repository <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      <a class="btn secondary btn-sm" th:if="${!project.videoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${project.videoLink}">Demo video <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+      <a class="btn btn-sm" th:if="${project.hasDeck()}" th:href="|/files/${project.deckFileToken}|">
+        <svg th:replace="~{fragments :: icon('download')}"></svg>
+        <span th:text="|Download deck (${project.deckFileName})|"></span>
+      </a>
+      <a class="textlink" th:if="${project.hasDeck() and project.deckFileName != null and #strings.endsWith(#strings.toLowerCase(project.deckFileName), '.pdf')}"
+         target="_blank" rel="noreferrer" th:href="|/files/${project.deckFileToken}?inline=1|">Preview PDF</a>
       <a class="btn secondary btn-sm" th:href="@{/teams/{id}(id=${project.teamId})}">Open team folder</a>
     </div>
+
+    <div class="section-space" th:if="${!config.submissionForm.isEmpty() and !projectAnswers.isEmpty()}">
+      <h3>Submission details</h3>
+      <dl th:replace="~{fragments :: answerDetails(${config.submissionForm}, ${projectAnswers})}"></dl>
+    </div>
+
+    <div class="section-space" th:if="${teamIntake != null and !config.teamForm.isEmpty() and !teamAnswers.isEmpty()}">
+      <h3>Round 1 Team Intake</h3>
+      <dl th:replace="~{fragments :: answerDetails(${config.teamForm}, ${teamAnswers})}"></dl>
+    </div>
+
     <h3 class="section-space">Rubric anchors</h3>
-    <dl class="rubric">
-      <dt>Impact · 40%</dt><dd>Value and clarity of benefit to the intended users.</dd>
-      <dt>Execution · 40%</dt><dd>Technical quality and how reliably the prototype works.</dd>
-      <dt>Originality · 20%</dt><dd>Distinctiveness and creativity of the approach.</dd>
+    <dl class="rubric" th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
+      <dt th:text="|${imp.label} · ${imp.weight}%|"></dt><dd th:text="${imp.guidance}"></dd>
+      <dt th:text="|${exe.label} · ${exe.weight}%|"></dt><dd th:text="${exe.guidance}"></dd>
+      <dt th:text="|${ori.label} · ${ori.weight}%|"></dt><dd th:text="${ori.guidance}"></dd>
     </dl>
     <p>Use 0 for no evidence, 5 for a partial demonstration and 10 for convincing evidence.</p>
   </section>
 
-  <section class="panel">
+  <section class="panel" th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
     <div class="panel-head">
       <h2>Your scorecard</h2>
       <span class="pill" th:classappend="${editable ? 'pill-accent' : ''}" th:text="${editable ? 'Editable' : 'Read-only'}"></span>
     </div>
-    <form th:if="${editable}" class="form scorecard" method="post" th:action="|/judge/project/${project.id}|">
+    <form th:if="${editable}" class="form scorecard" method="post" th:action="|/judge/project/${project.id}|"
+          th:attr="data-weight-impact=${imp.weight},data-weight-execution=${exe.weight},data-weight-originality=${ori.weight}">
       <input th:replace="~{fragments :: token}">
-      <label class="field">Impact · 40%<input name="impact" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.impact}"></label>
-      <label class="field">Execution · 40%<input name="execution" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.execution}"></label>
-      <label class="field">Originality · 20%<input name="originality" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.originality}"></label>
+      <label class="field"><span th:text="|${imp.label} · ${imp.weight}%|"></span><input name="impact" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.impact}"></label>
+      <label class="field"><span th:text="|${exe.label} · ${exe.weight}%|"></span><input name="execution" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.execution}"></label>
+      <label class="field"><span th:text="|${ori.label} · ${ori.weight}%|"></span><input name="originality" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.originality}"></label>
       <label class="field">Evidence and feedback<textarea name="feedback" required maxlength="600" th:text="${score?.feedback}" placeholder="Note strengths, gaps, and what you observed in the demonstration."></textarea></label>
       <div class="score-meter">
         <output id="weighted" aria-live="polite"></output>
@@ -39,7 +63,7 @@
     <th:block th:unless="${editable}">
       <p class="alert-box warn-box">Scoring is closed for this revision.</p>
       <div class="section-space" th:if="${score != null}">
-        <strong th:text="|Your score: ${score.weighted()} / 100|"></strong>
+        <strong th:text="|Your score: ${score.weightedScaled(imp.weight, exe.weight, ori.weight)} / 100|"></strong>
         <p class="prose" th:text="${score.feedback}"></p>
       </div>
     </th:block>

@@ -3,15 +3,19 @@
   <div class="team-folder-open section-space" th:classappend="|folder-tone-${folder.id % 4}|">
     <div class="team-folder-art">
       <div th:replace="~{team-folder :: illustration(${folder.members}, true)}"></div>
-      <div class="team-folder-controls" th:if="${canJoin or ownTeam or canRegisterForTeam}">
+      <div class="team-folder-controls" th:if="${canJoin or ownTeam or canRegisterForTeam or staffRoster != null}">
         <a th:if="${canRegisterForTeam}" class="btn"
            th:href="${viewer == null ? '/register?team=' + folder.id : '/participant?team=' + folder.id}">Register to join this team</a>
         <form th:if="${canJoin}" class="form" method="post" action="/teams/join">
           <input th:replace="~{fragments :: token}">
           <input type="hidden" name="team" th:value="${folder.id}">
+          <label class="field" th:if="${folder.inviteOnly}">Team invite code
+            <input name="inviteCode" required maxlength="16" placeholder="6-character code">
+          </label>
           <button>Join team</button>
         </form>
         <a th:if="${ownTeam}" class="btn" href="/submission">Team submission</a>
+        <a th:if="${ownTeam or staffRoster != null}" class="btn secondary" th:href="@{/teams/{id}/intake(id=${folder.id})}">Intake &amp; Round 1 deck</a>
         <form th:if="${canLeave}" class="form" method="post" action="/teams/leave">
           <input th:replace="~{fragments :: token}">
           <button class="secondary">Leave team</button>

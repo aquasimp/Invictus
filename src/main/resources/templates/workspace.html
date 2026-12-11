@@ -14,7 +14,7 @@
   <th:block th:if="${glassHeading or template == 'overview' or template == 'home'}"><th:block th:replace="~{fragments :: glassAssets}"></th:block></th:block>
   <link th:if="${template == 'overview' or template == 'home'}" rel="stylesheet" href="/overview.css">
   <script th:if="${template == 'overview'}" defer src="/countdown.js"></script>
-  <th:block th:if="${template == 'campus-event-form' or template == 'campus-activity-form' or template == 'admin' or template == 'event' or template == 'participant' or template == 'teams' or template == 'team-folder' or template == 'campus-events' or template == 'campus-event' or template == 'campus-activity-view'}"><th:block th:replace="~{fragments :: reactAssets}"></th:block></th:block>
+  <th:block th:if="${template == 'campus-event-form' or template == 'campus-activity-form' or template == 'admin' or template == 'event' or template == 'participant' or template == 'teams' or template == 'team-folder' or template == 'team-intake' or template == 'campus-events' or template == 'campus-event' or template == 'campus-activity-view' or template == 'hackathon-forms' or template == 'submission'}"><th:block th:replace="~{fragments :: reactAssets}"></th:block></th:block>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -49,6 +49,8 @@
       <th:block th:if="${hasTeam}"><a th:replace="~{fragments :: nav('/submission', 'bolt', 'Team submission')}"></a></th:block>
       <th:block th:if="${canOrganise}">
         <a th:replace="~{fragments :: nav('/organiser/event', 'clock', 'Event & deadline')}"></a>
+        <a th:replace="~{fragments :: nav('/organiser/forms', 'projects', 'Form studio')}"></a>
+        <a th:replace="~{fragments :: nav('/organiser/responses', 'board', 'Form responses')}"></a>
         <a th:replace="~{fragments :: nav('/organiser/results', 'check', 'Results gate')}"></a>
       </th:block>
     </th:block>

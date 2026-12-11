@@ -18,6 +18,7 @@
   </div>
   <small th:if="${help != null}" th:id="${id + '-help'}" th:text="${help}"></small>
 </div>
+
 <fieldset th:fragment="teamRegistration" class="registration-team" data-team-registration>
   <legend>Hackathon team</legend>
   <div th:if="${!openTeams.isEmpty()}" class="field" data-selector>
@@ -30,26 +31,48 @@
     </select>
   </div>
   <div class="registration-new-team" data-new-team>
-    <div th:replace="~{fragments :: teammateCount(0, ${teammatesValue ?: 0})}"></div>
+    <div th:replace="~{fragments :: teammateCount(0, ${teammatesValue ?: 0}, ${config != null ? config.maxTeammates() : 3})}"></div>
     <div class="registration-team-details form-row" data-team-details>
       <label class="field">Team name
         <input name="teamName" maxlength="60" placeholder="e.g. Signal House" th:value="${teamNameValue}">
       </label>
-      <label class="field">Track
-        <input name="track" maxlength="60" placeholder="e.g. Civic tech" th:value="${trackValue}">
+      <th:block th:replace="~{fragments :: trackField('track', ${trackValue}, ${config})}"></th:block>
+      <label class="checkbox-tile" style="grid-column: 1 / -1;">
+        <input type="checkbox" name="inviteOnly" value="true">
+        Invite-only team (require a 6-character code to join)
       </label>
+      <div th:if="${config != null and !config.teamForm.isEmpty()}" class="stack" style="grid-column: 1 / -1;">
+        <p class="overline">Team &amp; Round 1 Intake</p>
+        <div th:replace="~{fragments :: dynamicFields(${config.teamForm}, null)}"></div>
+      </div>
     </div>
   </div>
 </fieldset>
-<div th:fragment="teammateCount(minimum, selected)" class="field" data-teammate-count>
+
+<label th:fragment="trackField(fieldName, currentTrack, cfg)" class="field">Track
+  <select th:if="${cfg != null and !cfg.tracks.isEmpty() and !cfg.allowCustomTrack}" th:name="${fieldName}">
+    <option value="">Choose a track…</option>
+    <option th:each="t : ${cfg.tracks}" th:value="${t}" th:text="${t}" th:selected="${t.equalsIgnoreCase(currentTrack)}"></option>
+  </select>
+  <th:block th:if="${cfg == null or cfg.tracks.isEmpty() or cfg.allowCustomTrack}">
+    <input th:name="${fieldName}" maxlength="60" placeholder="e.g. Civic tech" th:value="${currentTrack}"
+           th:attr="list=${cfg != null and !cfg.tracks.isEmpty() ? 'hackathon-track-list' : null}">
+    <datalist id="hackathon-track-list" th:if="${cfg != null and !cfg.tracks.isEmpty()}">
+      <option th:each="t : ${cfg.tracks}" th:value="${t}"></option>
+    </datalist>
+  </th:block>
+</label>
+
+<div th:fragment="teammateCount(minimum, selected, maximum)" class="field" data-teammate-count>
   <label for="teammate-count">Teammates</label>
   <select id="teammate-count" name="teammates" aria-describedby="teammate-help">
-    <option th:each="count : ${#numbers.sequence(minimum, 3)}" th:value="${count}"
+    <option th:each="count : ${#numbers.sequence(minimum, maximum)}" th:value="${count}"
             th:text="${count == 0 ? 'Solo' : count + (count == 1 ? ' teammate' : ' teammates')}"
             th:selected="${count == selected}"></option>
   </select>
   <small id="teammate-help">Choose how many people can join you through the team directory.</small>
 </div>
+
 <div th:fragment="dynamicFields(fields, answers)" data-dynamic-form th:if="${fields != null and !fields.isEmpty()}">
   <th:block th:each="f : ${fields}" th:with="ans=${answers != null ? answers.get(f.id) : null}">
     <div th:if="${f.type.name() == 'SECTION'}" class="dynamic-section"

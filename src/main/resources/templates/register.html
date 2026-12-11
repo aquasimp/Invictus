@@ -1,5 +1,5 @@
 <th:block th:fragment="content">
-  <form class="form auth-form" method="post" action="/register">
+  <form class="form auth-form" method="post" action="/register" enctype="multipart/form-data">
     <input th:replace="~{fragments :: token}">
     <input th:if="${next != null}" type="hidden" name="next" th:value="${next}">
     <label class="field">Display name
@@ -17,6 +17,9 @@
     <label class="field" th:if="${next == null}">Skills you can contribute
       <input name="skills" required maxlength="160" placeholder="e.g. Java, UI design, pitching" th:value="${skillsValue}">
     </label>
+    <th:block th:if="${next == null and config != null and !config.registrationForm.isEmpty()}">
+      <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, null)}"></div>
+    </th:block>
     <th:block th:if="${next == null}"><fieldset th:replace="~{fragments :: teamRegistration}"></fieldset></th:block>
     <button type="submit" class="auth-submit">Create participant account <svg th:replace="~{fragments :: icon('arrow')}"></svg></button>
   </form>

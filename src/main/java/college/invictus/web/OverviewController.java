@@ -1,6 +1,7 @@
 package college.invictus.web;
 
 import college.invictus.data.EventStore;
+import college.invictus.service.CampusEventService;
 import java.time.Clock;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,19 +10,27 @@ import org.springframework.web.servlet.ModelAndView;
 @Controller
 public class OverviewController {
   private final EventStore events;
+  private final CampusEventService campusEvents;
   private final Clock clock;
   private final Workspace ws;
 
-  public OverviewController(EventStore events, Clock clock, Workspace ws) {
+  public OverviewController(
+      EventStore events, CampusEventService campusEvents, Clock clock, Workspace ws) {
     this.events = events;
+    this.campusEvents = campusEvents;
     this.clock = clock;
     this.ws = ws;
   }
 
   @GetMapping("/")
   public ModelAndView home() {
+    var event = events.event();
     return ws.page("home", "Home", "Invictus Event Manager", null)
-        .addObject("hackathon", events.event());
+        .addObject("hackathon", event)
+        .addObject("config", events.config())
+        .addObject("open", event.acceptingAt(clock.instant()))
+        .addObject("counts", events.counts())
+        .addObject("campusEvents", campusEvents.directory().stream().limit(6).toList());
   }
 
   @GetMapping("/hackathon")
@@ -29,8 +38,10 @@ public class OverviewController {
     var event = events.event();
     return ws.page("overview", "Hackathon", event.title(), null)
         .addObject("event", event)
+        .addObject("config", events.config())
         .addObject("open", event.acceptingAt(clock.instant()))
         .addObject("counts", events.counts())
+        .addObject("scheduleItems", events.schedule())
         .addObject("notices", events.bulletins().stream().limit(2).toList());
   }
 
@@ -43,6 +54,8 @@ public class OverviewController {
             "Event schedule",
             "All times are in India Standard Time (UTC+05:30).")
         .addObject("event", event)
+        .addObject("config", events.config())
+        .addObject("scheduleItems", events.schedule())
         .addObject("open", event.acceptingAt(clock.instant()));
   }
 

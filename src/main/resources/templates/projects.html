@@ -1,20 +1,48 @@
 <th:block th:fragment="content">
+  <form class="searchbar" method="get" action="/projects" th:if="${totalCount > 0}">
+    <label class="field">
+      <span class="sr-only">Search projects by title, team, or tech stack</span>
+      <input type="search" name="q" th:value="${query}" placeholder="Search project, team, or tech stack" maxlength="120">
+    </label>
+    <label class="field" th:if="${!tracks.isEmpty()}">
+      <span class="sr-only">Filter by track</span>
+      <select name="track">
+        <option value="">All tracks</option>
+        <option th:each="t : ${tracks}" th:value="${t}" th:text="${t}" th:selected="${t.equalsIgnoreCase(selectedTrack)}"></option>
+      </select>
+    </label>
+    <button><svg th:replace="~{fragments :: icon('search')}"></svg> Filter</button>
+    <a th:if="${!query.isEmpty() or !selectedTrack.isEmpty()}" class="textlink" href="/projects">Clear</a>
+  </form>
+
   <div class="grid" th:unless="${projects.isEmpty()}">
-    <section class="card card-hover" th:each="p : ${projects}">
+    <section class="card card-hover" th:each="p : ${projects}" th:with="award=${awardByTeam.get(p.teamId)}">
       <div class="spread">
         <span class="pill pill-accent" th:text="${p.team}"></span>
         <span class="pill pill-mono" th:text="${p.receipt()}"></span>
       </div>
       <h3 th:text="${p.title}"></h3>
-      <p class="prose" th:text="${p.pitch}"></p>
+      <div class="chip-row" th:if="${!p.track.isEmpty() or !p.techList().isEmpty() or award != null}">
+        <span class="pill pill-good" th:if="${award != null}" th:text="${award}"></span>
+        <span class="pill" th:if="${!p.track.isEmpty()}" th:text="${p.track}"></span>
+        <span class="chip" th:each="tag : ${p.techList()}" th:text="${tag}"></span>
+      </div>
+      <p class="prose section-space" th:text="${p.pitch}"></p>
       <div class="team-meta">
         <small class="receipt" th:text="|${time.format(p.received, 'dd MMM · HH:mm')} IST|"></small>
-        <a class="btn secondary btn-sm" rel="noreferrer" th:href="${p.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+        <div class="actions">
+          <a class="btn secondary btn-sm" target="_blank" rel="noreferrer" th:href="${p.link}">Open project <svg th:replace="~{fragments :: icon('up')}"></svg></a>
+          <a class="btn secondary btn-sm" th:if="${!p.repoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${p.repoLink}">Repo</a>
+          <a class="btn secondary btn-sm" th:if="${!p.videoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${p.videoLink}">Video</a>
+          <a class="btn secondary btn-sm" th:if="${p.hasDeck() and config.publicProjectDecks}" th:href="|/files/${p.deckFileToken}|">
+            <svg th:replace="~{fragments :: icon('download')}"></svg> Deck
+          </a>
+        </div>
       </div>
     </section>
   </div>
   <section class="panel narrow" th:if="${projects.isEmpty()}">
-    <h2>No submissions yet</h2>
-    <p class="empty">Submitted projects will appear here as soon as teams log their first revision.</p>
+    <h2 th:text="${totalCount == 0 ? 'No submissions yet' : 'No matching projects'}"></h2>
+    <p class="empty" th:text="${totalCount == 0 ? 'Submitted projects will appear here as soon as teams log their first revision.' : 'Try clearing your search or track filter.'}"></p>
   </section>
 </th:block>

@@ -1,0 +1,273 @@
+<th:block th:fragment="content">
+  <div class="actions">
+    <a class="btn secondary btn-sm" href="/organiser/forms">Open Form Studio</a>
+    <a class="btn secondary btn-sm" href="/organiser/responses/participants.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Participants CSV</a>
+    <a class="btn secondary btn-sm" href="/organiser/responses/teams.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Teams CSV</a>
+    <a class="btn secondary btn-sm" href="/organiser/responses/demo-schedule.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Demo Schedule CSV</a>
+    <a class="btn btn-sm" href="/organiser/responses/files.zip"><svg th:replace="~{fragments :: icon('download')}"></svg> Download all files (.zip)</a>
+  </div>
+
+  <div class="tab-bar section-space" role="tablist" aria-label="Response categories">
+    <a class="tab-link" th:classappend="${activeTab == 'participants' ? 'is-active' : ''}"
+       href="/organiser/responses?tab=participants">Participant Registrations (<span th:text="${totalParticipants}"></span>)</a>
+    <a class="tab-link" th:classappend="${activeTab == 'teams' ? 'is-active' : ''}"
+       href="/organiser/responses?tab=teams">Teams &amp; Round 1 Decks (<span th:text="${totalTeams}"></span>)</a>
+    <a class="tab-link" th:classappend="${activeTab == 'submissions' ? 'is-active' : ''}"
+       href="/organiser/responses?tab=submissions">Project Submissions (<span th:text="${totalProjects}"></span>)</a>
+  </div>
+
+  <form class="searchbar" method="get" action="/organiser/responses">
+    <input type="hidden" name="tab" th:value="${activeTab}">
+    <label class="field">
+      <span class="sr-only">Search responses</span>
+      <input type="search" name="q" th:value="${q}" placeholder="Search name, email, team, booth, or stack" maxlength="120">
+    </label>
+    <label class="field" th:if="${activeTab != 'submissions'}">
+      <span class="sr-only">Screening status</span>
+      <select name="status">
+        <option value="">All statuses</option>
+        <option value="APPROVED" th:selected="${statusFilter == 'APPROVED'}">Shortlisted / Approved</option>
+        <option value="PENDING_REVIEW" th:selected="${statusFilter == 'PENDING_REVIEW'}">Pending review</option>
+        <option value="WAITLISTED" th:selected="${statusFilter == 'WAITLISTED'}">Waitlisted</option>
+        <option value="REJECTED" th:selected="${statusFilter == 'REJECTED'}">Not selected</option>
+      </select>
+    </label>
+    <label class="field" th:if="${activeTab != 'participants' and !availableTracks.isEmpty()}">
+      <span class="sr-only">Track filter</span>
+      <select name="track">
+        <option value="">All tracks</option>
+        <option th:each="tr : ${availableTracks}" th:value="${tr}" th:text="${tr}" th:selected="${tr.equalsIgnoreCase(trackFilter)}"></option>
+      </select>
+    </label>
+    <button><svg th:replace="~{fragments :: icon('search')}"></svg> Filter</button>
+    <a th:if="${!q.isEmpty() or !statusFilter.isEmpty() or !trackFilter.isEmpty()}"
+       class="textlink" th:href="@{/organiser/responses(tab=${activeTab})}">Clear</a>
+  </form>
+
+  <!-- PARTICIPANT RESPONSES -->
+  <th:block th:if="${activeTab == 'participants'}">
+    <section class="panel" th:unless="${participantSummary.isEmpty()}">
+      <div class="panel-head"><h2>Registration Summary</h2><span class="pill" th:text="|${totalParticipants} total|"></span></div>
+      <div th:replace="~{fragments :: summaryAnalytics(${participantSummary})}"></div>
+    </section>
+
+    <section class="panel section-space">
+      <div class="panel-head">
+        <h2>Individual Participant Responses (<span th:text="${participants.size()}"></span>)</h2>
+        <span class="pill" th:text="${config.screeningEnabled() ? 'Screening active' : 'Auto-approved'}"></span>
+      </div>
+      <p class="empty" th:if="${participants.isEmpty()}">No matching hackathon participants found.</p>
+
+      <form th:unless="${participants.isEmpty()}" id="bulk-participants-form" method="post" action="/organiser/responses/participants/bulk-screen">
+        <input th:replace="~{fragments :: token}">
+        <div class="screen-inline section-space" th:unless="${published}">
+          <select name="status" aria-label="Bulk participant status">
+            <option value="APPROVED">Shortlist / Approve selected</option>
+            <option value="WAITLISTED">Waitlist selected</option>
+            <option value="REJECTED">Reject selected</option>
+            <option value="PENDING_REVIEW">Mark pending</option>
+          </select>
+          <input name="note" maxlength="400" placeholder="Optional bulk note">
+          <button class="secondary btn-sm">Apply to selected</button>
+        </div>
+      </form>
+
+      <div class="tablewrap" th:unless="${participants.isEmpty()}">
+        <table>
+          <thead>
+            <tr>
+              <th th:unless="${published}"><input type="checkbox" aria-label="Select all participants" data-select-all="ids"></th>
+              <th>Participant</th>
+              <th>Team &amp; College</th>
+              <th>Status</th>
+              <th th:each="f : ${config.registrationForm}" th:if="${f.type.isInput()}" th:text="${f.label}"></th>
+              <th th:unless="${published}">Screening</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="p : ${participants}" th:with="ansMap=${participantAnswers.get(p.id)}">
+              <td th:unless="${published}">
+                <input type="checkbox" form="bulk-participants-form" name="ids" th:value="${p.id}" th:aria-label="|Select ${p.name}|">
+              </td>
+              <td>
+                <strong th:text="${p.name}"></strong>
+                <small th:text="${p.email}"></small>
+                <small th:text="${p.skills}"></small>
+              </td>
+              <td>
+                <span th:text="${p.teamName ?: 'Solo'}"></span>
+                <small th:text="${p.college.isEmpty() ? '—' : p.college}"></small>
+              </td>
+              <td>
+                <span th:replace="~{fragments :: screeningBadge(${p.status})}"></span>
+                <small th:if="${!p.note.isEmpty()}" th:text="${p.note}"></small>
+              </td>
+              <td th:each="f : ${config.registrationForm}" th:if="${f.type.isInput()}"
+                  th:with="a=${ansMap != null ? ansMap.get(f.id) : null}">
+                <th:block th:if="${a != null and !a.isEmpty()}">
+                  <a th:if="${a.isFile()}" class="btn secondary btn-sm" th:href="|/files/${a.fileToken}|" th:text="${a.displayValue()}"></a>
+                  <span th:unless="${a.isFile()}" class="prose" th:text="${a.displayValue()}"></span>
+                </th:block>
+                <span th:if="${a == null or a.isEmpty()}" class="muted">—</span>
+              </td>
+              <td th:unless="${published}">
+                <form class="form screen-inline" method="post" th:action="@{/organiser/responses/participants/{id}/screen(id=${p.id})}">
+                  <input th:replace="~{fragments :: token}">
+                  <select name="status" aria-label="Screening status">
+                    <option value="APPROVED" th:selected="${p.status == 'APPROVED'}">Shortlist / Approve</option>
+                    <option value="PENDING_REVIEW" th:selected="${p.status == 'PENDING_REVIEW'}">Pending</option>
+                    <option value="WAITLISTED" th:selected="${p.status == 'WAITLISTED'}">Waitlist</option>
+                    <option value="REJECTED" th:selected="${p.status == 'REJECTED'}">Reject</option>
+                  </select>
+                  <input name="note" maxlength="400" placeholder="Optional note" th:value="${p.note}">
+                  <button class="secondary btn-sm">Update</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </th:block>
+
+  <!-- TEAM RESPONSES -->
+  <th:block th:if="${activeTab == 'teams'}">
+    <section class="panel" th:unless="${teamSummary.isEmpty()}">
+      <div class="panel-head"><h2>Team Intake Summary</h2><span class="pill" th:text="|${totalTeams} teams|"></span></div>
+      <div th:replace="~{fragments :: summaryAnalytics(${teamSummary})}"></div>
+    </section>
+
+    <section class="panel section-space">
+      <div class="panel-head"><h2>Teams &amp; Round 1 Submissions (<span th:text="${teams.size()}"></span>)</h2></div>
+      <p class="empty" th:if="${teams.isEmpty()}">No matching teams found.</p>
+
+      <form th:unless="${teams.isEmpty()}" id="bulk-teams-form" method="post" action="/organiser/responses/teams/bulk-screen">
+        <input th:replace="~{fragments :: token}">
+        <div class="screen-inline section-space" th:unless="${published}">
+          <select name="status" aria-label="Bulk team status">
+            <option value="APPROVED">Shortlist / Approve selected teams</option>
+            <option value="WAITLISTED">Waitlist selected teams</option>
+            <option value="REJECTED">Reject selected teams</option>
+            <option value="PENDING_REVIEW">Mark pending</option>
+          </select>
+          <input name="note" maxlength="400" placeholder="Optional bulk note">
+          <button class="secondary btn-sm">Apply to selected</button>
+        </div>
+      </form>
+
+      <div class="tablewrap" th:unless="${teams.isEmpty()}">
+        <table>
+          <thead>
+            <tr>
+              <th th:unless="${published}"><input type="checkbox" aria-label="Select all teams" data-select-all="ids"></th>
+              <th>Team</th>
+              <th>Track &amp; Size</th>
+              <th>Logistics &amp; Award</th>
+              <th>Screening</th>
+              <th th:each="f : ${config.teamForm}" th:if="${f.type.isInput()}" th:text="${f.label}"></th>
+              <th th:unless="${published}">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="t : ${teams}" th:with="ansMap=${teamAnswers.get(t.id)}">
+              <td th:unless="${published}">
+                <input type="checkbox" form="bulk-teams-form" name="ids" th:value="${t.id}" th:aria-label="|Select ${t.name}|">
+              </td>
+              <td>
+                <a class="textlink" th:href="@{/teams/{id}/intake(id=${t.id})}" th:text="${t.name}"></a>
+                <small th:text="${t.submitted ? 'Project submitted' : 'Pre-submission'}"></small>
+              </td>
+              <td>
+                <span th:text="${t.track}"></span>
+                <small th:text="|${t.members} / ${t.capacity} members|"></small>
+              </td>
+              <td>
+                <small th:if="${!t.booth.isEmpty()}" th:text="|Booth: ${t.booth}|"></small>
+                <small th:if="${!t.demoSlot.isEmpty()}" th:text="|Slot: ${t.demoSlot}|"></small>
+                <span class="pill pill-good" th:if="${!t.awardTitle.isEmpty()}" th:text="${t.awardTitle}"></span>
+                <span class="muted" th:if="${t.booth.isEmpty() and t.demoSlot.isEmpty() and t.awardTitle.isEmpty()}">—</span>
+              </td>
+              <td>
+                <span th:replace="~{fragments :: screeningBadge(${t.status})}"></span>
+                <small th:if="${!t.note.isEmpty()}" th:text="${t.note}"></small>
+              </td>
+              <td th:each="f : ${config.teamForm}" th:if="${f.type.isInput()}"
+                  th:with="a=${ansMap != null ? ansMap.get(f.id) : null}">
+                <th:block th:if="${a != null and !a.isEmpty()}">
+                  <div class="actions" th:if="${a.isFile()}">
+                    <a class="btn secondary btn-sm" th:href="|/files/${a.fileToken}|" th:text="${a.displayValue()}"></a>
+                    <a class="textlink" th:if="${a.fileExt == 'pdf'}" target="_blank" rel="noreferrer" th:href="|/files/${a.fileToken}?inline=1|">Preview</a>
+                  </div>
+                  <span th:unless="${a.isFile()}" class="prose" th:text="${a.displayValue()}"></span>
+                </th:block>
+                <span th:if="${a == null or a.isEmpty()}" class="muted">—</span>
+              </td>
+              <td th:unless="${published}">
+                <form class="form screen-inline" method="post" th:action="@{/organiser/responses/teams/{id}/screen(id=${t.id})}">
+                  <input th:replace="~{fragments :: token}">
+                  <select name="status" aria-label="Team screening status">
+                    <option value="APPROVED" th:selected="${t.status == 'APPROVED'}">Shortlist / Approve</option>
+                    <option value="PENDING_REVIEW" th:selected="${t.status == 'PENDING_REVIEW'}">Pending</option>
+                    <option value="WAITLISTED" th:selected="${t.status == 'WAITLISTED'}">Waitlist</option>
+                    <option value="REJECTED" th:selected="${t.status == 'REJECTED'}">Reject</option>
+                  </select>
+                  <input name="note" maxlength="400" placeholder="Optional note" th:value="${t.note}">
+                  <button class="secondary btn-sm">Update</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </th:block>
+
+  <!-- PROJECT SUBMISSIONS -->
+  <th:block th:if="${activeTab == 'submissions'}">
+    <section class="panel" th:unless="${projectSummary.isEmpty()}">
+      <div class="panel-head"><h2>Submission Form Summary</h2><span class="pill" th:text="|${totalProjects} projects|"></span></div>
+      <div th:replace="~{fragments :: summaryAnalytics(${projectSummary})}"></div>
+    </section>
+
+    <section class="panel section-space">
+      <div class="panel-head"><h2>Latest Project Revisions &amp; Decks (<span th:text="${projects.size()}"></span>)</h2></div>
+      <p class="empty" th:if="${projects.isEmpty()}">No matching projects found.</p>
+      <div class="tablewrap" th:unless="${projects.isEmpty()}">
+        <table>
+          <thead>
+            <tr>
+              <th>Team &amp; Project</th>
+              <th>Links &amp; Pitch Deck</th>
+              <th th:each="f : ${config.submissionForm}" th:if="${f.type.isInput()}" th:text="${f.label}"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="pr : ${projects}" th:with="ansMap=${projectAnswers.get(pr.id)}">
+              <td>
+                <strong th:text="${pr.team}"></strong>
+                <small th:text="|${pr.title} (${pr.receipt()})|"></small>
+              </td>
+              <td>
+                <div class="actions">
+                  <a class="textlink" target="_blank" rel="noreferrer" th:href="${pr.link}">Project URL</a>
+                  <a class="textlink" th:if="${!pr.repoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${pr.repoLink}">Repo</a>
+                  <a class="textlink" th:if="${!pr.videoLink.isEmpty()}" target="_blank" rel="noreferrer" th:href="${pr.videoLink}">Video</a>
+                  <a class="btn secondary btn-sm" th:if="${pr.hasDeck()}" th:href="|/files/${pr.deckFileToken}|"
+                     th:text="|Deck: ${pr.deckFileName}|"></a>
+                </div>
+              </td>
+              <td th:each="f : ${config.submissionForm}" th:if="${f.type.isInput()}"
+                  th:with="a=${ansMap != null ? ansMap.get(f.id) : null}">
+                <th:block th:if="${a != null and !a.isEmpty()}">
+                  <a th:if="${a.isFile()}" class="btn secondary btn-sm" th:href="|/files/${a.fileToken}|" th:text="${a.displayValue()}"></a>
+                  <span th:unless="${a.isFile()}" class="prose" th:text="${a.displayValue()}"></span>
+                </th:block>
+                <span th:if="${a == null or a.isEmpty()}" class="muted">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </th:block>
+</th:block>

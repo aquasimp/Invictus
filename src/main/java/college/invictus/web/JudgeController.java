@@ -3,6 +3,8 @@ package college.invictus.web;
 import college.invictus.data.*;
 import college.invictus.domain.*;
 import college.invictus.service.CompetitionService;
+import college.invictus.service.FormService;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -13,15 +15,24 @@ import org.springframework.web.servlet.ModelAndView;
 public class JudgeController {
   private final Workspace ws;
   private final ProjectStore projects;
+  private final Directory directory;
   private final EventStore events;
   private final CompetitionService service;
+  private final FormService forms;
 
   public JudgeController(
-      Workspace ws, ProjectStore projects, EventStore events, CompetitionService service) {
+      Workspace ws,
+      ProjectStore projects,
+      Directory directory,
+      EventStore events,
+      CompetitionService service,
+      FormService forms) {
     this.ws = ws;
     this.projects = projects;
+    this.directory = directory;
     this.events = events;
     this.service = service;
+    this.forms = forms;
   }
 
   @GetMapping
@@ -44,6 +55,8 @@ public class JudgeController {
   public ModelAndView review(@PathVariable long id) {
     var judge = ws.require(Judge.class);
     var p = projects.project(id);
+    var config = events.config();
+    var teamIntake = directory.teamIntake(p.teamId()).orElse(null);
     var previous =
         projects.reviews(id).stream()
             .filter(r -> r.judgeId() == judge.id())
@@ -55,6 +68,10 @@ public class JudgeController {
     return ws.page(
             "review", judge.deskLabel(), "Review project", p.team() + " · Revision " + p.revision())
         .addObject("project", p)
+        .addObject("config", config)
+        .addObject("teamIntake", teamIntake)
+        .addObject("teamAnswers", teamIntake == null ? Map.of() : forms.parseAnswers(teamIntake.answersJson()))
+        .addObject("projectAnswers", forms.parseAnswers(p.answersJson()))
         .addObject("score", previous)
         .addObject("editable", editable);
   }

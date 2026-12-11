@@ -2,8 +2,10 @@ package college.invictus.web;
 
 import college.invictus.data.CampusEventStore;
 import college.invictus.data.Directory;
+import college.invictus.data.EventStore;
 import college.invictus.data.FileStore.FileMeta;
 import college.invictus.data.FileStore.Scope;
+import college.invictus.data.ProjectStore;
 import college.invictus.domain.Account;
 import college.invictus.domain.Admin;
 import college.invictus.domain.Judge;
@@ -28,16 +30,22 @@ public class FileController {
   private final Workspace ws;
   private final FileService files;
   private final Directory directory;
+  private final EventStore events;
+  private final ProjectStore projects;
   private final CampusEventStore campusEvents;
 
   public FileController(
       Workspace ws,
       FileService files,
       Directory directory,
+      EventStore events,
+      ProjectStore projects,
       CampusEventStore campusEvents) {
     this.ws = ws;
     this.files = files;
     this.directory = directory;
+    this.events = events;
+    this.projects = projects;
     this.campusEvents = campusEvents;
   }
 
@@ -64,6 +72,13 @@ public class FileController {
   }
 
   private boolean canAccess(Account viewer, FileMeta meta) {
+    if (meta.scope() == Scope.HACKATHON_SUBMISSION && events.config().publicProjectDecks()) {
+      boolean attachedToCurrent = projects.current().stream()
+          .anyMatch(p -> meta.token().equals(p.deckFileToken())
+              || p.answersJson().contains(meta.token()));
+      if (attachedToCurrent) return true;
+    }
+
     if (viewer == null) return false;
     if (viewer instanceof Admin) return true;
 

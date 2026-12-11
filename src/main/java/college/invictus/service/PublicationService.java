@@ -50,6 +50,10 @@ public class PublicationService {
   }
 
   public Readiness readiness() {
+    var cfg = events.config();
+    int iw = cfg.criterion("impact").weight();
+    int ew = cfg.criterion("execution").weight();
+    int ow = cfg.criterion("originality").weight();
     List<String> blockers = new ArrayList<>();
     var panel = people.judges();
     var coverage = new ArrayList<PanelProgress>();
@@ -66,13 +70,13 @@ public class PublicationService {
               .map(Account::name)
               .toList();
       var scores = reviews.stream().map(ProjectStore.Review::score).toList();
-      var range = scores.stream().mapToInt(Scorecard::weighted).summaryStatistics();
-      boolean split = range.getCount() > 1 && range.getMax() - range.getMin() >= 20;
+      var range = scores.stream().mapToDouble(s -> s.weightedScaled(iw, ew, ow)).summaryStatistics();
+      boolean split = range.getCount() > 1 && range.getMax() - range.getMin() >= 20.0;
       coverage.add(new PanelProgress(project.team(), reviews.size(), waiting, split));
       entries.add(
           new RankingPolicy.Entry(project.teamId(), project.team(), project.title(), scores));
     }
-    var standings = ranking.rank(entries);
+    var standings = ranking.rank(entries, iw, ew, ow);
     int judges = panel.size();
     if (clock.instant().isBefore(events.event().deadline()))
       blockers.add("The submission window is still open.");
@@ -112,9 +116,9 @@ public class PublicationService {
       var e = row.entry();
       db.update(
           """
-insert into certificate(code,participant_id,holder,team_name,project_title,placing,issued_at,recipient)
-select upper(replace(cast(random_uuid() as varchar),'-','')),id,display_name,?,?,?,?,email
-from account where team_id=? and checked_at is not null and role='PARTICIPANT'
+insert into certificate(code,participant_id,holder,team_name,project_title,placing,issued_at,recipient,award_title)
+select upper(replace(cast(random_uuid() as varchar),'-','')),a.id,a.display_name,?,?,?,?,a.email,coalesce(t.award_title,'')
+from account a join team t on t.id=a.team_id where a.team_id=? and a.checked_at is not null and a.role='PARTICIPANT'
 """,
           e.team(),
           e.title(),

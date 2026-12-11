@@ -1,25 +1,65 @@
 package college.invictus.service;
 
 import college.invictus.data.*;
+import college.invictus.data.EventStore.DeckPolicy;
+import college.invictus.data.EventStore.RubricCriterion;
+import college.invictus.data.EventStore.ScreeningMode;
+import college.invictus.data.FileStore.Scope;
 import college.invictus.domain.*;
+import college.invictus.domain.FormSchema.Answer;
+import college.invictus.domain.FormSchema.Field;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
+import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class CompetitionService {
+  public record ConfigUpdate(
+      String title,
+      String venue,
+      String description,
+      String tracksText,
+      boolean allowCustomTrack,
+      int minTeamSize,
+      int maxTeamSize,
+      ScreeningMode screeningMode,
+      DeckPolicy deckPolicy,
+      List<String> allowedDeckTypes,
+      int maxDeckMb,
+      boolean requireRepoLink,
+      boolean requireVideoLink,
+      boolean publicProjectDecks,
+      boolean allowResponseEdits,
+      List<RubricCriterion> rubric) {}
+
   private final JdbcTemplate db;
   private final Directory people;
   private final ProjectStore projects;
+  private final EventStore events;
+  private final FormService forms;
+  private final FileService files;
   private final Clock clock;
   private final EventGate gate;
 
   public CompetitionService(
-      JdbcTemplate db, Directory people, ProjectStore projects, Clock clock, EventGate gate) {
+      JdbcTemplate db,
+      Directory people,
+      ProjectStore projects,
+      EventStore events,
+      FormService forms,
+      FileService files,
+      Clock clock,
+      EventGate gate) {
     this.db = db;
     this.people = people;
     this.projects = projects;
+    this.events = events;
+    this.forms = forms;
+    this.files = files;
     this.clock = clock;
     this.gate = gate;
   }
@@ -27,34 +67,119 @@ public class CompetitionService {
   @Transactional
   public ProjectStore.Project submit(
       Participant actor, int expected, String title, String pitch, String link) {
+    return submit(actor, expected, title, pitch, link, "", "", "", null, "", null);
+  }
+
+  @Transactional
+  public ProjectStore.Project submit(
+      Participant actor,
+      int expected,
+      String title,
+      String pitch,
+      String link,
+      String repoLink,
+      String videoLink,
+      String techStack,
+      MultipartFile deckFile,
+      String keepDeckToken,
+      HttpServletRequest request) {
     var received = gate.accepting();
     Long team = people.member(actor.id()).teamId();
     if (team == null) throw new EventRuleException("Join a team before submitting a project.");
+
+    var config = events.config();
+    var teamIntake = people.teamIntake(team)
+        .orElseThrow(() -> new EventRuleException("This team no longer exists."));
+    if (config.screeningEnabled() && "REJECTED".equals(teamIntake.status())) {
+      throw new EventRuleException("This team was marked as not shortlisted for submission.");
+    }
+
     title = Rules.text(title, "Project title", 100);
     pitch = Rules.text(pitch, "Pitch", 1000);
     link = Rules.projectLink(link);
+    String cleanRepo = optionalUrl(repoLink, "Repository URL", config.requireRepoLink());
+    String cleanVideo = optionalUrl(videoLink, "Demo video URL", config.requireVideoLink());
+    String cleanTech = optionalLine(techStack, "Tech stack", 240);
+
     var history = projects.history(team);
     int current = history.isEmpty() ? 0 : history.getFirst().revision();
+    var latest = history.isEmpty() ? null : history.getFirst();
+
+    String deckToken = null;
+    if (config.deckPolicy() != DeckPolicy.DISABLED) {
+      if (deckFile != null && !deckFile.isEmpty()) {
+        deckToken = files.saveUpload(
+            deckFile, "Pitch deck", config.deckFileConfig(),
+            Scope.HACKATHON_SUBMISSION, actor.id(), team, null).fileToken();
+      } else if (keepDeckToken != null && !keepDeckToken.isBlank()
+          && latest != null && keepDeckToken.strip().equals(latest.deckFileToken())) {
+        deckToken = latest.deckFileToken();
+      } else if (config.deckPolicy() == DeckPolicy.REQUIRED) {
+        throw new EventRuleException(
+            "Upload a presentation deck (" + config.deckFileConfig().summaryLabel() + ").");
+      }
+    }
+
+    Map<String, Answer> existingAnswers = latest == null ? Map.of() : forms.parseAnswers(latest.answersJson());
+    Map<String, Answer> customAnswers = request != null && !config.submissionForm().isEmpty()
+        ? forms.collectFromRequest(
+            config.submissionForm(), request, existingAnswers,
+            Scope.HACKATHON_SUBMISSION, actor.id(), team, null)
+        : Map.of();
+    String answersJson = forms.writeAnswers(customAnswers);
+
     if (current != expected) {
-      if (current == expected + 1 && current > 0) {
-        var last = history.getFirst();
-        if (last.title().equals(title) && last.pitch().equals(pitch) && last.link().equals(link))
-          return last;
+      if (current == expected + 1 && current > 0 && latest != null) {
+        if (latest.title().equals(title)
+            && latest.pitch().equals(pitch)
+            && latest.link().equals(link)
+            && Objects.equals(latest.deckFileToken(), deckToken)
+            && latest.repoLink().equals(cleanRepo)
+            && latest.videoLink().equals(cleanVideo)
+            && latest.techStack().equals(cleanTech)
+            && latest.answersJson().equals(answersJson)) {
+          return latest;
+        }
       }
       throw new EventRuleException(
           "A teammate submitted a new revision. Reopen your submission and review it first.");
     }
-    db.update(
-        "insert into project(team_id,revision,title,pitch,link,received_at,author_id)"
-            + " values(?,?,?,?,?,?,?)",
-        team,
-        current + 1,
-        title,
-        pitch,
-        link,
-        received.toEpochMilli(),
-        actor.id());
+
+    db.update("""
+        insert into project(
+          team_id, revision, title, pitch, link, received_at, author_id,
+          deck_file_token, repo_link, video_link, tech_stack, answers_json)
+        values(?,?,?,?,?,?,?,?,?,?,?,?)
+        """, team, current + 1, title, pitch, link, received.toEpochMilli(), actor.id(),
+        deckToken, cleanRepo, cleanVideo, cleanTech, answersJson);
     return projects.history(team).getFirst();
+  }
+
+  private static String optionalUrl(String raw, String label, boolean required) {
+    if (raw == null || raw.isBlank()) {
+      if (required) throw new EventRuleException("Enter a full HTTPS " + label + ".");
+      return "";
+    }
+    try {
+      var uri = java.net.URI.create(Rules.text(raw, label, 600));
+      if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null) {
+        String encoded = uri.toASCIIString();
+        if (encoded.length() > 600) {
+          throw new EventRuleException("The encoded " + label + " must fit within 600 characters.");
+        }
+        return encoded;
+      }
+    } catch (IllegalArgumentException ignored) {}
+    throw new EventRuleException("Enter a full HTTPS " + label + ".");
+  }
+
+  private static String optionalLine(String raw, String label, int max) {
+    if (raw == null || raw.isBlank()) return "";
+    String clean = Rules.text(raw, label, max);
+    if (clean.chars().anyMatch(Character::isISOControl)) {
+      throw new EventRuleException(label + " must fit on one line.");
+    }
+    return clean;
   }
 
   @Transactional
@@ -81,14 +206,131 @@ public class CompetitionService {
   public void eventDetails(Organiser actor, String title, String venue) {
     gate.mutable();
     String name = Rules.text(title, "Event name", 100);
-    String location = venue.isBlank() ? "" : Rules.text(venue, "Venue", 120);
+    String location = venue == null || venue.isBlank() ? "" : Rules.text(venue, "Venue", 120);
     db.update("update event_state set title=?, venue=? where id=1", name, location);
+  }
+
+  @Transactional
+  public void updateHackathonConfig(Organiser actor, ConfigUpdate cmd) {
+    gate.mutable();
+    String name = Rules.text(cmd.title(), "Event name", 100);
+    String location = cmd.venue() == null || cmd.venue().isBlank() ? "" : Rules.text(cmd.venue(), "Venue", 120);
+    String desc = cmd.description() == null || cmd.description().isBlank()
+        ? "" : Rules.text(cmd.description(), "Hackathon description", 2000);
+
+    List<String> tracks = new ArrayList<>();
+    if (cmd.tracksText() != null) {
+      for (String line : cmd.tracksText().split("[,\\r\\n]+")) {
+        String clean = line.strip();
+        if (!clean.isEmpty()) {
+          if (clean.length() > 60) throw new EventRuleException("Each track name must fit within 60 characters.");
+          if (!tracks.contains(clean)) tracks.add(clean);
+        }
+      }
+    }
+    if (tracks.size() > 20) throw new EventRuleException("Define at most 20 hackathon tracks.");
+
+    int minSize = Math.max(1, Math.min(4, cmd.minTeamSize()));
+    int maxSize = Math.max(Math.max(2, minSize), Math.min(8, cmd.maxTeamSize()));
+
+    var fileConfig = new FormSchema.FileConfig(cmd.allowedDeckTypes(), cmd.maxDeckMb());
+    String allowedTypes = String.join(",", fileConfig.allowedExtensions());
+
+    List<RubricCriterion> rubric = cmd.rubric();
+    if (rubric == null || rubric.size() != 3) {
+      rubric = EventStore.defaultRubric();
+    } else {
+      int sum = rubric.stream().mapToInt(RubricCriterion::weight).sum();
+      if (sum != 100) {
+        throw new EventRuleException("Judging rubric weights must total 100% (currently " + sum + "%).");
+      }
+    }
+
+    db.update("""
+        update event_state
+        set title=?, venue=?, description=?, tracks_json=?, allow_custom_track=?,
+            min_team_size=?, max_team_size=?, screening_mode=?, deck_policy=?,
+            allowed_deck_types=?, max_deck_mb=?, require_repo_link=?,
+            require_video_link=?, public_project_decks=?, allow_response_edits=?, rubric_json=?
+        where id=1
+        """,
+        name, location, desc, forms.writeJson(tracks), cmd.allowCustomTrack(),
+        minSize, maxSize, cmd.screeningMode().name(), cmd.deckPolicy().name(),
+        allowedTypes, fileConfig.maxSizeMb(), cmd.requireRepoLink(),
+        cmd.requireVideoLink(), cmd.publicProjectDecks(), cmd.allowResponseEdits(),
+        forms.writeJson(rubric));
+  }
+
+  @Transactional
+  public void updateHackathonForm(Organiser actor, String target, String schemaJson) {
+    gate.mutable();
+    List<Field> parsed = forms.parseSchema(schemaJson);
+    String serialized = forms.writeSchema(parsed);
+    String col = switch (target == null ? "" : target.strip().toLowerCase(Locale.ROOT)) {
+      case "registration" -> "registration_form_json";
+      case "team" -> "team_form_json";
+      case "submission" -> "submission_form_json";
+      default -> throw new EventRuleException("Choose a valid hackathon form target.");
+    };
+    db.update("update event_state set " + col + "=? where id=1", serialized);
   }
 
   @Transactional
   public void announce(Organiser actor, String title, String body) {
     gate.mutable();
     post(Rules.text(title, "Title", 100), Rules.text(body, "Announcement", 600), "Update");
+  }
+
+  @Transactional
+  public void addScheduleItem(
+      Organiser actor, Instant startsAt, Instant endsAt, String title, String kind, String location, String description) {
+    gate.mutable();
+    if (startsAt == null) throw new EventRuleException("Enter a start time for the session.");
+    if (endsAt != null && !endsAt.isAfter(startsAt)) {
+      throw new EventRuleException("Session end time must be after start time.");
+    }
+    String cleanTitle = optionalLine(title, "Session title", 120);
+    if (cleanTitle.isEmpty()) throw new EventRuleException("Enter a session title.");
+    String cleanKind = optionalLine(kind, "Session type", 40);
+    if (cleanKind.isEmpty()) cleanKind = "Session";
+    String cleanLocation = optionalLine(location, "Location / room", 120);
+    String cleanDesc = description == null || description.isBlank()
+        ? "" : Rules.text(description, "Session description", 400);
+    db.update("""
+        insert into hackathon_schedule(starts_at, ends_at, title, kind, location, description)
+        values(?,?,?,?,?,?)
+        """, startsAt.toEpochMilli(), endsAt == null ? null : endsAt.toEpochMilli(),
+        cleanTitle, cleanKind, cleanLocation, cleanDesc);
+  }
+
+  @Transactional
+  public void deleteScheduleItem(Organiser actor, long id) {
+    gate.mutable();
+    db.update("delete from hackathon_schedule where id=?", id);
+  }
+
+  @Transactional
+  public void seedStarterSchedule(Organiser actor) {
+    var event = gate.mutable();
+    if (!events.schedule().isEmpty()) return;
+    Instant start = event.opens();
+    Instant end = event.deadline();
+    long span = Math.max(Duration.ofHours(4).toMillis(), end.toEpochMilli() - start.toEpochMilli());
+    addScheduleItem(actor, start, start.plus(Duration.ofMinutes(45)),
+        "Opening Ceremony & Track Briefing", "Ceremony", event.venue().isBlank() ? "Main Auditorium" : event.venue(),
+        "Check-in opens, tracks and judging criteria announced.");
+    addScheduleItem(actor, start.plusMillis(span / 4), start.plusMillis(span / 4).plus(Duration.ofHours(1)),
+        "Mentor Office Hours & Idea Review", "Mentoring", "Mentoring Lounge",
+        "Get architecture feedback and refine your Round 1 pitch deck.");
+    addScheduleItem(actor, start.plusMillis(span / 2), start.plusMillis(span / 2).plus(Duration.ofHours(1)),
+        "Mid-Sprint Check-In & Workshop", "Workshop", "Lab Hall",
+        "Prototype debugging, API integration clinic, and snacks.");
+    addScheduleItem(actor, end.minus(Duration.ofHours(1)), end,
+        "Final Submission Freeze & Deck Upload", "Submission", "Invictus Portal",
+        "Lock your repository link, demo video, and PPT/PDF presentation before the cutoff.");
+    addScheduleItem(actor, end.plus(Duration.ofMinutes(30)), end.plus(Duration.ofHours(2)),
+        "Live Jury Demos & Awards", "Judging", event.venue().isBlank() ? "Main Auditorium" : event.venue(),
+        "Team pitches in assigned demo slots followed by results & certificate distribution.");
   }
 
   @Transactional

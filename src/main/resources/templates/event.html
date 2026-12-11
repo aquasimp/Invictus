@@ -1,13 +1,111 @@
 <th:block th:fragment="content">
-<section class="panel section-space narrow" th:if="${event.published == null}">
-  <div class="panel-head"><h2>Hackathon details</h2></div>
-  <form class="form" method="post" action="/organiser/event/details">
+<div class="actions section-space">
+  <a class="btn" href="/organiser/forms">Open Form Studio (Google-Form Builder)</a>
+  <a class="btn secondary" href="/organiser/responses">View Responses &amp; Screening</a>
+</div>
+
+<section class="panel section-space" th:if="${event.published == null}">
+  <div class="panel-head">
+    <h2>Hackathon settings &amp; rules</h2>
+    <span class="pill" th:text="|Teams ${config.minTeamSize}–${config.maxTeamSize} · ${config.deckPolicy.label()}|"></span>
+  </div>
+  <form class="form" method="post" action="/organiser/event/config">
     <input th:replace="~{fragments :: token}">
-    <label class="field">Event name<input name="title" required maxlength="100" th:value="${event.title}"></label>
-    <label class="field">Venue<input name="venue" maxlength="120" th:value="${event.venue}"></label>
-    <button>Save hackathon details</button>
+    <div class="form-row">
+      <label class="field">Event name<input name="title" required maxlength="100" th:value="${event.title}"></label>
+      <label class="field">Venue<input name="venue" maxlength="120" th:value="${event.venue}"></label>
+    </div>
+    <label class="field">Hackathon description / brief (optional)
+      <textarea name="description" maxlength="2000" rows="3" placeholder="Describe the theme, rules, prizes, and submission expectations." th:text="${config.description}"></textarea>
+    </label>
+
+    <div class="form-row">
+      <label class="field">Configured tracks (comma-separated, optional)
+        <input name="tracksText" maxlength="800" placeholder="e.g. AI &amp; Agents, FinTech, Civic Tech, Sustainability" th:value="${tracksText}">
+        <small>Leave blank to let teams enter any track freely.</small>
+      </label>
+      <div class="form-row">
+        <label class="field">Min team size
+          <select name="minTeamSize">
+            <option th:each="n : ${#numbers.sequence(1, 4)}" th:value="${n}" th:text="${n}" th:selected="${n == config.minTeamSize}"></option>
+          </select>
+        </label>
+        <label class="field">Max team size
+          <select name="maxTeamSize">
+            <option th:each="n : ${#numbers.sequence(2, 8)}" th:value="${n}" th:text="${n}" th:selected="${n == config.maxTeamSize}"></option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label class="field">Registration screening mode
+        <select name="screeningMode">
+          <option value="AUTO_ACCEPT" th:selected="${config.screeningMode.name() == 'AUTO_ACCEPT'}">Instant confirmation (auto-approve)</option>
+          <option value="ORGANISER_REVIEW" th:selected="${config.screeningMode.name() == 'ORGANISER_REVIEW'}">Organiser screening (shortlist teams &amp; PPTs)</option>
+        </select>
+      </label>
+      <label class="field">Project pitch deck (PPT / PDF) policy
+        <select name="deckPolicy">
+          <option value="OPTIONAL" th:selected="${config.deckPolicy.name() == 'OPTIONAL'}">Optional PPT / PDF upload</option>
+          <option value="REQUIRED" th:selected="${config.deckPolicy.name() == 'REQUIRED'}">Required PPT / PDF upload</option>
+          <option value="DISABLED" th:selected="${config.deckPolicy.name() == 'DISABLED'}">Disabled (URL &amp; pitch only)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="form-row">
+      <div class="field">Allowed submission deck formats
+        <div class="check-grid">
+          <label class="checkbox-tile" th:each="ext : ${allDeckExtensions}">
+            <input type="checkbox" name="allowedDeckTypes" th:value="${ext}"
+                   th:checked="${config.allowedDeckTypes.contains(ext)}">
+            <span th:text="|.${ext.toUpperCase()}|"></span>
+          </label>
+        </div>
+      </div>
+      <label class="field">Max submission deck size (MB)
+        <select name="maxDeckMb">
+          <option th:each="mb : ${ {2, 5, 10, 15, 20, 25} }" th:value="${mb}" th:text="|Up to ${mb} MB|" th:selected="${mb == config.maxDeckMb}"></option>
+        </select>
+      </label>
+    </div>
+
+    <div class="check-grid">
+      <label class="checkbox-tile"><input type="checkbox" name="allowCustomTrack" value="true" th:checked="${config.allowCustomTrack}"> Allow custom tracks</label>
+      <label class="checkbox-tile"><input type="checkbox" name="requireRepoLink" value="true" th:checked="${config.requireRepoLink}"> Require repository URL</label>
+      <label class="checkbox-tile"><input type="checkbox" name="requireVideoLink" value="true" th:checked="${config.requireVideoLink}"> Require demo video URL</label>
+      <label class="checkbox-tile"><input type="checkbox" name="publicProjectDecks" value="true" th:checked="${config.publicProjectDecks}"> Show decks in public gallery</label>
+      <label class="checkbox-tile"><input type="checkbox" name="allowResponseEdits" value="true" th:checked="${config.allowResponseEdits}"> Allow form edits before cutoff</label>
+    </div>
+
+    <details>
+      <summary style="color: var(--ink);">Customize judging rubric weights &amp; labels (must sum to 100%)</summary>
+      <div class="stack section-space" th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
+        <div class="form-row">
+          <label class="field">Criterion 1 label<input name="impactLabel" required maxlength="40" th:value="${imp.label}"></label>
+          <label class="field">Weight (%)<input name="impactWeight" type="number" min="0" max="100" required th:value="${imp.weight}"></label>
+        </div>
+        <label class="field">Criterion 1 guidance<input name="impactGuidance" maxlength="200" th:value="${imp.guidance}"></label>
+
+        <div class="form-row">
+          <label class="field">Criterion 2 label<input name="executionLabel" required maxlength="40" th:value="${exe.label}"></label>
+          <label class="field">Weight (%)<input name="executionWeight" type="number" min="0" max="100" required th:value="${exe.weight}"></label>
+        </div>
+        <label class="field">Criterion 2 guidance<input name="executionGuidance" maxlength="200" th:value="${exe.guidance}"></label>
+
+        <div class="form-row">
+          <label class="field">Criterion 3 label<input name="originalityLabel" required maxlength="40" th:value="${ori.label}"></label>
+          <label class="field">Weight (%)<input name="originalityWeight" type="number" min="0" max="100" required th:value="${ori.weight}"></label>
+        </div>
+        <label class="field">Criterion 3 guidance<input name="originalityGuidance" maxlength="200" th:value="${ori.guidance}"></label>
+      </div>
+    </details>
+
+    <button>Save hackathon settings</button>
   </form>
 </section>
+
 <div class="columns" th:if="${event.published == null}">
   <section class="panel">
     <div class="panel-head"><h2>Publish an announcement</h2></div>
@@ -48,6 +146,57 @@
 <div class="panel" th:if="${event.published != null}">
   <p>Results are published and the event record is closed.</p>
 </div>
+
+<section class="panel section-space" th:if="${event.published == null}">
+  <div class="panel-head">
+    <h2>Hackathon agenda &amp; schedule</h2>
+    <form th:if="${scheduleItems.isEmpty()}" class="form campus-inline" method="post" action="/organiser/schedule/starter">
+      <input th:replace="~{fragments :: token}">
+      <button class="secondary btn-sm">Generate 5-session starter agenda</button>
+    </form>
+  </div>
+  <form class="form" method="post" action="/organiser/schedule">
+    <input th:replace="~{fragments :: token}">
+    <div class="form-row">
+      <label class="field">Session title<input name="title" required maxlength="120" placeholder="e.g. Mentor Office Hours"></label>
+      <label class="field">Category
+        <select name="kind">
+          <option value="Ceremony">Ceremony</option>
+          <option value="Workshop">Workshop</option>
+          <option value="Mentoring">Mentoring</option>
+          <option value="Submission">Submission</option>
+          <option value="Judging">Judging</option>
+          <option value="Logistics">Logistics</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-row">
+      <div th:replace="~{fragments :: dateField('startsAt', 'Starts (IST)', '', true, false, null)}"></div>
+      <div th:replace="~{fragments :: dateField('endsAt', 'Ends (IST, optional)', '', false, false, null)}"></div>
+    </div>
+    <div class="form-row">
+      <label class="field">Location / Room (optional)<input name="location" maxlength="120" placeholder="e.g. Main Auditorium"></label>
+      <label class="field">Description (optional)<input name="description" maxlength="400" placeholder="Short session notes"></label>
+    </div>
+    <button>Add schedule session</button>
+  </form>
+  <div class="section-space" th:unless="${scheduleItems.isEmpty()}">
+    <article class="notice" th:each="item : ${scheduleItems}">
+      <div class="spread">
+        <div>
+          <span class="tag" th:text="${item.kind}"></span>
+          <strong th:text="${item.title}"></strong>
+          <small th:text="|${time.format(item.startsAt, 'dd MMM · HH:mm')}${item.endsAt != null ? ' – ' + time.format(item.endsAt, 'HH:mm') : ''} IST${item.location.isEmpty() ? '' : ' · ' + item.location}|"></small>
+        </div>
+        <form class="form campus-inline" method="post" th:action="@{/organiser/schedule/{id}/delete(id=${item.id})}">
+          <input th:replace="~{fragments :: token}">
+          <button class="secondary btn-sm">Remove</button>
+        </form>
+      </div>
+    </article>
+  </div>
+</section>
+
 <div class="section-head"><h2>Event feed</h2><span class="pill" th:text="|${notices.size()} entries|"></span></div>
 <section class="panel"><th:block th:replace="~{fragments :: notices}"></th:block></section>
 </th:block>

@@ -123,6 +123,204 @@ class GoalExpansionTest {
   }
 
   @Test
+  void hackathonScheduleInviteTeamsLogisticsBulkScreeningAndAwardsFlow() throws Exception {
+    var organiser = browser();
+    signInStaff(organiser, "organiser");
+
+    // 1. Custom rubric weights (50/30/20) + Schedule CRUD + Starter Agenda
+    var eventHtml = page(organiser, "/organiser/event");
+    var cfgResp = postForm(organiser, "/organiser/event/config", eventHtml, Map.ofEntries(
+        Map.entry("title", "Invictus Sprint"),
+        Map.entry("venue", "Innovation Hall"),
+        Map.entry("description", "Campus hackathon portal"),
+        Map.entry("tracksText", "Civic tech, AI Systems, Open innovation"),
+        Map.entry("minTeamSize", "1"),
+        Map.entry("maxTeamSize", "4"),
+        Map.entry("screeningMode", "AUTO_ACCEPT"),
+        Map.entry("deckPolicy", "OPTIONAL"),
+        Map.entry("maxDeckMb", "15"),
+        Map.entry("impactLabel", "Impact"),
+        Map.entry("impactWeight", "50"),
+        Map.entry("executionLabel", "Engineering"),
+        Map.entry("executionWeight", "30"),
+        Map.entry("originalityLabel", "Creativity"),
+        Map.entry("originalityWeight", "20")
+    ));
+    seeOther(cfgResp);
+
+    seeOther(postForm(organiser, "/organiser/schedule/starter", page(organiser, "/organiser/event"), Map.of()));
+    var addSession = postForm(organiser, "/organiser/schedule", page(organiser, "/organiser/event"), Map.of(
+        "startsAt", IST.format(clock.instant().plus(Duration.ofHours(3))),
+        "endsAt", IST.format(clock.instant().plus(Duration.ofHours(4))),
+        "title", "Architecture Mentor Clinic",
+        "kind", "Mentoring",
+        "location", "Lab 204",
+        "description", "One-on-one architecture feedback"
+    ));
+    seeOther(addSession);
+
+    String schedulePage = page(organiser, "/schedule");
+    assertThat(schedulePage)
+        .contains("Architecture Mentor Clinic")
+        .contains("Lab 204")
+        .contains("Impact (50%)")
+        .contains("Engineering (30%)")
+        .contains("Creativity (20%)");
+
+    long extraSessionId = events.schedule().stream()
+        .filter(s -> s.title().equals("Architecture Mentor Clinic"))
+        .findFirst().orElseThrow().id();
+    seeOther(postForm(organiser, "/organiser/schedule/" + extraSessionId + "/delete",
+        page(organiser, "/organiser/event"), Map.of()));
+    assertThat(page(organiser, "/schedule")).doesNotContain("Architecture Mentor Clinic");
+
+    // 2. Invite-only Hackathon team creation + invite code enforcement
+    var alice = browser();
+    seeOther(postForm(alice, "/register", page(alice, "/register"), Map.of(
+        "name", "Alice Mercer",
+        "email", "alice@college.test",
+        "password", "AliceStrongPass1",
+        "college", "Northbridge College",
+        "skills", "Backend, LLM",
+        "team", "",
+        "teammates", "3",
+        "teamName", "Cipher Guild",
+        "track", "AI Systems",
+        "inviteOnly", "true"
+    )));
+
+    long cipherId = directory.allTeamIntakes().stream()
+        .filter(t -> t.name().equals("Cipher Guild"))
+        .findFirst().orElseThrow().id();
+    String inviteCode = directory.teamIntake(cipherId).orElseThrow().inviteCode();
+    assertThat(inviteCode).hasSize(6);
+
+    assertThat(page(alice, "/teams?openOnly=true")).doesNotContain("Cipher Guild");
+    assertThat(page(alice, "/teams?q=Cipher&track=AI+Systems")).contains("Cipher Guild").contains("Invite only");
+
+    var bob = browser();
+    seeOther(postForm(bob, "/register", page(bob, "/register"), Map.of(
+        "name", "Bob Carter",
+        "email", "bob@college.test",
+        "password", "BobStrongPass1",
+        "college", "Northbridge College",
+        "skills", "Frontend",
+        "team", ""
+    )));
+
+    var wrongJoin = postForm(bob, "/teams/join", page(bob, "/teams/" + cipherId), Map.of(
+        "team", String.valueOf(cipherId),
+        "inviteCode", "WRONG1"
+    ));
+    assertThat(wrongJoin.statusCode()).isEqualTo(422);
+
+    seeOther(postForm(bob, "/teams/join", page(bob, "/teams/" + cipherId), Map.of(
+        "team", String.valueOf(cipherId),
+        "inviteCode", inviteCode
+    )));
+
+    assertThat(directory.member(
+        db.queryForObject("select id from account where email='bob@college.test'", Long.class)).teamId())
+        .isEqualTo(cipherId);
+
+    // Alice toggles invite mode off then back on
+    seeOther(postForm(alice, "/teams/" + cipherId + "/invite", page(alice, "/teams/" + cipherId + "/intake"), Map.of(
+        "enable", "false"
+    )));
+    assertThat(directory.teamIntake(cipherId).orElseThrow().inviteCode()).isEmpty();
+
+    // 3. Organiser bulk screening + search/filter + logistics & award
+    long aliceId = db.queryForObject("select id from account where email='alice@college.test'", Long.class);
+    long bobId = db.queryForObject("select id from account where email='bob@college.test'", Long.class);
+
+    seeOther(postFormMultiValues(organiser, "/organiser/responses/participants/bulk-screen",
+        page(organiser, "/organiser/responses?tab=participants"),
+        Map.of("status", "APPROVED", "note", "Verified college IDs"),
+        Map.of("ids", List.of(String.valueOf(aliceId), String.valueOf(bobId)))));
+
+    seeOther(postFormMultiValues(organiser, "/organiser/responses/teams/bulk-screen",
+        page(organiser, "/organiser/responses?tab=teams"),
+        Map.of("status", "APPROVED", "note", "Strong proposal"),
+        Map.of("ids", List.of(String.valueOf(cipherId)))));
+
+    assertThat(page(organiser, "/organiser/responses?tab=teams&q=Cipher&status=APPROVED&track=AI+Systems"))
+        .contains("Cipher Guild");
+
+    seeOther(postForm(organiser, "/teams/" + cipherId + "/logistics",
+        page(organiser, "/teams/" + cipherId + "/intake"),
+        Map.of(
+            "booth", "Table A-4",
+            "demoSlot", "15:30 IST",
+            "mentorNotes", "Highlight agent verification metrics",
+            "awardTitle", "Best AI Architecture"
+        )));
+
+    String demoCsv = page(organiser, "/organiser/responses/demo-schedule.csv");
+    assertThat(demoCsv)
+        .contains("Cipher Guild")
+        .contains("Table A-4")
+        .contains("15:30 IST")
+        .contains("Best AI Architecture");
+
+    // 4. Submit project, check filtered gallery, judge all projects, publish & verify awards/cert PDF
+    seeOther(postForm(alice, "/submission", page(alice, "/submission"), Map.of(
+        "expected", "0",
+        "title", "Agent Audit Trail",
+        "pitch", "Deterministic verification ledger for student AI agents.",
+        "link", "https://example.org/agent-audit",
+        "techStack", "Java, Spring Boot"
+    )));
+
+    assertThat(page(alice, "/projects?q=Audit&track=AI+Systems"))
+        .contains("Agent Audit Trail")
+        .contains("Best AI Architecture");
+
+    // Mark Alice & Bob checked in and score all projects so publication gate passes cleanly
+    long now = clock.millis();
+    db.update("update account set checked_at=? where id in (?,?)", now - 10_000, aliceId, bobId);
+
+    var judge1 = browser();
+    signInStaff(judge1, "judge");
+    var judge2 = browser();
+    signInStaff(judge2, "judge2");
+
+    for (var proj : projects.current()) {
+      int s = proj.teamId() == cipherId ? 10 : 8;
+      if (projects.reviews(proj.id()).stream().noneMatch(r -> r.judgeId() == 3L)) {
+        seeOther(postForm(judge1, "/judge/project/" + proj.id(),
+            page(judge1, "/judge/project/" + proj.id()),
+            Map.of("impact", String.valueOf(s), "execution", String.valueOf(s),
+                "originality", String.valueOf(s), "feedback", "Solid engineering")));
+      }
+      if (projects.reviews(proj.id()).stream().noneMatch(r -> r.judgeId() == 4L)) {
+        seeOther(postForm(judge2, "/judge/project/" + proj.id(),
+            page(judge2, "/judge/project/" + proj.id()),
+            Map.of("impact", String.valueOf(s), "execution", String.valueOf(s),
+                "originality", String.valueOf(s), "feedback", "Well tested prototype")));
+      }
+    }
+
+    db.update("update event_state set deadline=? where id=1", now - 60_000L);
+    seeOther(postForm(organiser, "/organiser/publish", page(organiser, "/organiser/results"),
+        Map.of("confirm", "yes")));
+
+    assertThat(page(organiser, "/leaderboard"))
+        .contains("Best AI Architecture")
+        .contains("impact (50%)");
+
+    var aliceCert = certs.forPerson(aliceId).orElseThrow();
+    assertThat(aliceCert.awardTitle()).isEqualTo("Best AI Architecture");
+    assertThat(page(alice, "/verify?code=" + aliceCert.code()))
+        .contains("Verified")
+        .contains("Best AI Architecture")
+        .contains("Alice Mercer");
+
+    var pdfResp = getBytes(alice, "/certificates/" + aliceCert.code() + ".pdf");
+    assertThat(pdfResp.statusCode()).isEqualTo(200);
+    assertThat(new String(pdfResp.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+  }
+
+  @Test
   void campusAnnouncementsQrPassStandaloneBulkAwardCertificatesAndDuplication() throws Exception {
     var organiser = browser();
     signInStaff(organiser, "organiser");

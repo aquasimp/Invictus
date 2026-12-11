@@ -5,8 +5,18 @@
         <span class="sr-only">Search by team, participant or college</span>
         <input type="search" name="q" th:value="${query}" placeholder="Search team, participant or college" maxlength="120">
       </label>
+      <label class="field" th:if="${!config.tracks.isEmpty()}">
+        <span class="sr-only">Filter by track</span>
+        <select name="track">
+          <option value="">All tracks</option>
+          <option th:each="t : ${config.tracks}" th:value="${t}" th:text="${t}" th:selected="${t.equalsIgnoreCase(selectedTrack)}"></option>
+        </select>
+      </label>
+      <label class="checkbox-tile">
+        <input type="checkbox" name="openOnly" value="true" th:checked="${openOnly}"> Open spots only
+      </label>
       <button><svg th:replace="~{fragments :: icon('search')}"></svg> Search</button>
-      <a th:if="${!query.isEmpty()}" class="textlink" href="/teams">Clear</a>
+      <a th:if="${!query.isEmpty() or !selectedTrack.isEmpty() or openOnly}" class="textlink" href="/teams">Clear</a>
     </form>
     <a th:if="${canCreate}" class="btn secondary" href="#create-team">Create a team</a>
     <a th:if="${ownTeamId != null}" class="btn secondary" th:href="@{/teams/{id}(id=${ownTeamId})}">My team</a>
@@ -19,7 +29,7 @@
       <span class="team-folder-label">
         <span>
           <strong th:text="${team.name}"></strong>
-          <small th:text="|${team.members} of ${team.capacity} places filled|"></small>
+          <small th:text="|${team.members} of ${team.capacity} places filled${team.inviteOnly ? ' · Invite only' : ''}|"></small>
         </span>
         <span class="team-folder-arrow"><svg th:replace="~{fragments :: icon('arrow')}"></svg></span>
       </span>
@@ -28,15 +38,23 @@
   <p class="empty" th:if="${teams.isEmpty()}">No matching teams found.</p>
 
   <section th:if="${canCreate}" id="create-team" class="panel section-space narrow">
-    <div class="panel-head"><h2>Create a team</h2><span class="pill">Up to 4 members</span></div>
-    <form class="form" method="post" action="/teams/create">
+    <div class="panel-head"><h2>Create a team</h2><span class="pill" th:text="|${config.minTeamSize}–${config.maxTeamSize} members|"></span></div>
+    <form class="form" method="post" action="/teams/create" enctype="multipart/form-data">
       <input th:replace="~{fragments :: token}">
-      <div th:replace="~{fragments :: teammateCount(1, 3)}"></div>
+      <div th:replace="~{fragments :: teammateCount(${config.minTeammates() > 0 ? config.minTeammates() : 1}, ${config.maxTeammates()}, ${config.maxTeammates()})}"></div>
       <div class="form-row">
         <label class="field">Team name<input name="name" maxlength="60" required placeholder="e.g. Signal House"></label>
-        <label class="field">Track<input name="track" maxlength="60" required placeholder="e.g. Civic tech"></label>
+        <th:block th:replace="~{fragments :: trackField('track', '', ${config})}"></th:block>
       </div>
       <label class="field">Skills wanted<input name="wanted" maxlength="180" required placeholder="e.g. Frontend, API design, pitching"></label>
+      <label class="checkbox-tile">
+        <input type="checkbox" name="inviteOnly" value="true">
+        Invite-only team (generate a private 6-character code for friends)
+      </label>
+      <th:block th:if="${!config.teamForm.isEmpty()}">
+        <p class="overline">Team &amp; Round 1 Intake</p>
+        <div th:replace="~{fragments :: dynamicFields(${config.teamForm}, null)}"></div>
+      </th:block>
       <button>Create team</button>
     </form>
   </section>
