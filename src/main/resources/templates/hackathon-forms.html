@@ -6,13 +6,13 @@
 
   <input type="hidden" id="presets-json-store" th:value="${presetsJson}">
 
-  <div class="tab-bar section-space" role="tablist" aria-label="Hackathon forms">
+  <div class="tab-bar section-space" role="navigation" aria-label="Hackathon forms">
     <a class="tab-link" th:classappend="${activeTab == 'registration' ? 'is-active' : ''}"
-       href="/organiser/forms?tab=registration">1. Participant Registration Form (<span th:text="${config.registrationForm.size()}"></span>)</a>
+       href="/organiser/forms?tab=registration">Registration <span class="pill" th:text="${config.registrationForm.size()}"></span></a>
     <a class="tab-link" th:classappend="${activeTab == 'team' ? 'is-active' : ''}"
-       href="/organiser/forms?tab=team">2. Team &amp; Round 1 Intake Form (<span th:text="${config.teamForm.size()}"></span>)</a>
+       href="/organiser/forms?tab=team">Team intake <span class="pill" th:text="${config.teamForm.size()}"></span></a>
     <a class="tab-link" th:classappend="${activeTab == 'submission' ? 'is-active' : ''}"
-       href="/organiser/forms?tab=submission">3. Project Submission Form (<span th:text="${config.submissionForm.size()}"></span>)</a>
+       href="/organiser/forms?tab=submission">Submission <span class="pill" th:text="${config.submissionForm.size()}"></span></a>
   </div>
 
   <section class="panel" th:if="${published}">
@@ -23,7 +23,7 @@
     <div class="panel-head">
       <div>
         <h2>Participant Registration Form</h2>
-        <small>Shown when students register for the hackathon on /register or My workspace.</small>
+        <small>Students answer these questions when they join the hackathon.</small>
       </div>
     </div>
     <form class="form" method="post" action="/organiser/forms/registration">
@@ -39,7 +39,7 @@
     <div class="panel-head">
       <div>
         <h2>Team &amp; Round 1 Intake Form</h2>
-        <small>Shown when creating a team and editable in the team&apos;s Intake &amp; Round 1 Deck page (ideal for PPT/PDF screening).</small>
+        <small>Teams can update their answers and pitch deck on their intake page.</small>
       </div>
     </div>
     <form class="form" method="post" action="/organiser/forms/team">
@@ -55,7 +55,7 @@
     <div class="panel-head">
       <div>
         <h2>Project Submission Form</h2>
-        <small>Shown on /submission alongside Project Title, Pitch, URL, Pitch Deck (PPT/PDF), Repo, Video, and Tech Stack.</small>
+        <small>These questions appear below the standard project details.</small>
       </div>
     </div>
     <form class="form" method="post" action="/organiser/forms/submission">

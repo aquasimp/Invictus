@@ -86,6 +86,24 @@ class AdvancedFormsAndUploadsTest {
   }
 
   @Test
+  void rejectsUnanswerableQuestionsAndConflictingFieldNames() {
+    assertThatThrownBy(() -> new Field("pick", FieldType.CHECKBOXES, "Choose", "", "", true,
+        List.of("A", "B"), false, 3, null, null, null, null, null, null))
+        .isInstanceOf(EventRuleException.class).hasMessageContaining("minimum");
+    assertThatThrownBy(() -> new Field("text", FieldType.SHORT_TEXT, "Title", "", "", true,
+        List.of(), false, 241, null, null, null, null, null, null))
+        .isInstanceOf(EventRuleException.class).hasMessageContaining("minimum");
+    var pick = new Field("pick", FieldType.SINGLE_CHOICE, "Choice", "", "", false,
+        List.of("A"), true, null, null, null, null, null, null, null);
+    var conflicting = new Field("other_pick", FieldType.SHORT_TEXT, "Details", "", "", false,
+        List.of(), false, null, null, null, null, null, null, null);
+    assertThatThrownBy(() -> FormSchema.validateSchema(List.of(pick, conflicting)))
+        .isInstanceOf(EventRuleException.class).hasMessageContaining("Conflicting");
+    assertThatThrownBy(() -> FormSchema.validateSchema(Arrays.asList(pick, null)))
+        .isInstanceOf(EventRuleException.class);
+  }
+
+  @Test
   void hackathonSupportsOrganiserFormBuilderPptPdfUploadsScreeningAndCustomRubric() throws Exception {
     var organiser = browser();
     var student = browser();
@@ -497,6 +515,86 @@ class AdvancedFormsAndUploadsTest {
         rosterHtml, Map.of("participant", String.valueOf(kiranId), "status", "APPROVED"))))
         .isEqualTo(rosterPath);
     assertThat(page(leader1, "/participant/events")).contains("Alpha Strategists", "Registered");
+  }
+
+  @Test
+  void adminPublishesAndDeletesIndependentHackathonWithSixMembersAndPrivateSubmission() throws Exception {
+    var admin = browser();
+    var student = browser();
+    var staff = browser();
+    signInStaff(staff, "organiser");
+    seeOther(postForm(admin, "/login", page(admin, "/login"),
+        Map.of("email", TestRoster.EMAIL, "password", TestRoster.PASSWORD)));
+    String dashboard = page(admin, "/admin");
+    String start = IST.format(clock.instant().plus(Duration.ofDays(3)));
+    var details = Map.of("title", "Build India!", "category", "Hackathon", "venue", "Studio",
+        "description", "Open innovation", "startsAt", start);
+    String manage = seeOther(postForm(admin, "/organiser/events", dashboard, details));
+    assertThat(manage).isEqualTo("/organiser/events/build-india");
+    assertThat(seeOther(postForm(admin, "/organiser/events", dashboard, details))).isEqualTo(manage + "-2");
+    assertThat(get(student, "/build-india").statusCode()).isEqualTo(404);
+    assertThat(page(admin, manage + "/activities/new?prefill=true")).contains("Build India!");
+    var rules = new HashMap<>(Map.of("title", "Final", "description", "Design", "startsAt", start,
+        "participationMode", "TEAM", "minTeamSize", "2", "maxTeamSize", "7", "requireWoman", "true",
+        "capacity", "1", "submissions", "true", "submitBy", start));
+    var formats = Map.of("formats", List.of("pdf", "pptx"));
+    assertThat(postFormMultiValues(admin, manage + "/activities", dashboard, rules, formats)
+        .statusCode()).isEqualTo(422);
+    rules.put("maxTeamSize", "6");
+    seeOther(postFormMultiValues(admin, manage + "/activities", dashboard, rules, formats));
+    var brochure = new MultipartFilePart("brochure", "guide.pdf", "application/pdf", samplePdf("Guide"));
+    seeOther(postMultipart(admin, manage + "/media", dashboard, Map.of(), List.of(brochure)));
+    seeOther(postForm(admin, manage + "/publish", dashboard, Map.of()));
+    var event = campusEvents.publicPage("build-india", null);
+    long id = event.activities().getFirst().id();
+    String activity = "/events/build-india/activities/" + id;
+    String editor = manage + "/activities/" + id;
+    String guide = "/files/" + event.event().brochure();
+    assertThat(getBytes(student, guide).body()).isEqualTo(brochure.bytes());
+    assertThat(page(student, "/build-india")).contains("female member", "Download brochure", "PDF, PPTX");
+    assertThat(page(admin, editor + "/edit")).contains("submitBy", "requireWoman");
+    seeOther(postForm(admin, "/admin/homepage", dashboard, Map.of("banner", "build-india", "allowOrganisers", "true")));
+    assertThat(page(student, "/")).contains("spotlight", "/build-india").doesNotContain("panel featured-event");
+    seeOther(postForm(student, "/register", page(student, "/register?next=" + activity),
+        Map.of("name", "Team Leader", "email", "leader@six.example", "password", "registration-password", "next", activity)));
+    var form = page(student, activity);
+    assertThat(form).contains("memberEmail", "memberGender");
+    var profile = new HashMap<>(Map.of("teamName", "Nova", "leaderGender", "Man"));
+    var group = Map.of(
+        "memberName", List.of("One", "Two", "Three", "Four", "Five"),
+        "memberEmail", List.of("a@uni.edu", "b@uni.edu", "c@uni.edu", "d@uni.edu", "e@uni.edu"),
+        "memberCollege", Collections.nCopies(5, "College"),
+        "memberGender", Collections.nCopies(5, "Man"));
+    assertThat(postFormMultiValues(student, activity + "/join", form, profile, group).statusCode()).isEqualTo(422);
+    profile.put("leaderGender", "Woman");
+    seeOther(postFormMultiValues(student, activity + "/join", form, profile, group));
+    assertThat(page(student, "/build-india")).contains("e@uni.edu", "Submit file");
+    profile.put("leaderGender", "Man");
+    assertThat(postFormMultiValues(student, activity + "/edit-response", form, profile, group).statusCode()).isEqualTo(422);
+    var wrong = new MultipartFilePart("submission", "demo.txt", "text/plain", "no".getBytes(StandardCharsets.UTF_8));
+    assertThat(postMultipart(student, activity + "/submit", form, Map.of(), List.of(wrong)).statusCode()).isEqualTo(422);
+    var file = new MultipartFilePart("submission", "demo.pdf", "application/pdf", samplePdf("Deck"));
+    seeOther(postMultipart(student, activity + "/submit", form, Map.of(), List.of(file)));
+    assertThat(postMultipart(student, activity + "/submit", form, Map.of(), List.of(file)).statusCode()).isEqualTo(422);
+    assertThat(page(student, activity)).contains("demo.pdf");
+    assertThat(page(admin, editor + "/roster")).contains("e@uni.edu", "demo.pdf");
+    assertThat(page(admin, editor + "/roster.csv")).contains("e@uni.edu", "demo.pdf");
+    String token = db.queryForObject("select submission_token from campus_registration where activity_id=?", String.class, id);
+    assertThat(get(staff, "/files/" + token).statusCode()).isEqualTo(403);
+    assertThat(get(browser(), "/files/" + token).statusCode()).isEqualTo(403);
+    assertThat(getBytes(admin, "/files/" + token).body()).isEqualTo(file.bytes());
+    assertThat(postForm(staff, manage + "/delete", page(staff, "/organiser/events"),
+        Map.of("confirmation", "Build India!")).statusCode()).isEqualTo(403);
+    assertThat(postForm(admin, manage + "/delete", dashboard, Map.of("confirmation", "typo")).statusCode()).isEqualTo(422);
+    seeOther(postForm(admin, manage + "/unpublish", dashboard, Map.of()));
+    assertThat(get(student, guide).statusCode()).isEqualTo(403);
+    assertThat(get(student, "/build-india").statusCode()).isEqualTo(404);
+    seeOther(postForm(admin, manage + "/delete", dashboard, Map.of("confirmation", "Build India!")));
+    assertThat(get(admin, "/files/" + token).statusCode()).isEqualTo(404);
+    assertThat(get(admin, manage).statusCode()).isEqualTo(404);
+    assertThat(page(admin, manage + "-2")).contains("Build India!");
+    seeOther(postForm(admin, "/admin/homepage", dashboard, Map.of("banner", "DEFAULT",
+        "allowOrganisers", "true", "showCounts", "true", "showFeature", "true")));
   }
 
   private static byte[] samplePdf(String text) {

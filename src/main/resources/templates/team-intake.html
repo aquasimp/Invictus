@@ -59,6 +59,11 @@
             <label class="field">Team name<input name="name" required maxlength="60" th:value="${team.name}"></label>
             <th:block th:replace="~{fragments :: trackField('track', ${team.track}, ${config})}"></th:block>
           </div>
+          <label class="field" th:unless="${team.submitted}">Team places including yourself
+            <input type="number" name="capacity" required th:value="${team.capacity}" th:max="${config.maxTeamSize}"
+                   th:min="${config.minimumPlaces(team.members)}">
+            <small>Increase the size to let more members join before your first submission.</small>
+          </label>
           <label class="field" th:unless="${team.submitted}">Skills wanted
             <input name="wanted" maxlength="180" th:value="${team.wanted}" placeholder="e.g. Frontend, ML, Pitching">
           </label>

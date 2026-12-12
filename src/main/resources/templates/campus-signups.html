@@ -23,11 +23,11 @@
       <p th:if="${!signup.teamName.isEmpty()}" th:text="|Team: ${signup.teamName}|"></p>
       <p th:text="|${signup.event} · ${time.formatMillis(signup.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
 
-      <div class="actions section-space" th:if="${!signup.passCode.isEmpty()}" style="align-items: center;">
+      <div class="actions section-space" th:if="${!signup.passCode.isEmpty()}">
         <img th:src="@{/events/{slug}/activities/{id}/pass.png(slug=${signup.slug},id=${signup.activityId})}"
              alt="Activity check-in QR pass" width="84" height="84"
-             style="border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 4px;">
-        <div class="stack" style="gap: .3rem;">
+             class="pass-image">
+        <div class="stack pass-info">
           <a class="textlink" th:href="@{/events/{slug}/activities/{id}(slug=${signup.slug},id=${signup.activityId})}">
             Activity pass &amp; form
           </a>

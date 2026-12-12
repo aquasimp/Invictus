@@ -66,7 +66,7 @@ public class HackathonFormsController {
     var config = events.config();
     var presets = FormSchema.presets();
     return ws.page("hackathon-forms", "Form studio", "Hackathon form builder",
-            "Design custom registration, Round 1 team intake, and final submission forms with PPT/PDF uploads and conditional logic.")
+            "Choose a stage to edit its questions, file requirements and conditional rules.")
         .addObject("event", event)
         .addObject("config", config)
         .addObject("activeTab", tab)

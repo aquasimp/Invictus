@@ -4,18 +4,23 @@
     <form class="form" method="post"
           th:action="${event == null} ? @{/organiser/events} : @{/organiser/events/{slug}/edit(slug=${event.slug})}">
       <input th:replace="~{fragments :: token}">
+      <div class="studio-step" th:if="${event == null}"><span>01</span><div><h2>Event details</h2><small>Next, set up registration and submissions. Drafts stay private.</small></div></div>
       <div class="form-row">
         <label class="field">Event name
           <input name="title" required maxlength="100" placeholder="e.g. Intercollege Sports Fest" th:value="${event?.details?.title}">
         </label>
         <div class="field" data-selector>
           <label for="event-category">Event type</label>
-          <input id="event-category" name="category" required maxlength="50" list="campus-event-types" th:value="${event?.details?.category}" placeholder="Choose or enter a type">
+          <input id="event-category" name="category" required maxlength="50" list="campus-event-types" th:value="${event == null ? initialType : event.details.category}" placeholder="Choose or enter a type">
           <datalist id="campus-event-types">
             <option value="Hackathon" data-description="Team builds and demos"></option>
             <option value="Tech fest" data-description="Talks, exhibits and competitions"></option>
             <option value="Sports fest" data-description="Matches, tournaments and athletics"></option>
             <option value="Cultural fest" data-description="Performances, exhibitions and showcases"></option>
+            <option value="Singing" data-description="Solo and group vocals"></option>
+            <option value="Dance" data-description="Solo, duet or group performance"></option>
+            <option value="Javelin throw" data-description="Field athletics"></option>
+            <option value="Shot put" data-description="Field athletics"></option>
             <option value="Freshers’ party" data-description="A welcome event for new students"></option>
             <option value="Workshop" data-description="A hands-on learning session"></option>
           </datalist>
@@ -31,6 +36,7 @@
         <div th:replace="~{fragments :: dateField('startsAt', 'Start (IST)', ${event == null ? '' : time.formatMillis(event.details.startsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, true, ${event != null}, null)}"></div>
         <div th:replace="~{fragments :: dateField('endsAt', 'End (IST, optional)', ${event?.details?.endsAt == null ? '' : time.formatMillis(event.details.endsAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${event != null}, null)}"></div>
       </div>
+      <label th:if="${event == null}" class="checkbox-tile"><input name="setup" type="checkbox" value="true" th:checked="${initialType == 'Hackathon'}">Continue directly to registration setup with these event details</label>
       <button th:text="${event == null ? 'Create draft' : 'Save event details'}"></button>
     </form>
   </section>

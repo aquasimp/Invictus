@@ -8,6 +8,7 @@
       <span>Submission deadline</span>
       <strong th:text="|${time.format(event.deadline,'dd MMM yyyy, HH:mm:ss')} IST|"></strong>
     </div>
+    <p class="event-requirements" th:if="${config.requireWoman}">At least one female member must confirm participation in <a class="textlink" href="/participant">My workspace</a> before submission.</p>
     <p class="alert-box warn-box section-space"
        th:if="${teamIntake != null and config.screeningEnabled() and teamIntake.status != 'APPROVED'}">
       <span th:text="${teamIntake.status == 'REJECTED' ? 'Your team was not shortlisted for final submission.' : 'Team screening is currently ' + teamIntake.status + '. Check Team intake for details.'}"></span>
@@ -47,7 +48,7 @@
             <span>Presentation deck / report (PPT / PDF)</span>
             <span class="req-mark" th:if="${config.deckPolicy.name() == 'REQUIRED'}"> *</span>
           </span>
-          <div class="file-dropzone" data-file-dropzone
+          <div class="file-dropzone" data-file-dropzone th:data-required="${config.deckPolicy.name() == 'REQUIRED'}"
                th:attr="data-max-mb=${config.maxDeckMb},data-allowed-ext=${#strings.listJoin(config.allowedDeckTypes, ',')}">
             <div class="kept-file-row" th:if="${latest != null and latest.hasDeck()}" data-kept-file>
               <input type="hidden" name="keepDeckToken" th:value="${latest.deckFileToken}" data-keep-token>
@@ -57,7 +58,7 @@
               </span>
               <button type="button" class="secondary btn-sm" data-clear-kept-file>Remove</button>
             </div>
-            <input name="deckFile" type="file"
+            <input name="deckFile" aria-label="Presentation deck or report" type="file"
                    th:accept="${config.deckFileConfig().acceptAttribute()}"
                    th:required="${config.deckPolicy.name() == 'REQUIRED' and (latest == null or !latest.hasDeck())}">
             <small th:text="|Allowed: ${config.deckFileConfig().summaryLabel()}|"></small>

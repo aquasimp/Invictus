@@ -7,6 +7,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
@@ -16,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class CampusEventStore {
   private static final TypeReference<List<Field>> FIELD_LIST = new TypeReference<>() {};
+  private static final TypeReference<List<Member>> MEMBERS = new TypeReference<>() {};
   private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {};
 
   private static final String ACTIVITIES = """
@@ -85,7 +88,8 @@ public class CampusEventStore {
     return new CampusEvent(r.getLong("id"), r.getString("slug"), new Details(
         r.getString("title"), r.getString("category"), r.getString("description"),
         r.getString("venue"), r.getLong("starts_at"), r.getObject("ends_at", Long.class)),
-        r.getBoolean("published"));
+        r.getBoolean("published"), r.getString("banner_token"), r.getString("brochure_token"),
+        r.getObject("created_at", Long.class));
   }
 
   public List<Activity> activities(long event, Long participant) {
@@ -107,7 +111,8 @@ public class CampusEventStore {
         parseParticipation(r.getString("participation_mode")),
         r.getInt("min_team_size"), r.getInt("max_team_size"),
         r.getBoolean("allow_waitlist"), parseApproval(r.getString("approval_mode")),
-        r.getBoolean("allow_edit"), fields);
+        r.getBoolean("allow_edit"), fields, r.getString("rules_json") == null
+            ? ActivityRules.DEFAULT : json.readValue(r.getString("rules_json"), ActivityRules.class));
     return new Activity(r.getLong("id"), details, r.getBoolean("registration_open"),
         r.getInt("registered"), r.getInt("checked_in"), r.getObject("joined_at", Long.class),
         r.getObject("checked_at", Long.class),
@@ -121,8 +126,10 @@ public class CampusEventStore {
     return db.query("""
         select p.id, p.display_name, p.email, r.answer, r.registered_at, r.checked_at,
                r.team_name, r.team_members_json, r.status, r.review_note, r.pass_code,
-               r.answers_json, r.updated_at, r.award_label, cc.code cert_code
+               r.answers_json, r.updated_at, r.award_label, cc.code cert_code,
+               r.members_json, r.submission_token, r.submitted_at, f.original_name
         from campus_registration r
+        left join uploaded_file f on f.token=r.submission_token
         join account p on p.id=r.participant_id
         left join campus_certificate cc on cc.activity_id=r.activity_id and cc.participant_id=r.participant_id
         where r.activity_id=? order by r.registered_at, p.display_name, p.id
@@ -133,15 +140,18 @@ public class CampusEventStore {
             nonNull(r.getString(9), "APPROVED"), nonNull(r.getString(10), ""),
             nonNull(r.getString(11), ""), nonNull(r.getString(12), "{}"),
             r.getObject(13, Long.class), nonNull(r.getString(14), ""),
-            nonNull(r.getString(15), "")), activity);
+            nonNull(r.getString(15), ""), parseList(r.getString(16), MEMBERS),
+            r.getString(17), r.getObject(18, Long.class), r.getString(19)), activity);
   }
 
   public Optional<RosterEntry> registration(long activity, long participant) {
     return db.query("""
         select p.id, p.display_name, p.email, r.answer, r.registered_at, r.checked_at,
                r.team_name, r.team_members_json, r.status, r.review_note, r.pass_code,
-               r.answers_json, r.updated_at, r.award_label, cc.code cert_code
+               r.answers_json, r.updated_at, r.award_label, cc.code cert_code,
+               r.members_json, r.submission_token, r.submitted_at, f.original_name
         from campus_registration r
+        left join uploaded_file f on f.token=r.submission_token
         join account p on p.id=r.participant_id
         left join campus_certificate cc on cc.activity_id=r.activity_id and cc.participant_id=r.participant_id
         where r.activity_id=? and r.participant_id=?
@@ -152,7 +162,8 @@ public class CampusEventStore {
             nonNull(r.getString(9), "APPROVED"), nonNull(r.getString(10), ""),
             nonNull(r.getString(11), ""), nonNull(r.getString(12), "{}"),
             r.getObject(13, Long.class), nonNull(r.getString(14), ""),
-            nonNull(r.getString(15), "")), activity, participant).stream().findFirst();
+            nonNull(r.getString(15), ""), parseList(r.getString(16), MEMBERS),
+            r.getString(17), r.getObject(18, Long.class), r.getString(19)), activity, participant).stream().findFirst();
   }
 
   public List<Signup> signups(long participant) {
@@ -187,11 +198,33 @@ public class CampusEventStore {
         """, eventId, title, body, postedAt, authorName);
   }
 
-  public void insertEvent(long organiser, String slug, Details d) {
+  // The caller holds the event_state row lock until it saves the new event.
+  public String availableSlug(String title) {
+    String prefix = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFKD)
+        .toLowerCase(Locale.ROOT).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    if (prefix.length() > 60) prefix = prefix.substring(0, 60).replaceAll("-$", "");
+    if (prefix.isEmpty()) prefix = "event";
+    if (Set.of("demo", "new", "events", "login", "logout", "register", "admin", "organiser", "participant", "judge",
+        "hackathon", "schedule", "announcements", "teams", "projects", "leaderboard", "certificates",
+        "verify", "submission", "error", "account", "files", "oauth2", "api").contains(prefix)) prefix += "-event";
+    String slug = prefix;
+    for (int n = 2; linkTaken(slug); n++) slug = prefix + "-" + n;
+    return slug;
+  }
+
+  private boolean linkTaken(String slug) {
+    return Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select 1 from campus_event where slug=?)
+            or exists(select 1 from retired_event_link where slug=?)
+            or exists(select 1 from event_state where judged_slug=?)
+        """, Boolean.class, slug, slug, slug));
+  }
+
+  public void insertEvent(long organiser, String slug, Details d, long createdAt) {
     db.update("""
-        insert into campus_event(organiser_id,slug,title,category,description,venue,starts_at,ends_at)
-        values(?,?,?,?,?,?,?,?)
-        """, organiser, slug, d.title(), d.category(), d.description(), d.venue(), d.startsAt(), d.endsAt());
+        insert into campus_event(organiser_id,slug,title,category,description,venue,starts_at,ends_at,created_at)
+        values(?,?,?,?,?,?,?,?,?)
+        """, organiser, slug, d.title(), d.category(), d.description(), d.venue(), d.startsAt(), d.endsAt(), createdAt);
   }
 
   public void updateEvent(long id, Details d) {
@@ -199,6 +232,67 @@ public class CampusEventStore {
         update campus_event set title=?, category=?, description=?, venue=?, starts_at=?, ends_at=?
         where id=?
         """, d.title(), d.category(), d.description(), d.venue(), d.startsAt(), d.endsAt(), id);
+  }
+
+  public Homepage homepage(boolean lock) {
+    return db.queryForObject("""
+        select home_banner,show_feature,show_counts,allow_organisers from event_state where id=1
+        """ + lockClause(lock), (r, n) -> new Homepage(r.getString(1), r.getBoolean(2), r.getBoolean(3), r.getBoolean(4)));
+  }
+
+  public void homepage(Homepage settings) {
+    if (!settings.allowOrganisers())
+      db.update("update account set session_version=session_version+1 where role='ORGANISER'");
+    db.update("update event_state set home_banner=?,show_feature=?,show_counts=?,allow_organisers=? where id=1",
+        settings.banner(), settings.showFeature(), settings.showCounts(), settings.allowOrganisers());
+  }
+
+  public boolean publicMedia(String token) {
+    return Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select 1 from campus_event where published and (banner_token=? or brochure_token=?))
+          or exists(select 1 from event_state where judged_slug is not null and (banner_token=? or brochure_token=?))
+        """, Boolean.class, token, token, token, token));
+  }
+
+  public void media(long event, String banner, String brochure) {
+    db.update("update campus_event set banner_token=?, brochure_token=? where id=?", banner, brochure, event);
+  }
+
+  public void removeFile(String token) {
+    if (token != null && !token.isEmpty())
+      db.update("delete from uploaded_file where token=? and scope in ('EVENT_MEDIA','CAMPUS_SUBMISSION')", token);
+  }
+
+  public void unpublish(CampusEvent event) {
+    db.update("update event_state set home_banner='OFF' where home_banner=?", event.slug());
+    db.update("update campus_event set published=false where id=?", event.id());
+  }
+
+  public void deleteActivity(long id) {
+    db.update("delete from campus_certificate where activity_id=?", id);
+    db.update("delete from campus_registration where activity_id=?", id);
+    db.update("delete from uploaded_file where activity_id=?", id);
+    db.update("delete from campus_activity where id=?", id);
+  }
+
+  public void deleteEvent(CampusEvent event) {
+    unpublish(event);
+    for (var activity : activities(event.id(), null)) deleteActivity(activity.id());
+    db.update("delete from campus_bulletin where event_id=?", event.id());
+    db.update("insert into retired_event_link(slug) values(?)", event.slug());
+    db.update("delete from campus_event where id=?", event.id());
+    removeFile(event.banner());
+    removeFile(event.brochure());
+  }
+
+  public void members(long activity, long participant, List<Member> members) {
+    db.update("update campus_registration set members_json=? where activity_id=? and participant_id=?",
+        json.writeValueAsString(members), activity, participant);
+  }
+
+  public void submit(long activity, long participant, String token, long now) {
+    db.update("update campus_registration set submission_token=?, submitted_at=? where activity_id=? and participant_id=?",
+        token, now, activity, participant);
   }
 
   public void publish(long id) {
@@ -210,12 +304,12 @@ public class CampusEventStore {
         insert into campus_activity(
           title, description, venue, starts_at, ends_at, opens_at, closes_at,
           capacity, question, participation_mode, min_team_size, max_team_size,
-          allow_waitlist, approval_mode, allow_edit, form_schema_json, event_id)
-        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          allow_waitlist, approval_mode, allow_edit, form_schema_json, rules_json, event_id)
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, d.title(), d.description(), d.venue(), d.startsAt(), d.endsAt(), d.opensAt(),
         d.closesAt(), d.capacity(), d.question(), d.participationMode().name(),
         d.minTeamSize(), d.maxTeamSize(), d.allowWaitlist(), d.approvalMode().name(),
-        d.allowEdit(), json.writeValueAsString(d.formFields()), event);
+        d.allowEdit(), json.writeValueAsString(d.formFields()), json.writeValueAsString(d.rules()), event);
   }
 
   public void updateActivity(long id, ActivityDetails d) {
@@ -224,12 +318,12 @@ public class CampusEventStore {
         set title=?, description=?, venue=?, starts_at=?, ends_at=?,
             opens_at=?, closes_at=?, capacity=?, question=?,
             participation_mode=?, min_team_size=?, max_team_size=?,
-            allow_waitlist=?, approval_mode=?, allow_edit=?, form_schema_json=?
+            allow_waitlist=?, approval_mode=?, allow_edit=?, form_schema_json=?, rules_json=?
         where id=?
         """, d.title(), d.description(), d.venue(), d.startsAt(), d.endsAt(), d.opensAt(),
         d.closesAt(), d.capacity(), d.question(), d.participationMode().name(),
         d.minTeamSize(), d.maxTeamSize(), d.allowWaitlist(), d.approvalMode().name(),
-        d.allowEdit(), json.writeValueAsString(d.formFields()), id);
+        d.allowEdit(), json.writeValueAsString(d.formFields()), json.writeValueAsString(d.rules()), id);
   }
 
   public void registrationOpen(long activity, boolean open) {
@@ -308,6 +402,7 @@ public class CampusEventStore {
   public void withdraw(long activity, long participant) {
     db.update("delete from campus_registration where activity_id=? and participant_id=?",
         activity, participant);
+    db.update("delete from uploaded_file where activity_id=? and owner_id=?", activity, participant);
   }
 
   public int attendance(long activity, long participant, Long checkedAt) {

@@ -44,7 +44,8 @@ public final class CampusRosterCsv {
   public static String export(ActivityDetails details, List<RosterEntry> entries, FormService forms) {
     if (details.formFields().isEmpty() && !details.isTeamActivity()
         && details.approvalMode() == college.invictus.domain.CampusEvent.ApprovalMode.INSTANT
-        && !details.allowWaitlist()) {
+        && !details.allowWaitlist() && !details.rules().submissions()
+        && entries.stream().noneMatch(e -> e.submittedAt() != null)) {
       return export(details.question(), entries);
     }
     List<String> headers = new ArrayList<>();
@@ -55,7 +56,10 @@ public final class CampusRosterCsv {
     if (details.isTeamActivity()) {
       headers.add("Team Name");
       headers.add("Teammates");
+      headers.add("Member details");
     }
+    headers.add("Submission file");
+    headers.add("Submitted at (UTC)");
     headers.add("Registered at (UTC)");
     headers.add("Checked in at (UTC)");
     boolean withLegacy = details.formFields().isEmpty() && !details.question().isBlank();
@@ -73,7 +77,10 @@ public final class CampusRosterCsv {
       if (details.isTeamActivity()) {
         row.add(person.teamName());
         row.add(String.join(", ", person.teamMembers()));
+        row.add(String.join(" | ", person.members().stream().map(m -> m.summary()).toList()));
       }
+      row.add(person.submissionName() == null ? "" : person.submissionName());
+      row.add(person.submittedAt() == null ? "" : Instant.ofEpochMilli(person.submittedAt()).toString());
       row.add(Instant.ofEpochMilli(person.joinedAt()).toString());
       row.add(person.checkedAt() == null ? "" : Instant.ofEpochMilli(person.checkedAt()).toString());
       if (withLegacy) row.add(person.answer());

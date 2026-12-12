@@ -2,6 +2,10 @@
   <form class="form auth-form" method="post" action="/register" enctype="multipart/form-data">
     <input th:replace="~{fragments :: token}">
     <input th:if="${next != null}" type="hidden" name="next" th:value="${next}">
+    <div th:if="${next == null}">
+      <h2 th:text="${judged.title}"></h2>
+      <a class="textlink" th:if="${!judged.brochure.isEmpty()}" th:href="|/files/${judged.brochure}|" download>Download brochure</a>
+    </div>
     <label class="field">Display name
       <input name="name" required maxlength="80" autocomplete="name" placeholder="Full name" th:value="${nameValue}">
     </label>

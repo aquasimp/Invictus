@@ -13,6 +13,8 @@ public class FileStore {
     HACKATHON_PARTICIPANT,
     HACKATHON_TEAM,
     HACKATHON_SUBMISSION,
+    EVENT_MEDIA,
+    CAMPUS_SUBMISSION,
     CAMPUS_REGISTRATION
   }
 
@@ -89,6 +91,11 @@ public class FileStore {
         """.formatted(placeholders),
         (r, row) -> new StoredFile(mapMeta(r, row), r.getBytes("data")),
         tokens.toArray());
+  }
+
+  public void removeMedia(String token) {
+    if (token != null && !token.isBlank())
+      db.update("delete from uploaded_file where token=? and scope='EVENT_MEDIA'", token);
   }
 
   public void attachTeam(String token, long teamId) {

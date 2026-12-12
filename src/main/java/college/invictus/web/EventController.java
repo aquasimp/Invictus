@@ -43,7 +43,7 @@ public class EventController {
         .addObject("event", event)
         .addObject("config", config)
         .addObject("tracksText", String.join(", ", config.tracks()))
-        .addObject("allDeckExtensions", List.of("pdf", "ppt", "pptx", "doc", "docx", "png", "jpg", "jpeg", "zip"))
+        .addObject("allDeckExtensions", FormSchema.ALL_FILE_EXTENSIONS)
         .addObject("open", event.acceptingAt(clock.instant()))
         .addObject("scheduleItems", events.schedule())
         .addObject("notices", events.bulletins());
@@ -105,7 +105,9 @@ public class EventController {
       @RequestParam(defaultValue = "") String tracksText,
       @RequestParam(defaultValue = "false") boolean allowCustomTrack,
       @RequestParam(defaultValue = "1") int minTeamSize,
-      @RequestParam(defaultValue = "4") int maxTeamSize,
+      @RequestParam(defaultValue = "6") int maxTeamSize,
+      @RequestParam(required = false) Integer teamLimit,
+      @RequestParam(defaultValue = "false") boolean requireWoman,
       @RequestParam(defaultValue = "AUTO_ACCEPT") ScreeningMode screeningMode,
       @RequestParam(defaultValue = "OPTIONAL") DeckPolicy deckPolicy,
       @RequestParam(value = "allowedDeckTypes", required = false) List<String> allowedDeckTypes,
@@ -129,7 +131,7 @@ public class EventController {
         new RubricCriterion("originality", originalityLabel, originalityWeight, originalityGuidance)
     );
     service.updateHackathonConfig(ws.require(Organiser.class), new ConfigUpdate(
-        title, venue, description, tracksText, allowCustomTrack, minTeamSize, maxTeamSize,
+        title, venue, description, tracksText, allowCustomTrack, minTeamSize, maxTeamSize, teamLimit, requireWoman,
         screeningMode, deckPolicy, allowedDeckTypes, maxDeckMb,
         requireRepoLink, requireVideoLink, publicProjectDecks, allowResponseEdits, rubric));
     ws.flash("Hackathon settings and rules saved.");

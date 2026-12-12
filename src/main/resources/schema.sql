@@ -7,7 +7,7 @@ alter table event_state add column if not exists description varchar(2000) defau
 alter table event_state add column if not exists tracks_json clob default '[]' not null;
 alter table event_state add column if not exists allow_custom_track boolean default true not null;
 alter table event_state add column if not exists min_team_size integer default 1 not null;
-alter table event_state add column if not exists max_team_size integer default 4 not null;
+alter table event_state add column if not exists max_team_size integer default 6 not null;
 alter table event_state add column if not exists screening_mode varchar(24) default 'AUTO_ACCEPT' not null;
 alter table event_state add column if not exists deck_policy varchar(24) default 'OPTIONAL' not null;
 alter table event_state add column if not exists allowed_deck_types varchar(120) default 'pdf,ppt,pptx' not null;
@@ -179,3 +179,22 @@ create table if not exists uploaded_file (
 );
 create index if not exists uploaded_file_token on uploaded_file(token);
 create index if not exists uploaded_file_scope on uploaded_file(scope, team_id, activity_id);
+
+alter table event_state add column if not exists home_banner varchar(80) default 'DEFAULT' not null;
+alter table event_state add column if not exists show_feature boolean default true not null;
+alter table event_state add column if not exists show_counts boolean default true not null;
+alter table event_state add column if not exists allow_organisers boolean default true not null;
+alter table event_state add column if not exists team_limit integer;
+alter table event_state add column if not exists require_woman boolean default false not null;
+alter table campus_event add column if not exists banner_token varchar(40) default '' not null;
+alter table campus_event add column if not exists brochure_token varchar(40) default '' not null;
+alter table campus_event add column if not exists created_at bigint;
+alter table campus_activity add column if not exists rules_json clob;
+alter table campus_registration add column if not exists members_json clob default '[]' not null;
+alter table campus_registration add column if not exists submission_token varchar(40);
+alter table campus_registration add column if not exists submitted_at bigint;
+alter table account add column if not exists female_member boolean default false not null;
+create table if not exists retired_event_link (slug varchar(80) primary key);
+alter table event_state add column if not exists judged_slug varchar(80) default '';
+alter table event_state add column if not exists banner_token varchar(40) default '' not null;
+alter table event_state add column if not exists brochure_token varchar(40) default '' not null;

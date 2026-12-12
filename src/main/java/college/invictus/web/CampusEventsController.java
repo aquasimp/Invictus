@@ -4,6 +4,7 @@ import static college.invictus.web.Workspace.go;
 
 import college.invictus.data.CampusEventStore;
 import college.invictus.data.CertificateStore;
+import college.invictus.data.EventStore;
 import college.invictus.domain.CampusEvent.RosterEntry;
 import college.invictus.domain.FormSchema.Answer;
 import college.invictus.domain.Participant;
@@ -29,6 +30,7 @@ class CampusEventsController {
   private final CertificateStore certs;
   private final FormService forms;
   private final Clock clock;
+  private final EventStore judged;
 
   CampusEventsController(
       Workspace ws,
@@ -36,7 +38,8 @@ class CampusEventsController {
       CampusEventStore store,
       CertificateStore certs,
       FormService forms,
-      Clock clock) {
+      Clock clock, EventStore judged) {
+    this.judged = judged;
     this.ws = ws;
     this.events = events;
     this.store = store;
@@ -51,6 +54,15 @@ class CampusEventsController {
             "Find festivals, tournaments, hackathons and more from your college.")
         .addObject("events", events.directory())
         .addObject("next", "/events");
+  }
+
+  @GetMapping("/{slug:(?!demo$)[a-z0-9-]+}")
+  Object share(@PathVariable String slug) {
+    var competition = judged.event();
+    if (!slug.equals(competition.slug())) return event(slug);
+    if (!competition.acceptingAt(clock.instant())) return go("/hackathon");
+    if (ws.viewer() == null) return go("/register");
+    return go(ws.viewer() instanceof Participant ? "/participant" : "/hackathon");
   }
 
   @GetMapping("/events/{slug}")
@@ -99,7 +111,7 @@ class CampusEventsController {
         .addObject("myAns", myAnswers)
         .addObject("myReg", myReg)
         .addObject("now", clock.millis())
-        .addObject("next", "/events/" + slug);
+        .addObject("next", "/events/" + slug + "/activities/" + activity);
   }
 
   @GetMapping(value = "/events/{slug}/activities/{activity}/pass.png", produces = "image/png")
@@ -115,6 +127,15 @@ class CampusEventsController {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Register for this activity first.");
     }
     return PassQr.png(found.passCode());
+  }
+
+  @PostMapping("/events/{slug}/activities/{activity}/submit")
+  ResponseEntity<Void> submit(@PathVariable String slug, @PathVariable long activity,
+      @RequestParam org.springframework.web.multipart.MultipartFile submission,
+      @RequestParam(defaultValue = "") String returnTo) {
+    events.submit(ws.require(Participant.class), slug, activity, submission);
+    ws.flash("Submission received.");
+    return go("/events/" + slug + ("standalone".equals(returnTo) ? "/activities/" : "#activity-") + activity);
   }
 
   @PostMapping("/events/{slug}/activities/{activity}/join")

@@ -2,9 +2,10 @@
   <a class="textlink" href="/events">All campus events</a>
 
   <section class="panel section-space campus-card">
+    <th:block th:replace="~{event-entry :: media}"></th:block>
     <div class="spread">
       <span class="pill" th:text="${event.details.category}"></span>
-      <span class="pill pill-good" th:text="|${#lists.size(activities)} activities|"></span>
+      <span class="pill pill-good" th:text="${activities.size() == 1 ? '1 activity' : activities.size() + ' activities'}"></span>
     </div>
     <p class="prose section-space" th:text="${event.details.description}"></p>
     <dl class="campus-meta">
@@ -19,6 +20,7 @@
       </div>
     </dl>
     <div class="actions campus-actions">
+      <a class="btn" href="#registration" th:text="${activities.size() == 1 ? 'Registration &amp; submissions' : 'Choose an activity'}"></a>
       <button class="secondary" type="button" data-copy-event hidden>Copy event link</button>
       <span class="muted" role="status" id="event-copy-status"></span>
     </div>
@@ -40,7 +42,7 @@
     </div>
   </section>
 
-  <h2 class="section-space">Activities</h2>
+  <h2 class="section-space" id="registration" th:text="${activities.size() == 1 ? 'Registration' : 'Activities'}">Activities</h2>
   <div class="stack">
     <article class="panel campus-card" th:each="activity : ${activities}" th:id="|activity-${activity.id}|"
              th:with="status=${activity.registrationStatus(now)},
@@ -49,7 +51,7 @@
       <div class="spread">
         <div>
           <h3 th:text="${activity.details.title}"></h3>
-          <p class="prose" th:text="${activity.details.description}"></p>
+          <p class="prose" th:if="${activity.details.description != event.details.description}" th:text="${activity.details.description}"></p>
         </div>
         <div class="actions">
           <span class="pill" th:classappend="${status.name() == 'OPEN' ? 'pill-good' : (status.name() == 'WAITLIST' ? 'pill-accent' : '')}"
@@ -81,7 +83,7 @@
           <dd th:text="${activity.details.isTeamActivity() ? 'Team · ' + activity.details.minTeamSize + '–' + activity.details.maxTeamSize + ' members' : 'Individual'}"></dd>
         </div>
         <div>
-          <dt>Seats</dt>
+          <dt th:text="${activity.details.isTeamActivity() ? 'Teams' : 'Seats'}"></dt>
           <dd th:text="${activity.details.capacity != null ? activity.registered + ' / ' + activity.details.capacity + ' active' + (activity.details.allowWaitlist ? ' (waitlist enabled)' : '') : activity.registered + ' active'}"></dd>
         </div>
         <div th:if="${activity.details.approvalMode.name() == 'ORGANISER_REVIEW'}">
@@ -90,6 +92,7 @@
         </div>
       </dl>
 
+      <th:block th:replace="~{event-entry :: requirements}"></th:block>
       <div class="panel section-space" th:if="${viewer == null}">
         <p class="muted">
           <a class="textlink" th:href="@{/login(next=|/events/${event.slug}#activity-${activity.id}|)}">Sign in</a>
@@ -110,11 +113,11 @@
             <span class="pill pill-good" th:if="${myReg != null and !myReg.awardLabel.isEmpty()}" th:text="${myReg.awardLabel}"></span>
           </div>
 
-          <div class="actions section-space" th:if="${!activity.passCode.isEmpty()}" style="align-items: center;">
+          <div class="actions section-space" th:if="${!activity.passCode.isEmpty()}">
             <img th:src="@{/events/{slug}/activities/{id}/pass.png(slug=${event.slug},id=${activity.id})}"
                  alt="Activity check-in QR pass" width="104" height="104"
-                 style="border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 6px;">
-            <div class="stack" style="gap: .35rem;">
+                 class="pass-image">
+            <div class="stack pass-info">
               <strong>Entry QR Pass</strong>
               <span class="muted">Show this QR code or pass code at the activity desk for instant check-in.</span>
               <div class="actions" th:if="${myReg != null and !myReg.certificateCode.isEmpty()}">
@@ -135,23 +138,13 @@
             <span th:text="${myReg.answer}"></span>
           </p>
 
+          <th:block th:replace="~{event-entry :: submission(false)}"></th:block>
           <details class="section-space" th:if="${activity.canEditResponse(now)}">
             <summary class="btn secondary btn-sm">Edit my registration</summary>
-            <form class="form section-space" method="post" enctype="multipart/form-data" data-native-submit
+            <form class="form section-space" method="post" enctype="multipart/form-data"
                   th:action="@{/events/{slug}/activities/{id}/edit-response(slug=${event.slug},id=${activity.id})}">
               <input th:replace="~{fragments :: token}">
-              <div class="split" th:if="${activity.details.isTeamActivity()}">
-                <div class="field">
-                  <label th:for="|edit-team-name-${activity.id}|">Team name</label>
-                  <input th:id="|edit-team-name-${activity.id}|" name="teamName" maxlength="80" required
-                         th:value="${myReg != null ? myReg.teamName : activity.teamName}">
-                </div>
-                <div class="field">
-                  <label th:for="|edit-team-members-${activity.id}|">Team members (comma-separated)</label>
-                  <input th:id="|edit-team-members-${activity.id}|" name="teamMembers" maxlength="500"
-                         th:value="${myReg != null and myReg.teamMembers != null ? #strings.listJoin(myReg.teamMembers, ', ') : ''}">
-                </div>
-              </div>
+              <th:block th:replace="~{event-entry :: team}"></th:block>
               <div th:if="${!activity.details.formFields.isEmpty()}"
                    th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, ${myAns})}"></div>
               <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">
@@ -173,21 +166,11 @@
           </form>
         </div>
 
-        <form class="form section-space" th:if="${activity.canJoin(now)}" method="post"
-              enctype="multipart/form-data" data-native-submit
+        <form class="form section-space" th:if="${activity.canJoin(now) and viewer.roleLabel() == 'Participant'}" method="post"
+              enctype="multipart/form-data"
               th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
           <input th:replace="~{fragments :: token}">
-          <div class="split" th:if="${activity.details.isTeamActivity()}">
-            <div class="field">
-              <label th:for="|join-team-name-${activity.id}|">Team name</label>
-              <input th:id="|join-team-name-${activity.id}|" name="teamName" maxlength="80" required placeholder="Your team name">
-            </div>
-            <div class="field">
-              <label th:for="|join-team-members-${activity.id}|">Team members (comma-separated)</label>
-              <input th:id="|join-team-members-${activity.id}|" name="teamMembers" maxlength="500"
-                     th:placeholder="|${activity.details.minTeamSize}–${activity.details.maxTeamSize} member names (optional for solo)|">
-            </div>
-          </div>
+          <th:block th:replace="~{event-entry :: team}"></th:block>
           <div th:if="${!activity.details.formFields.isEmpty()}"
                th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, null)}"></div>
           <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">

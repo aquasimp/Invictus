@@ -1,13 +1,40 @@
 <th:block th:fragment="content">
-  <section class="hero hero-home">
+  <section class="event-hero spotlight" th:if="${featured != null}">
+    <div>
+      <span class="studio-label" th:text="${featured.details.category}"></span>
+      <h1 th:text="${featured.details.title}"></h1>
+      <p th:text="|${time.formatMillis(featured.details.startsAt, 'dd MMM yyyy · HH:mm')} IST · ${featured.details.venue}|"></p>
+      <div class="actions">
+        <a class="btn" th:href="|/${featured.slug}|">View event &amp; register <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="btn secondary" th:if="${!featured.brochure.isEmpty()}" th:href="|/files/${featured.brochure}|" download>Brochure</a>
+      </div>
+    </div>
+    <img th:if="${!featured.banner.isEmpty()}" th:src="|/files/${featured.banner}?inline=1|" alt="">
+    <div th:if="${featured.banner.isEmpty()}" class="home-mark"><div th:replace="~{fragments :: glassReveal('hero')}"></div></div>
+  </section>
+  <section class="event-hero spotlight" th:if="${judged.active() and homepage.banner == 'JUDGED'}">
+    <div>
+      <span class="studio-label">Judged hackathon</span>
+      <h1 th:text="${judged.title}"></h1>
+      <p th:text="|Deadline · ${time.format(judged.deadline, 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <div class="actions">
+        <a class="btn" href="/hackathon">View hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="btn secondary" th:if="${open}" th:href="|/${judged.slug}|">Register</a>
+      </div>
+    </div>
+    <img th:if="${!judged.banner.isEmpty()}" th:src="|/files/${judged.banner}?inline=1|" alt="">
+    <div th:if="${judged.banner.isEmpty()}" class="home-mark"><div th:replace="~{fragments :: glassReveal('hero')}"></div></div>
+  </section>
+  <h1 th:if="${homepage.banner == 'OFF'}" class="sr-only">Invictus Event Manager</h1>
+  <section class="hero hero-home" th:if="${homepage.banner == 'DEFAULT'}">
     <div class="hero-inner">
       <div class="hero-copy">
         <h1>Invictus <span>Event Manager</span></h1>
-        <p class="hero-lead">Build dynamic event registration forms, collect PPT/PDF decks, manage team sprints and publish verifiable certificates.</p>
+        <p class="hero-lead">Explore campus events, find your hackathon team and follow your projects from submission to results.</p>
         <div class="hero-actions">
           <a class="hero-action" href="/events">Browse campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-          <a class="hero-ghost" href="/hackathon" th:text="${hackathon.title}"></a>
-          <a th:if="${viewer == null}" class="hero-ghost" href="/login">Sign in</a>
+          <a th:if="${judged.active() and homepage.showFeature and viewer == null and open}" class="hero-ghost" href="/register">Join hackathon</a>
+          <a th:if="${judged.active() and homepage.showFeature and viewer == null and !open}" class="hero-ghost" href="/hackathon">View hackathon</a>
           <a th:if="${viewer != null}" class="hero-ghost" th:href="${viewer.deskPath()}" th:text="${viewer.deskLabel()}"></a>
         </div>
       </div>
@@ -15,31 +42,35 @@
     </div>
   </section>
 
-  <div th:replace="~{fragments :: eventCounts}"></div>
+  <th:block th:if="${judged.active() and homepage.showCounts}"><div th:replace="~{fragments :: eventCounts}"></div></th:block>
 
-  <section class="panel section-space">
+  <section class="panel featured-event" th:if="${judged.active() and homepage.showFeature and homepage.banner != 'JUDGED'}">
     <div class="panel-head">
       <div>
+        <div class="hero-phase" th:classappend="${open ? 'phase-live' : ''}"
+             th:text="${hackathon.published != null ? 'Results published' : (open ? 'Submissions open' : 'Judging in progress')}"></div>
         <h2 th:text="${hackathon.title}"></h2>
-        <small th:text="|Deadline: ${time.format(hackathon.deadline, 'dd MMM yyyy · HH:mm')} IST · Teams ${config.minTeamSize}–${config.maxTeamSize}|"></small>
+        <small th:text="|Deadline · ${time.format(hackathon.deadline, 'dd MMM yyyy · HH:mm')} IST · Teams ${config.minTeamSize}–${config.maxTeamSize}|"></small>
       </div>
       <a href="/hackathon">Open hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
     </div>
-    <p th:text="${!config.description.isEmpty() ? config.description : 'Find your team, submit your PPT/PDF pitch deck and prototype before the cutoff, and follow live judging.'}"></p>
+    <p th:text="${!config.description.isEmpty() ? config.description : 'Visit the hackathon page for the schedule, judging criteria and latest announcements.'}"></p>
     <div class="chip-row" th:if="${!config.tracks.isEmpty()}">
       <span class="pill pill-accent" th:each="t : ${config.tracks}" th:text="${t}"></span>
     </div>
   </section>
 
   <div class="section-head section-space">
-    <h2>Published campus events</h2>
-    <a class="textlink" href="/events">View all campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <h2>Campus events</h2>
+    <a class="textlink" href="/events">View all <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
   </div>
   <section class="panel" th:if="${campusEvents.isEmpty()}">
-    <p class="muted">No published campus events yet. Organisers can create festivals, workshops, and competitions from Manage campus events.</p>
+    <a th:if="${canOrganise}" class="textlink" href="/organiser/events/new">Create a campus event</a>
+    <p class="muted">No campus events have been published yet.</p>
   </section>
   <div class="grid" th:unless="${campusEvents.isEmpty()}">
     <article class="card card-hover campus-card" th:each="ev : ${campusEvents}">
+      <img class="event-cover" th:if="${!ev.banner.isEmpty()}" th:src="|/files/${ev.banner}?inline=1|" loading="lazy" alt="">
       <span class="pill pill-accent" th:text="${ev.details.category}"></span>
       <h3 th:text="${ev.details.title}"></h3>
       <p class="campus-meta">

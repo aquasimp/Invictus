@@ -60,9 +60,12 @@ public class EventStore {
     }
   }
 
-  public record Event(Instant opens, Instant deadline, Instant published, String title, String venue) {
+  public record Event(Instant opens, Instant deadline, Instant published, String title, String venue, String slug,
+                      String banner, String brochure) {
+    public boolean active() { return slug != null; }
+
     public boolean acceptingAt(Instant instant) {
-      return published == null && instant.isBefore(deadline);
+      return active() && published == null && instant.isBefore(deadline);
     }
   }
 
@@ -72,6 +75,8 @@ public class EventStore {
       boolean allowCustomTrack,
       int minTeamSize,
       int maxTeamSize,
+      Integer teamLimit,
+      boolean requireWoman,
       ScreeningMode screeningMode,
       DeckPolicy deckPolicy,
       List<String> allowedDeckTypes,
@@ -91,6 +96,10 @@ public class EventStore {
 
     public boolean screeningEnabled() {
       return screeningMode == ScreeningMode.ORGANISER_REVIEW;
+    }
+
+    public int minimumPlaces(int members) {
+      return Math.max(2, Math.max(members, minTeamSize));
     }
 
     public int minTeammates() {
@@ -155,7 +164,8 @@ public class EventStore {
                 rs.getObject("published_at") == null
                     ? null
                     : Instant.ofEpochMilli(rs.getLong("published_at")),
-                rs.getString("title"), rs.getString("venue")));
+                rs.getString("title"), rs.getString("venue"), rs.getString("judged_slug"),
+                rs.getString("banner_token"), rs.getString("brochure_token")));
   }
 
   public HackathonConfig config() {
@@ -182,8 +192,9 @@ public class EventStore {
         rs.getString("description"),
         tracks,
         rs.getBoolean("allow_custom_track"),
-        Math.max(1, rs.getInt("min_team_size")),
-        Math.max(2, rs.getInt("max_team_size")),
+        Math.clamp(rs.getInt("min_team_size"), 1, 6),
+        Math.clamp(rs.getInt("max_team_size"), 2, 6),
+        rs.getObject("team_limit", Integer.class), rs.getBoolean("require_woman"),
         parseScreening(rs.getString("screening_mode")),
         parseDeckPolicy(rs.getString("deck_policy")),
         deckTypes,

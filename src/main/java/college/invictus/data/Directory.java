@@ -96,13 +96,19 @@ public class Directory {
   }
 
   public Optional<Credentials> credentials(String email) {
-    return db.query("select * from account where email=?", (r, row) -> new Credentials(
-        account(r, row), r.getString("pass_hash"), r.getLong("session_version"), r.getBoolean("enabled")),
-        email).stream().findFirst();
+    return db.query("select * from account where email=?", this::readCredentials, email).stream().findFirst();
+  }
+
+  private Credentials readCredentials(ResultSet r, int row) throws SQLException {
+    return new Credentials(account(r, row), r.getString("pass_hash"),
+        r.getLong("session_version"), r.getBoolean("enabled")
+            && (!"ORGANISER".equals(r.getString("role"))
+                || Boolean.TRUE.equals(db.queryForObject("select allow_organisers from event_state where id=1", Boolean.class))));
   }
 
   public Optional<Account> signedIn(long id, long version) {
-    return db.query("select id,display_name,email,role from account where id=? and session_version=? and enabled",
+    return db.query("select id,display_name,email,role from account where id=? and session_version=? and enabled"
+        + " and (role<>'ORGANISER' or (select allow_organisers from event_state where id=1))",
         this::account, id, version).stream().findFirst();
   }
 
@@ -220,9 +226,10 @@ public class Directory {
     return db.query(TEAMS + " order by t.name", this::mapTeam);
   }
 
-  public List<Team> openTeams() {
+  public List<Team> openTeams(Long requestedTeam) {
     return teams().stream()
-        .filter(team -> !team.submitted() && team.places() > 0 && !team.isInviteOnly())
+        .filter(team -> !team.submitted() && team.places() > 0
+            && (!team.isInviteOnly() || (requestedTeam != null && requestedTeam == team.id())))
         .toList();
   }
 

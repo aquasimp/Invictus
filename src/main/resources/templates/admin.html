@@ -1,8 +1,71 @@
 <th:block th:fragment="content">
-  <div class="actions">
+  <section class="event-hero">
+    <div>
+      <span class="studio-label">Event management</span>
+      <h2>What’s next on campus?</h2>
+      <p>Set the schedule, build a registration form and share one link.</p>
+      <div class="actions">
+        <a class="btn" href="/organiser/events/new?type=Hackathon">Create hackathon <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="btn secondary" href="/organiser/events/new">Create other event</a>
+      </div>
+    </div>
+    <svg class="event-emblem" aria-hidden="true"><use href="/icons.svg#trophy"></use></svg>
+  </section>
+  <div class="actions section-space">
     <a class="btn secondary" href="/organiser/events">Manage campus events</a>
-    <a class="btn secondary" href="/organiser">Hackathon operations</a>
+    <a class="btn secondary" th:if="${judged.active()}" href="/organiser">Hackathon operations</a>
   </div>
+  <section class="panel section-space">
+    <div class="panel-head"><h2>Homepage &amp; access</h2><a href="/">View home</a></div>
+    <form class="form" action="/admin/homepage" method="post">
+      <input th:replace="~{fragments :: token}">
+      <label class="field">First banner
+        <select name="banner">
+          <option value="DEFAULT" th:selected="${homepage.banner == 'DEFAULT'}">Invictus welcome</option>
+          <option value="OFF" th:selected="${homepage.banner == 'OFF'}">Off</option>
+          <option th:if="${judged.active()}" value="JUDGED" th:selected="${homepage.banner == 'JUDGED'}" th:text="|${judged.title} · Judged hackathon|"></option>
+          <option th:each="ev : ${publishedEvents}" th:value="${ev.slug}" th:selected="${homepage.banner == ev.slug}"
+                  th:text="|${ev.details.title} · /${ev.slug}|"></option>
+        </select>
+        <small>Choose any published event to feature its artwork, date and registration link.</small>
+      </label>
+      <div class="check-grid">
+        <label class="checkbox-tile"><input type="checkbox" name="showFeature" value="true" th:checked="${homepage.showFeature}">Show the judged hackathon</label>
+        <label class="checkbox-tile"><input type="checkbox" name="showCounts" value="true" th:checked="${homepage.showCounts}">Show hackathon statistics</label>
+        <label class="checkbox-tile"><input type="checkbox" name="allowOrganisers" value="true" th:checked="${homepage.allowOrganisers}">Allow organiser accounts to sign in and manage events</label>
+      </div>
+      <small>Turn organiser access off to restrict management to admins. Judges and participants keep their access.</small>
+      <button>Save homepage &amp; access</button>
+    </form>
+  </section>
+  <section class="panel section-space">
+    <div class="panel-head"><h2>Judged hackathon</h2><a th:if="${judged.active()}" href="/organiser/event">Edit rules &amp; deadline</a></div>
+    <p>One hackathon at a time can use the shared judging panel, project gallery and leaderboard. Other events run independently.</p>
+    <th:block th:if="${judged.active()}">
+      <div class="studio-inset event-path"><span class="studio-label" th:text="${judged.title}"></span><strong data-event-path th:text="|/${judged.slug}|"></strong></div>
+      <div class="actions section-space">
+        <a class="btn secondary btn-sm" id="public-event-link" th:href="|/${judged.slug}|">Open hackathon</a>
+        <button type="button" class="secondary btn-sm" data-copy-event hidden>Copy registration link</button>
+        <span role="status" id="event-copy-status"></span>
+      </div>
+      <details th:replace="~{event-entry :: assets(${judged}, |/admin/judged/${judged.slug}/media|)}"></details>
+      <details class="delete-zone">
+        <summary>Delete judged hackathon</summary>
+        <form class="form" method="post" th:action="|/admin/judged/${judged.slug}/delete|">
+          <input th:replace="~{fragments :: token}">
+          <p>This permanently removes the judged hackathon, its teams, registrations, projects, files, scores and certificates. Accounts and other events are preserved.</p>
+          <label class="field">Type the exact hackathon name to confirm<input name="confirmation" required autocomplete="off" th:placeholder="${judged.title}"></label>
+          <button>Delete judged hackathon permanently</button>
+        </form>
+      </details>
+    </th:block>
+    <form class="form" th:unless="${judged.active()}" method="post" action="/admin/judged">
+      <input th:replace="~{fragments :: token}">
+      <label class="field">Hackathon name<input name="title" required maxlength="100"></label>
+      <div th:replace="~{fragments :: dateField('deadline', 'Submission deadline (IST)', '', true, false, null)}"></div>
+      <button>Create judged hackathon</button>
+    </form>
+  </section>
   <div class="columns section-space">
     <section class="panel">
       <div class="panel-head"><h2>Assign staff</h2></div>

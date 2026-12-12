@@ -58,7 +58,7 @@
       </div>
       <p class="empty" th:if="${participants.isEmpty()}">No matching hackathon participants found.</p>
 
-      <form th:unless="${participants.isEmpty()}" id="bulk-participants-form" method="post" action="/organiser/responses/participants/bulk-screen">
+      <form th:unless="${participants.isEmpty()}" class="form" id="bulk-participants-form" method="post" action="/organiser/responses/participants/bulk-screen">
         <input th:replace="~{fragments :: token}">
         <div class="screen-inline section-space" th:unless="${published}">
           <select name="status" aria-label="Bulk participant status">
@@ -76,7 +76,7 @@
         <table>
           <thead>
             <tr>
-              <th th:unless="${published}"><input type="checkbox" aria-label="Select all participants" data-select-all="ids"></th>
+              <th th:unless="${published}"><input type="checkbox" form="bulk-participants-form" aria-label="Select all participants" data-select-all="ids"></th>
               <th>Participant</th>
               <th>Team &amp; College</th>
               <th>Status</th>
@@ -141,7 +141,7 @@
       <div class="panel-head"><h2>Teams &amp; Round 1 Submissions (<span th:text="${teams.size()}"></span>)</h2></div>
       <p class="empty" th:if="${teams.isEmpty()}">No matching teams found.</p>
 
-      <form th:unless="${teams.isEmpty()}" id="bulk-teams-form" method="post" action="/organiser/responses/teams/bulk-screen">
+      <form th:unless="${teams.isEmpty()}" class="form" id="bulk-teams-form" method="post" action="/organiser/responses/teams/bulk-screen">
         <input th:replace="~{fragments :: token}">
         <div class="screen-inline section-space" th:unless="${published}">
           <select name="status" aria-label="Bulk team status">
@@ -159,7 +159,7 @@
         <table>
           <thead>
             <tr>
-              <th th:unless="${published}"><input type="checkbox" aria-label="Select all teams" data-select-all="ids"></th>
+              <th th:unless="${published}"><input type="checkbox" form="bulk-teams-form" aria-label="Select all teams" data-select-all="ids"></th>
               <th>Team</th>
               <th>Track &amp; Size</th>
               <th>Logistics &amp; Award</th>

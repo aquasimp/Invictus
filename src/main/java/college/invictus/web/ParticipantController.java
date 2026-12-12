@@ -53,6 +53,8 @@ public class ParticipantController {
             person.deskLabel(),
             "My workspace",
             member.hackathonMember() ? "Your team, project and check-in pass." : null)
+        .addObject("femaleMember", config.requireWoman() && people.femaleMember(person))
+        .addObject("canDeclare", config.requireWoman() && open && (member.teamId() == null || !directory.team(member.teamId()).submitted()))
         .addObject("member", member)
         .addObject("intake", intake)
         .addObject("regAnswers", intake == null ? Map.of() : forms.parseAnswers(intake.answersJson()))
@@ -62,7 +64,7 @@ public class ParticipantController {
         .addObject("event", event)
         .addObject("open", open)
         .addObject("teamValue", team)
-        .addObject("openTeams", open && !member.hackathonMember() ? directory.openTeams() : null);
+        .addObject("openTeams", open && !member.hackathonMember() ? directory.openTeams(team) : null);
   }
 
   @GetMapping(value = "/participant/pass.png", produces = "image/png")
@@ -93,6 +95,13 @@ public class ParticipantController {
   public ResponseEntity<Void> updateRegistration(HttpServletRequest request) {
     people.updateHackathonRegistration(ws.require(Participant.class), request);
     ws.flash("Registration details updated.");
+    return Workspace.go("/participant");
+  }
+
+  @PostMapping("/participant/declaration")
+  public ResponseEntity<Void> declaration(@RequestParam(defaultValue = "false") boolean femaleMember) {
+    people.confirmMember(ws.require(Participant.class), femaleMember);
+    ws.flash("Declaration updated.");
     return Workspace.go("/participant");
   }
 

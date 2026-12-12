@@ -1,0 +1,291 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { chromium, webkit } from 'playwright-core';
+
+const email = 'admin@example.org';
+const password = randomUUID();
+
+async function startApp(t) {
+  const app = spawn('java', ['-jar', process.env.INVICTUS_TEST_JAR || '../target/invictus-1.0.0.jar',
+    '--server.port=0', '--server.address=127.0.0.1', '--server.servlet.session.cookie.secure=false',
+    '--spring.datasource.url=jdbc:h2:mem:browser;DB_CLOSE_DELAY=-1'], {
+    windowsHide: true, env: { ...process.env, INVICTUS_ADMIN_EMAIL: email, INVICTUS_ADMIN_PASSWORD: password },
+  });
+  t.after(() => app.kill());
+  app.stderr.pipe(process.stderr);
+  return new Promise((resolve, reject) => {
+    let output = '';
+    app.on('error', reject);
+    app.on('exit', () => reject(Error(output)));
+    app.stdout.on('data', data => {
+      output += data;
+      const port = output.match(/Tomcat started on port (\d+)/)?.[1];
+      if (port && output.includes('Started InvictusApplication')) resolve('http://127.0.0.1:' + port);
+    });
+  });
+}
+
+const field = (id, type, extra = {}) => ({ id, type, label: id, required: true, ...extra });
+const schema = [
+  field('Profile', 'SECTION'),
+  field('Name', 'SHORT_TEXT'),
+  field('Interests', 'CHECKBOXES', { options: ['Design', 'Code'], allowOther: true, minLength: 2, maxLength: 2 }),
+  field('Details', 'PARAGRAPH', { condition: { fieldId: 'Interests', operator: 'EQUALS', value: 'Design' } }),
+  field('Contact', 'EMAIL'),
+  field('Phone', 'PHONE'),
+  field('Site', 'URL'),
+  field('Points', 'NUMBER', { minNumber: 0.5, maxNumber: 10 }),
+  field('Day', 'DATE'),
+  field('Time', 'TIME'),
+  field('Level', 'LINEAR_SCALE'),
+  field('Course', 'DROPDOWN', { options: ['IT', 'CS'] }),
+  field('Track', 'SINGLE_CHOICE', { options: ['Apps', 'Web'] }),
+  field('Consent', 'AGREEMENT'),
+  field('Deck', 'FILE_UPLOAD'),
+];
+
+test('Form studio, registration, team intake and campus signups', { timeout: 120000 }, async t => {
+  const baseURL = await startApp(t);
+  const engine = process.env.UI_BROWSER === 'webkit' ? webkit : chromium;
+  const browser = await engine.launch();
+  t.after(() => browser.close());
+  const errors = [];
+  async function open(width) {
+    const page = await browser.newPage({ baseURL, viewport: { width, height: 850 }, colorScheme: 'dark' });
+    page.setDefaultTimeout(6000);
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', e => { if (/Content Security Policy/.test(e.text())) errors.push(e.text()); });
+    return page;
+  }
+  const fits = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url());
+  const enter = async (page, values) => {
+    for (const [name, value] of Object.entries(values)) await page.locator('[name="' + name + '"]').fill(value);
+  };
+  const submit = async (page, selector) => {
+    const navigated = page.waitForEvent('domcontentloaded');
+    await page.locator(selector).click();
+    await navigated;
+  };
+  const admin = await open(1340);
+  await admin.goto('/login');
+  await enter(admin, { email, password });
+  await submit(admin, '.auth-submit');
+
+  async function importFields(tab, fields) {
+    await admin.goto('/organiser/forms?tab=' + tab);
+    await admin.getByText('Import / export', { exact: true }).click();
+    const json = admin.getByLabel('Form definition JSON');
+    await json.fill(JSON.stringify(fields));
+    await admin.getByText('Load JSON into builder').click();
+    assert.equal(await admin.locator('.fb-list .fb-card').count(), fields.length);
+    await admin.getByText('Preview', { exact: true }).click();
+  }
+  await importFields('registration', schema);
+  const imported = admin.getByLabel('Form definition JSON');
+  const cycle = field('Cycle', 'SHORT_TEXT', { condition: { fieldId: 'Cycle', operator: 'NOT_EMPTY', value: '' } });
+  await imported.fill(JSON.stringify([cycle]));
+  await admin.getByText('Load JSON into builder').click();
+  await admin.getByText(/circular dependency/).waitFor();
+  const preview = admin.locator('.fb-preview');
+  const details = preview.locator('[data-field-id=Details]');
+  assert.ok(await details.isHidden());
+  await preview.getByText('Design', { exact: true }).click();
+  assert.ok(await details.isVisible());
+  await preview.getByText('Other (please specify)').click();
+  await preview.getByLabel('Specify your answer').fill('Art');
+  await preview.locator('input[type=email]').fill('invalid');
+  await submit(admin, 'form[action$="/registration"] > button');
+  await admin.getByText('Hackathon form saved.').waitFor();
+  await importFields('team', [field('Name', 'SHORT_TEXT')]);
+  await submit(admin, 'form[action$="/team"] > button');
+  const student = await open(360);
+  await student.goto('/');
+  await student.locator('label[for=theme-light]').click();
+  await student.waitForSelector('html[data-theme=light]');
+  await student.goto('/register');
+  assert.equal(await student.locator('html').getAttribute('data-theme'), 'light');
+  await student.emulateMedia({ reducedMotion: 'reduce' });
+  await student.locator('label[for=theme-dark]').click();
+  assert.equal(await student.locator('html').getAttribute('data-theme'), 'dark');
+  await fits(student);
+  await enter(student, { name: 'Sample Student', email, password, skills: 'Java', cf_Name: 'Personal answer',
+    cf_Contact: 'sample@example.org', cf_Phone: '+91 9876543210', cf_Site: 'https://example.org',
+    cf_Points: '4.5', cf_Day: '2030-01-01', cf_Time: '10:30' });
+  const first = student.locator('[name=cf_Interests]').first();
+  await first.check();
+  assert.equal(await first.evaluate(el => el.validity.valid), false);
+  await student.locator('[name=cf_Interests][value=__other__]').check();
+  await enter(student, { cf_other_Interests: 'Art', cf_Details: 'Designing interfaces' });
+  await student.locator('[name=cf_Course]').selectOption('CS');
+  await student.locator('[name=cf_Track]').first().check();
+  await student.locator('.scale-chip').first().click();
+  await student.locator('[name=cf_Consent]').check();
+  const file = student.locator('[name=cf_Deck]');
+  await file.setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('test') });
+  assert.equal(await file.evaluate(el => el.validity.valid), false);
+  await file.setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+  await student.getByLabel('Add a teammate place').click();
+  await enter(student, { teamName: 'Test Team', track: 'Cloud', team_cf_Name: 'Team answer' });
+  await student.getByLabel('Remove a teammate place').click();
+  assert.ok(await student.locator('[name=team_cf_Name]').isDisabled());
+  await student.getByLabel('Add a teammate place').click();
+  await fits(student);
+  await student.check('[name=inviteOnly]');
+  await student.click('.auth-submit');
+  await student.locator('.form-error:visible').waitFor();
+  assert.equal(await file.evaluate(el => el.files[0].name), 'slides.pdf');
+  await enter(student, { email: 'student@example.org' });
+  await submit(student, '.auth-submit');
+  await student.getByText('Personal answer', { exact: true }).first().waitFor();
+  await student.locator('a[href$="/intake"]').first().click();
+  await student.getByText('Team answer', { exact: true }).first().waitFor();
+  await fits(student);
+
+  const teamId = new URL(student.url()).pathname.split('/')[2];
+  const guest = await open(390);
+  await guest.goto('/register?team=' + teamId);
+  await guest.locator('input[name=inviteCode]:required').waitFor();
+  assert.equal(await guest.locator('[name=team]').inputValue(), teamId);
+  assert.ok(await guest.locator('[name=team_cf_Name]').isDisabled());
+  await admin.goto('/organiser/events/new');
+  await admin.locator('.date-wheel-trigger').first().click();
+  await admin.getByRole('spinbutton', { name: 'Year' }).press('ArrowDown');
+  await admin.getByText('Set date and time', { exact: true }).click();
+  assert.ok(await admin.locator('[name=startsAt]').inputValue());
+  await admin.locator('.invictus-selector button').first().click();
+  await admin.getByText('Workshop', { exact: true }).first().click();
+  const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await enter(admin, { title: 'Workshop Day', venue: 'Auditorium', description: 'Campus programme',
+    startsAt: day + 'T10:00', endsAt: day + 'T09:00' });
+  assert.ok(await admin.locator('[name=endsAt]').evaluate(el => !el.validity.valid));
+  await enter(admin, { endsAt: day + 'T18:00' });
+  await submit(admin, '.campus-form-panel form > button');
+  const manage = new URL(admin.url()).pathname;
+  await admin.goto(manage + '/activities/new');
+  await enter(admin, { title: 'Drawing workshop', description: 'Bring a sketchbook.' });
+  assert.ok(await admin.locator('[name=minTeamSize]').isHidden());
+  await admin.locator('[name=participationMode]').selectOption('TEAM');
+  await admin.locator('.fb-palette-btn').first().click();
+  await admin.locator('.fb-card-body input').first().fill('College');
+  await submit(admin, 'form[action$="/activities"] > button');
+  await submit(admin, 'form[action$="/publish"] button');
+  const link = await admin.locator('#public-event-link').getAttribute('href');
+  await guest.goto(link);
+  await guest.getByText('create a participant account', { exact: true }).click();
+  assert.match(await guest.locator('[name=next]').inputValue(), /#activity-\d+$/);
+  await guest.goto(link);
+  await guest.getByText('Shareable form').click();
+  const standalone = guest.url();
+  await guest.getByText('Create account', { exact: true }).click();
+  await enter(guest, { name: 'Guest Student', email: 'guest@example.org', password });
+  await submit(guest, '.auth-submit');
+  assert.equal(guest.url(), standalone);
+  await student.goto(link);
+  await enter(student, { teamName: 'Sketchers', teamMembers: 'Sam' });
+  await student.locator('[data-field-type=SHORT_TEXT] input').fill('College A');
+  await submit(student, 'form[action$="/join"] button');
+  await student.locator('.pass-image').waitFor();
+  assert.match(student.url(), /#activity-\d+$/);
+  await fits(student);
+  await student.getByText('Edit my registration', { exact: true }).click();
+  await student.locator('[data-field-type=SHORT_TEXT] input').fill('College B');
+  await submit(student, 'form[action$="/edit-response"] button');
+  await student.getByText('College B', { exact: true }).first().waitFor();
+  await admin.locator('a[href$="/roster"]').first().click();
+  await admin.locator('[data-select-all]').check();
+  assert.ok(await admin.locator('[name=participants]').first().isChecked());
+  assert.deepEqual(errors, []);
+});
+
+test('Admin shares a hackathon, participant grows a team and submits a file', { timeout: 90000 }, async t => {
+  const baseURL = await startApp(t);
+  const browser = await (process.env.UI_BROWSER === 'webkit' ? webkit : chromium).launch();
+  t.after(() => browser.close());
+  const admin = await browser.newPage({ baseURL, viewport: { width: 1370, height: 900 } });
+  const leader = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+  const errors = [];
+  for (const page of [admin, leader]) {
+    page.setDefaultTimeout(7000);
+    page.on('pageerror', e => errors.push(e.message));
+  }
+  const submit = async (page, selector) => {
+    const navigated = page.waitForEvent('domcontentloaded');
+    await page.locator(selector).click();
+    await navigated;
+  };
+  const fits = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url());
+  const screenshot = async (page, name) => {
+    if (process.env.INVICTUS_SCREENSHOTS) await page.screenshot({ path: '../target/' + name + '.png', animations: 'disabled' });
+  };
+  await admin.goto('/login');
+  await admin.fill('[name=email]', email);
+  await admin.fill('[name=password]', password);
+  await submit(admin, '.auth-submit');
+  await screenshot(admin, 'studio-admin');
+  await admin.getByText('Create hackathon', { exact: true }).click();
+  const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await admin.fill('[name=title]', 'Build India');
+  await admin.fill('[name=venue]', 'Main auditorium');
+  await admin.fill('[name=description]', 'Solve a problem for your city.');
+  await admin.fill('[name=startsAt]', day + 'T10:00');
+  await submit(admin, '.campus-form-panel form > button');
+  assert.equal(await admin.inputValue('[name=participationMode]'), 'TEAM');
+  assert.equal(await admin.inputValue('[name=maxTeamSize]'), '6');
+  await admin.fill('[name=capacity]', '10');
+  await admin.check('[name=requireWoman]');
+  await admin.check('[name=submissions]');
+  await admin.fill('[name=submitBy]', day + 'T18:00');
+  await admin.uncheck('[name=formats][value=ppt]');
+  await fits(admin);
+  await screenshot(admin, 'studio-rules');
+  await submit(admin, 'form[action$="/activities"] > button');
+  await submit(admin, 'form[action$="/publish"] button');
+  const link = await admin.getAttribute('#public-event-link', 'href');
+  assert.equal(link, '/build-india');
+  await leader.goto(link);
+  await leader.getByText('create a participant account', { exact: true }).click();
+  await leader.fill('[name=name]', 'Six Leader');
+  await leader.fill('[name=email]', 'leader@university.edu');
+  await leader.fill('[name=password]', password);
+  await submit(leader, '.auth-submit');
+  await leader.fill('[name=teamName]', 'Six');
+  await leader.selectOption('[name=leaderGender]', 'Man');
+  await leader.click('[data-add-member]');
+  await leader.click('[data-remove-member]');
+  for (let i = 0; i < 5; i++) {
+    if (i) await leader.click('[data-add-member]');
+    const member = leader.locator('.member-slot').nth(i);
+    await member.locator('[name=memberName]').fill('Member ' + i);
+    await member.locator('[name=memberEmail]').fill('member' + i + '@university.edu');
+    await member.locator('[name=memberGender]').selectOption('Man');
+  }
+  assert.ok(await leader.isDisabled('[data-add-member]'));
+  assert.equal(await leader.locator('[name=leaderGender]').evaluate(el => el.validity.valid), false);
+  await leader.locator('[name=memberGender]').last().selectOption('Woman');
+  await fits(leader);
+  await screenshot(leader, 'studio-mobile');
+  await submit(leader, 'form[action$="/join"] button[type=submit]');
+  await leader.locator('[name=submission]').setInputFiles({
+    name: 'proposal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\\n%%EOF')
+  });
+  await submit(leader, 'form[action$="/submit"] button');
+  await leader.getByText('proposal.pdf', { exact: true }).waitFor();
+  await leader.getByText('Edit my registration', { exact: true }).click();
+  assert.equal(await leader.locator('[name=memberEmail]').last().inputValue(), 'member4@university.edu');
+  await fits(leader);
+  await admin.locator('a[href$="/roster"]').first().click();
+  await admin.getByText('proposal.pdf', { exact: true }).waitFor();
+  await admin.goto('/admin');
+  await admin.getByText('Delete judged hackathon', { exact: true }).click();
+  await admin.fill('[action^="/admin/judged/"] [name=confirmation]', 'Campus Hackathon');
+  await submit(admin, '[action^="/admin/judged/"][action$="/delete"] button');
+  await admin.fill('[action="/admin/judged"] [name=title]', 'Next Edition');
+  await admin.fill('[name=deadline]', day + 'T18:00');
+  await submit(admin, '[action="/admin/judged"] > button');
+  await admin.getByText('Hackathon settings & rules').waitFor();
+  await leader.goto('/build-india');
+  await leader.getByText('proposal.pdf', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});

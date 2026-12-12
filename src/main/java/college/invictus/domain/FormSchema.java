@@ -11,7 +11,8 @@ public final class FormSchema {
   public static final int MAX_FIELDS = 40;
   public static final Pattern FIELD_ID = Pattern.compile("[a-zA-Z0-9_-]{1,48}");
   public static final List<String> ALL_FILE_EXTENSIONS = List.of(
-      "pdf", "ppt", "pptx", "doc", "docx", "png", "jpg", "jpeg", "webp", "zip", "csv", "txt");
+      "pdf", "ppt", "pptx", "doc", "docx", "png", "jpg", "jpeg", "webp", "zip", "csv", "txt",
+      "mp3", "wav", "mp4", "xlsx");
 
   public enum FieldType {
     SHORT_TEXT("Short text", false),
@@ -190,6 +191,9 @@ public final class FormSchema {
             if (trimmed.length() > 120 || trimmed.chars().anyMatch(Character::isISOControl)) {
               throw new EventRuleException("Choice option for '" + label + "' must be 1 to 120 characters on one line.");
             }
+            if (trimmed.equals("__other__")) {
+              throw new EventRuleException("Use a different option name for '" + label + "'.");
+            }
             if (!cleanOptions.contains(trimmed)) cleanOptions.add(trimmed);
           }
         }
@@ -207,6 +211,15 @@ public final class FormSchema {
       if (maxLength != null && maxLength < 1) maxLength = null;
       if (minLength != null && maxLength != null && minLength > maxLength) {
         throw new EventRuleException("Minimum length cannot exceed maximum length for '" + label + "'.");
+      }
+      int possible = switch (type) {
+        case CHECKBOXES -> options.size() + (allowOther ? 1 : 0);
+        case SHORT_TEXT, PARAGRAPH -> maxLength == null
+            ? (type == FieldType.PARAGRAPH ? 2000 : 240) : Math.min(maxLength, 4000);
+        default -> Integer.MAX_VALUE;
+      };
+      if (minLength != null && minLength > possible) {
+        throw new EventRuleException("The minimum for '" + label + "' exceeds " + possible + ".");
       }
       if (minNumber != null && maxNumber != null && minNumber > maxNumber) {
         throw new EventRuleException("Minimum number cannot exceed maximum number for '" + label + "'.");
@@ -332,12 +345,17 @@ public final class FormSchema {
     }
     Map<String, Field> byId = new LinkedHashMap<>();
     for (Field f : fields) {
+      if (f == null) throw new EventRuleException("A form question cannot be null.");
       if (byId.containsKey(f.id())) {
         throw new EventRuleException("Duplicate field identifier '" + f.id() + "'.");
       }
       byId.put(f.id(), f);
     }
     for (Field f : fields) {
+      if ((f.allowOther() && byId.containsKey("other_" + f.id()))
+          || (f.type() == FieldType.FILE_UPLOAD && byId.containsKey("keep_" + f.id()))) {
+        throw new EventRuleException("Conflicting field identifiers for '" + f.label() + "'.");
+      }
       if (f.condition() != null) {
         Field target = byId.get(f.condition().fieldId());
         if (target == null || !target.type().isInput()) {

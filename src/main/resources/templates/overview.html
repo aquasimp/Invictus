@@ -4,6 +4,7 @@
     <div class="hero-copy">
       <span class="hero-phase" th:classappend="${open ? 'phase-live' : ''}" th:text="${event.published != null ? 'Results published' : (open ? 'Build sprint live' : 'Judging in progress')}"></span>
       <h1 th:text="${event.title}"></h1>
+      <th:block th:replace="~{event-entry :: media}"></th:block>
       <p class="hero-lead" th:text="${!config.description.isEmpty() ? config.description : (open ? 'Find teammates, build your prototype and submit your project before the deadline.' : 'Explore team projects and follow the final standings.')}"></p>
       <div class="chip-row" th:if="${!config.tracks.isEmpty()}">
         <span class="pill pill-accent" th:each="t : ${config.tracks}" th:text="${t}"></span>
@@ -46,6 +47,11 @@
           <dt><svg th:replace="~{fragments :: icon('trophy')}"></svg> Judging rubric</dt>
           <dd th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}"
               th:text="|${imp.weight}% ${imp.label} · ${exe.weight}% ${exe.label} · ${ori.weight}% ${ori.label}|"></dd>
+        </div>
+        <div class="hero-detail" th:if="${config.requireWoman or config.teamLimit != null}">
+          <dt>Eligibility</dt>
+          <dd th:if="${config.requireWoman}">At least one female member per team</dd>
+          <dd th:if="${config.teamLimit != null}" th:text="|${config.teamLimit} teams maximum|"></dd>
         </div>
         <div class="hero-detail">
           <dt><svg th:replace="~{fragments :: icon('teams')}"></svg> Team size &amp; deck</dt>

@@ -36,18 +36,28 @@ The **Teams** directory opens each roster in its own glass folder. Guests and pa
 
 Participants can add or update their college in **My workspace**. The theme-aware folder layout uses Thymeleaf and `src/main/resources/static/team-folders.css`, adapted from the supplied Glass Folder Cards design.
 
-At hackathon registration, participants can start solo, join an open team, or create a team with one to three teammate places. The team folder shows available capacity and lets members copy the link so friends can register with the team selected.
+At hackathon registration, participants can start solo, join an open team, or create a team within the configured size limits. Copy the team folder link to preselect the team for a friend. Invite-only teams also require the six-character code shown on the team intake page.
 
-## Host a campus event
+## Run hackathons, cultural programmes and sports
 
-1. Sign in as an organiser and open **Manage campus events**. Create a draft with your own event name, type, dates, venue and description.
-2. Add activities such as cricket, basketball and volleyball. Each activity can have its own venue, schedule, registration window, participant limit and one required short-answer question such as team name. For a standalone event, add a single activity.
-3. Publish and copy the public event link. Students can use the same Invictus account to register for several activities and track them in **My registrations**. They can withdraw before the activity starts if they haven't checked in.
-4. Open an activity's **View roster** to see names, email addresses and registration answers, mark attendance, or export a CSV. The roster is visible to the organiser who owns the event.
+1. In **Administration**, choose **Create hackathon** or **Create other event**. Pick a category or enter your own. Use **Continue directly to registration setup** to prefill a standalone activity, or create several activities such as singing, dance, javelin throw and shot put under one programme.
+2. In the activity editor, set the schedule and registration window in IST. Registration opens at publication and closes at the activity start unless you set narrower dates. Choose team or individual registration, capacity, screening, waitlists and response edits. Each team uses one place. Pending and approved entries occupy capacity.
+3. For team entries, set the minimum and maximum including the leader. Hackathons allow up to six people. Other activities allow up to ten. Enable **Collect member names, emails and colleges** for an editable roster. Email addresses must be distinct within the activity, and college is optional. The optional female-member requirement includes the leader and relies on the roster supplied by the participant.
+4. Add registration questions. Enable **Accept file submissions** for a separate upload window, deadline, allowed formats, size limit (1–25 MB), instructions and replacement policy. Supported formats include PDF, PowerPoint, Word, XLSX, images, ZIP, CSV, TXT, MP3, WAV and MP4. Approved entrants can submit from the event or **My registrations**. The leader uploads for a team. A replacement supersedes the previous file.
+5. Admins can add banner artwork and a PDF under **Banner & brochure**. Publish, then copy the registration link. For example, *Build India* gets `/build-india` and the next event with that name gets `/build-india-2`. Published links work before sign-in. Sign-in and account creation return entrants to the selected registration. Renaming keeps the original link. Deleted links stay retired. Use a publicly reachable Invictus host for sharing off campus.
+6. Open **View roster** to review registrations, download files, check attendance and export CSV. Admins manage all events. Organisers manage their own campus events. Under **Administration → Homepage & access**, select a published event for the first banner or switch it off, show or hide the judged competition and its statistics, and enable or disable organiser accounts globally.
+7. Pause registration to keep the page live, or unpublish to hide the event and keep records. Permanent deletion requires an admin and the exact name. Deleting a campus event removes its activities, entries, uploads, announcements and certificates. Deleting the last activity returns the event to drafts.
 
-Registration closes at the activity start unless you set an earlier cutoff. Pausing registration keeps existing signups in place. Campus activities use individual registrations, including when you ask students for their team name. The built-in Campus Hackathon has its own team, project, judging and certificate workflow.
+**Judged hackathon** uses the shared project gallery, judges, ranking and team folders for one competition at a time. Its rules and team limit live under **Event & deadline**. Members can resize their team in **Team intake** before the first submission if edits are allowed. If a female member is required, a participant confirms this at signup or in **My workspace** before submission. Admins can delete the judged competition and start another in **Administration**. This permanently removes the judged competition's teams, registrations, files, reviews, scores and certificates while preserving accounts and separate campus events.
 
-Event and activity date fields use IST and accept today or later. Existing saved dates can be kept when editing an older event. The hackathon submission cutoff must be a future time.
+## Design and test a registration form
+
+Open **Form studio** for hackathon registration, team intake or project submission. Campus activities have the same editor under **Registration questions**. Adding custom fields replaces the single-question input for that activity.
+
+- Add questions individually or start with a template. A form can have up to 40 fields, including section headings. For checkboxes, set a minimum or maximum number of choices if needed.
+- Use **Conditional logic** to show follow-up questions. Hidden answers are omitted from submissions. For a required upload, removing a previous file requires a replacement.
+- Use **Preview** and **Check answers** to try the browser validations. Preview files stay local. The server checks content and other rules on an actual submission.
+- Save each stage before switching tabs. **Import / export** lets you copy and reload the form definition as JSON. **Undo** reverses the last structural edit before further changes.
 
 ## Configuration and tests
 
@@ -61,6 +71,20 @@ Event and activity date fields use IST and accept today or later. Existing saved
 | `INVICTUS_SECURE_COOKIES` | Set to `true` when the public site uses HTTPS. Defaults to `false` for local HTTP. |
 
 Run `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). The executable is `target/invictus-1.0.0.jar`. Tests cover team capacity under contention, cutoff timing, judge coverage, publication, exports and the HTTP journey. [CI workflow](.github/workflows/verify.yml)
+
+### Browser regression test
+
+After building the JAR, run the following commands from the repository root. The test starts its own loopback-only Java process with a fresh in-memory H2 database and temporary admin credentials.
+
+```sh
+cd frontend
+npx playwright-core install chromium
+npm run test:ui
+```
+
+For WebKit, install it with `npx playwright-core install webkit` and set `UI_BROWSER=webkit` before running the same test.
+
+The browser test exercises the form editor, preview, registration retries, uploads, team intake, theme changes, shared activity links, campus signups and roster selection.
 
 ### Deploy a development demo to Zoho Catalyst
 

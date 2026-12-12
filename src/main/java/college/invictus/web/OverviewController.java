@@ -25,17 +25,23 @@ public class OverviewController {
   @GetMapping("/")
   public ModelAndView home() {
     var event = events.event();
+    var homepage = campusEvents.homepage();
+    var directory = campusEvents.directory();
+    var featured = directory.stream().filter(e -> e.slug().equals(homepage.banner())).findFirst().orElse(null);
     return ws.page("home", "Home", "Invictus Event Manager", null)
         .addObject("hackathon", event)
         .addObject("config", events.config())
         .addObject("open", event.acceptingAt(clock.instant()))
         .addObject("counts", events.counts())
-        .addObject("campusEvents", campusEvents.directory().stream().limit(6).toList());
+        .addObject("homepage", homepage)
+        .addObject("featured", featured)
+        .addObject("campusEvents", directory.stream().limit(6).toList());
   }
 
   @GetMapping("/hackathon")
   public ModelAndView overview() {
     var event = events.event();
+    if (!event.active()) throw new CampusEventService.NotFound("There is no active judged hackathon.");
     return ws.page("overview", "Hackathon", event.title(), null)
         .addObject("event", event)
         .addObject("config", events.config())

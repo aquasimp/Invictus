@@ -26,6 +26,8 @@ public class CompetitionService {
       boolean allowCustomTrack,
       int minTeamSize,
       int maxTeamSize,
+      Integer teamLimit,
+      boolean requireWoman,
       ScreeningMode screeningMode,
       DeckPolicy deckPolicy,
       List<String> allowedDeckTypes,
@@ -88,6 +90,12 @@ public class CompetitionService {
     if (team == null) throw new EventRuleException("Join a team before submitting a project.");
 
     var config = events.config();
+    int size = people.team(team).members();
+    if (size < config.minTeamSize() || size > config.maxTeamSize())
+      throw new EventRuleException("Your team must have " + config.minTeamSize() + "–" + config.maxTeamSize() + " members.");
+    if (config.requireWoman() && !Boolean.TRUE.equals(db.queryForObject(
+        "select exists(select 1 from account where team_id=? and hackathon_member and female_member)", Boolean.class, team)))
+      throw new EventRuleException("At least one female team member must confirm participation in My workspace.");
     var teamIntake = people.teamIntake(team)
         .orElseThrow(() -> new EventRuleException("This team no longer exists."));
     if (config.screeningEnabled() && "REJECTED".equals(teamIntake.status())) {
@@ -113,6 +121,7 @@ public class CompetitionService {
             Scope.HACKATHON_SUBMISSION, actor.id(), team, null).fileToken();
       } else if (keepDeckToken != null && !keepDeckToken.isBlank()
           && latest != null && keepDeckToken.strip().equals(latest.deckFileToken())) {
+        files.validateExisting(latest.deckFileToken(), "Pitch deck", config.deckFileConfig());
         deckToken = latest.deckFileToken();
       } else if (config.deckPolicy() == DeckPolicy.REQUIRED) {
         throw new EventRuleException(
@@ -230,8 +239,30 @@ public class CompetitionService {
     }
     if (tracks.size() > 20) throw new EventRuleException("Define at most 20 hackathon tracks.");
 
-    int minSize = Math.max(1, Math.min(4, cmd.minTeamSize()));
-    int maxSize = Math.max(Math.max(2, minSize), Math.min(8, cmd.maxTeamSize()));
+    int minSize = cmd.minTeamSize();
+    int maxSize = cmd.maxTeamSize();
+    if (minSize < 1 || maxSize < 2 || minSize > maxSize || maxSize > 6)
+      throw new EventRuleException("Choose a valid team size up to six members.");
+    if (cmd.teamLimit() != null && (cmd.teamLimit() < 1 || cmd.teamLimit() < db.queryForObject(
+        "select count(*) from team", Integer.class)))
+      throw new EventRuleException("Team limit must cover all existing teams and be at least one.");
+    if (Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select team_id from account where team_id is not null and hackathon_member
+                      group by team_id having count(*)>?)
+        """, Boolean.class, maxSize)))
+      throw new EventRuleException("An existing team exceeds the selected maximum.");
+    if (cmd.requireWoman() && !events.config().requireWoman() && Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select 1 from project p where not exists(
+          select 1 from account a where a.team_id=p.team_id and a.hackathon_member and a.female_member))
+        """, Boolean.class)))
+      throw new EventRuleException("A submitted team has a locked roster without a female member declaration.");
+    if (Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select 1 from project p where
+          (select count(*) from account a where a.team_id=p.team_id and a.hackathon_member)<?)
+        """, Boolean.class, minSize)))
+      throw new EventRuleException("An existing submission has fewer members than this minimum.");
+    db.update("update team set capacity=? where capacity>?", maxSize, maxSize);
+    db.update("update team set capacity=? where capacity<?", minSize, minSize);
 
     var fileConfig = new FormSchema.FileConfig(cmd.allowedDeckTypes(), cmd.maxDeckMb());
     String allowedTypes = String.join(",", fileConfig.allowedExtensions());
@@ -249,13 +280,13 @@ public class CompetitionService {
     db.update("""
         update event_state
         set title=?, venue=?, description=?, tracks_json=?, allow_custom_track=?,
-            min_team_size=?, max_team_size=?, screening_mode=?, deck_policy=?,
+            min_team_size=?, max_team_size=?, team_limit=?, require_woman=?, screening_mode=?, deck_policy=?,
             allowed_deck_types=?, max_deck_mb=?, require_repo_link=?,
             require_video_link=?, public_project_decks=?, allow_response_edits=?, rubric_json=?
         where id=1
         """,
         name, location, desc, forms.writeJson(tracks), cmd.allowCustomTrack(),
-        minSize, maxSize, cmd.screeningMode().name(), cmd.deckPolicy().name(),
+        minSize, maxSize, cmd.teamLimit(), cmd.requireWoman(), cmd.screeningMode().name(), cmd.deckPolicy().name(),
         allowedTypes, fileConfig.maxSizeMb(), cmd.requireRepoLink(),
         cmd.requireVideoLink(), cmd.publicProjectDecks(), cmd.allowResponseEdits(),
         forms.writeJson(rubric));

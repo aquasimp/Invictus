@@ -9,11 +9,12 @@
       <input type="hidden" name="allowEditPresent" value="true">
       <input type="hidden" id="activity-schema-input" name="schemaJson" th:value="${schemaJson}">
 
+      <div class="studio-step"><span>01</span><div><h2>Activity &amp; deadlines</h2><small>Use one activity for a standalone competition, or create separate forms for each discipline.</small></div></div>
       <label class="field">Activity name
-        <input name="title" required maxlength="100" placeholder="e.g. Basketball or Ideathon Pitch" th:value="${details?.title}">
+        <input name="title" required maxlength="100" placeholder="e.g. Basketball or Ideathon Pitch" th:value="${prefill == true ? event.details.title : details?.title}">
       </label>
       <label class="field">Description and rules
-        <textarea name="description" required maxlength="2000" rows="4" th:text="${details?.description}"></textarea>
+        <textarea name="description" required maxlength="2000" rows="4" th:text="${prefill == true ? event.details.description : details?.description}"></textarea>
       </label>
       <label class="field">Activity venue (optional)
         <input name="venue" maxlength="120" th:placeholder="|Uses ${event.details.venue} by default|" th:value="${details?.venue}">
@@ -28,11 +29,12 @@
         <div th:replace="~{fragments :: dateField('closesAt', 'Registration closes (IST, optional)', ${details?.closesAt == null ? '' : time.formatMillis(details.closesAt, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to close at the activity start.')}"></div>
       </div>
 
+      <div class="studio-step"><span>02</span><div><h2>Who can register?</h2><small>Capacity counts teams for group entries and people for individual entries.</small></div></div>
       <div class="form-row">
         <label class="field">Participant / team capacity (optional)
           <input name="capacity" type="number" min="1" step="1" placeholder="Unlimited" th:value="${details?.capacity}">
         </label>
-        <label class="field">Quick single question (legacy / simple)
+        <label class="field">Single question (optional)
           <input id="legacy-activity-question" name="question" maxlength="160"
                  placeholder="Or use the Advanced Form Builder below" th:value="${details?.question}">
         </label>
@@ -41,8 +43,8 @@
       <div class="form-row">
         <label class="field">Participation format
           <select name="participationMode">
-            <option value="INDIVIDUAL" th:selected="${details == null or details.participationMode.name() == 'INDIVIDUAL'}">Individual registration</option>
-            <option value="TEAM" th:selected="${details != null and details.participationMode.name() == 'TEAM'}">Team registration (Team name + teammates)</option>
+            <option value="INDIVIDUAL" th:selected="${details == null ? !event.hackathon() : !details.isTeamActivity()}">Individual registration</option>
+            <option value="TEAM" th:selected="${details == null ? event.hackathon() : details.isTeamActivity()}">Team registration (Team name + teammates)</option>
           </select>
         </label>
         <label class="field">Approval / screening mode
@@ -54,14 +56,18 @@
       </div>
 
       <div class="form-row">
-        <label class="field">Min team size (when Team mode is selected)
-          <input name="minTeamSize" type="number" min="1" max="10" th:value="${details?.minTeamSize ?: 2}">
+        <label class="field">Min team size (including leader)
+          <input name="minTeamSize" type="number" min="1" th:max="${event.teamLimit()}" th:value="${details?.minTeamSize ?: 2}">
         </label>
-        <label class="field">Max team size (when Team mode is selected)
-          <input name="maxTeamSize" type="number" min="1" max="10" th:value="${details?.maxTeamSize ?: 4}">
+        <label class="field">Max team size (including leader)
+          <input name="maxTeamSize" type="number" min="1" th:max="${event.teamLimit()}" th:value="${details?.maxTeamSize ?: 6}">
         </label>
       </div>
 
+      <div class="check-grid" data-team-options>
+        <label class="checkbox-tile"><input type="checkbox" name="memberDetails" value="true" th:checked="${details == null ? event.hackathon() : rules.memberDetails}">Collect member names, emails and colleges</label>
+        <label class="checkbox-tile"><input type="checkbox" name="requireWoman" value="true" th:checked="${rules.requireWoman}">Require at least one female member, including the leader</label>
+      </div>
       <div class="check-grid">
         <label class="checkbox-tile">
           <input type="checkbox" name="allowWaitlist" value="true" th:checked="${details != null and details.allowWaitlist}">
@@ -74,10 +80,10 @@
       </div>
 
       <div class="stack section-space">
-        <div>
-          <h2>Advanced Registration Form Builder</h2>
-          <small>Design custom questions (PPT/PDF uploads, choices, checkboxes, linear scales, conditional logic) — replaces the quick single question when at least 1 field is added.</small>
-        </div>
+        <div class="studio-step"><span>03</span><div>
+          <h2>Registration questions</h2>
+          <small>Add custom questions or use a template. These replace the single question above.</small>
+        </div></div>
         <div data-form-builder
              data-schema-input="#activity-schema-input"
              data-presets-input="#activity-presets-json"
@@ -85,6 +91,28 @@
              data-legacy-question="#legacy-activity-question"></div>
       </div>
 
+      <div class="studio-step"><span>04</span><div><h2>Submissions</h2><small>Approved participants can upload after registration, even after signups close.</small></div></div>
+      <label class="checkbox-tile"><input type="checkbox" name="submissions" value="true" th:checked="${rules.submissions}">Accept file submissions</label>
+      <div class="stack studio-inset" data-submissions>
+        <div class="form-row">
+          <div th:replace="~{fragments :: dateField('submitFrom', 'Submissions open (IST)', ${rules.submitFrom == null ? '' : time.formatMillis(rules.submitFrom, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, 'Leave blank to open on approval.')}"></div>
+          <div th:replace="~{fragments :: dateField('submitBy', 'Submission deadline (IST)', ${rules.submitBy == null ? '' : time.formatMillis(rules.submitBy, &quot;yyyy-MM-dd'T'HH:mm:ss&quot;)}, false, ${details != null}, null)}"></div>
+        </div>
+        <label class="field">Instructions
+          <textarea name="instructions" maxlength="1000" rows="3" placeholder="What should participants submit?" th:text="${rules.instructions}"></textarea>
+        </label>
+        <strong>Accepted files</strong>
+        <div class="format-grid">
+          <label class="checkbox-tile" th:each="ext : ${extensions}">
+            <input type="checkbox" name="formats" th:value="${ext}" th:checked="${rules.formats.allowedExtensions.contains(ext)}">
+            <span th:text="${#strings.toUpperCase(ext)}"></span>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">Maximum file size (MB)<input name="maxMb" type="number" min="1" max="25" th:value="${rules.formats.maxSizeMb}"></label>
+          <label class="checkbox-tile"><input type="checkbox" name="replaceable" value="true" th:checked="${rules.replaceable}">Allow replacements until the deadline</label>
+        </div>
+      </div>
       <button th:text="${activity == null ? 'Add activity' : 'Save activity'}"></button>
     </form>
   </section>

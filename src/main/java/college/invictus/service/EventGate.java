@@ -27,6 +27,7 @@ public class EventGate {
 
   public EventStore.Event mutable() {
     var event = locked();
+    if (!event.active()) throw new EventRuleException("There is no active judged hackathon.");
     if (event.published() != null)
       throw new EventRuleException("Final results are published. The event record is closed.");
     return event;

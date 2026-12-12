@@ -1,6 +1,7 @@
 package college.invictus.web;
 
 import college.invictus.data.Directory;
+import college.invictus.data.EventStore;
 import college.invictus.domain.Account;
 import college.invictus.domain.Admin;
 import college.invictus.domain.Organiser;
@@ -21,13 +22,16 @@ import org.springframework.web.servlet.ModelAndView;
 @RequestScope
 public class Workspace {
   private record SessionIdentity(long id, long version) {}
-  private static final Pattern CAMPUS_PATH = Pattern.compile("/events(?:/[a-z0-9-]{1,80})?");
+  private static final Pattern CAMPUS_PATH = Pattern.compile(
+      "/events(?:/[a-z0-9-]{1,80}(?:/activities/[0-9]{1,19}|#activity-[0-9]{1,19})?)?");
   private final HttpServletRequest request;
   private final Directory directory;
   private final EventTime time;
+  private final EventStore events;
   private final Clock clock;
 
-  public Workspace(HttpServletRequest request, Directory directory, EventTime time, Clock clock) {
+  public Workspace(HttpServletRequest request, Directory directory, EventTime time, Clock clock, EventStore events) {
+    this.events = events;
     this.request = request;
     this.directory = directory;
     this.time = time;
@@ -66,6 +70,7 @@ public class Workspace {
       session.setAttribute("token", UUID.randomUUID().toString());
     var page = new ModelAndView("workspace");
     var actor = viewer();
+    page.addObject("judged", events.event());
     page.addObject("template", template);
     page.addObject("section", section);
     page.addObject("title", title);

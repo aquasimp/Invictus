@@ -13,6 +13,9 @@ import college.invictus.domain.FormSchema;
 import college.invictus.domain.FormSchema.Answer;
 import college.invictus.domain.FormSchema.Field;
 import college.invictus.domain.Organiser;
+import college.invictus.domain.Admin;
+import college.invictus.domain.CampusEvent.ActivityRules;
+import org.springframework.web.multipart.MultipartFile;
 import college.invictus.export.CampusRosterCsv;
 import college.invictus.export.CertificatePdf;
 import college.invictus.service.CampusEventService;
@@ -69,14 +72,19 @@ class CampusOrganiserController {
   }
 
   @GetMapping("/new")
-  ModelAndView newEvent() {
+  ModelAndView newEvent(@RequestParam(defaultValue = "") String type) {
     ws.require(Organiser.class);
-    return ws.page("campus-event-form", SECTION, "Create an event", null);
+    return ws.page("campus-event-form", SECTION, "Create an event", null)
+        .addObject("initialType", type);
   }
 
   @PostMapping
   ResponseEntity<Void> create(@ModelAttribute EventForm form) {
     var slug = events.create(ws.require(Organiser.class), form.details());
+    if (Boolean.TRUE.equals(form.setup())) {
+      ws.flash("Draft created. Review the registration rules before publishing.");
+      return go(BASE + "/" + slug + "/activities/new?prefill=true");
+    }
     ws.flash("Draft created. Add the activities students can register for.");
     return go(BASE + "/" + slug);
   }
@@ -90,6 +98,38 @@ class CampusOrganiserController {
         .addObject("activities", page.activities())
         .addObject("bulletins", events.managedBulletins(actor, slug))
         .addObject("now", clock.millis());
+  }
+
+  @PostMapping("/{slug}/media")
+  ResponseEntity<Void> media(@PathVariable String slug,
+      @RequestParam(required = false) MultipartFile banner, @RequestParam(required = false) MultipartFile brochure,
+      @RequestParam(defaultValue = "false") boolean removeBanner,
+      @RequestParam(defaultValue = "false") boolean removeBrochure) {
+    events.media(ws.require(Admin.class), slug, banner, brochure, removeBanner, removeBrochure);
+    ws.flash("Event banner and brochure saved.");
+    return go(BASE + "/" + slug);
+  }
+
+  @PostMapping("/{slug}/unpublish")
+  ResponseEntity<Void> unpublish(@PathVariable String slug) {
+    events.unpublish(ws.require(Admin.class), slug);
+    ws.flash("Event returned to drafts. Registrations are preserved.");
+    return go(BASE + "/" + slug);
+  }
+
+  @PostMapping("/{slug}/delete")
+  ResponseEntity<Void> delete(@PathVariable String slug, @RequestParam String confirmation) {
+    events.delete(ws.require(Admin.class), slug, null, confirmation);
+    ws.flash("Event deleted.");
+    return go(BASE);
+  }
+
+  @PostMapping("/{slug}/activities/{activity}/delete")
+  ResponseEntity<Void> deleteActivity(@PathVariable String slug, @PathVariable long activity,
+                                      @RequestParam String confirmation) {
+    events.delete(ws.require(Admin.class), slug, activity, confirmation);
+    ws.flash("Activity deleted.");
+    return go(BASE + "/" + slug);
   }
 
   @PostMapping("/{slug}/announce")
@@ -131,11 +171,14 @@ class CampusOrganiserController {
   }
 
   @GetMapping("/{slug}/activities/new")
-  ModelAndView newActivity(@PathVariable String slug) {
+  ModelAndView newActivity(@PathVariable String slug, @RequestParam(defaultValue = "false") boolean prefill) {
     var event = events.manage(ws.require(Organiser.class), slug).event();
     return ws.page("campus-activity-form", SECTION, "Add an activity", event.details().title())
         .addObject("event", event)
+        .addObject("prefill", prefill)
+        .addObject("rules", ActivityRules.DEFAULT)
         .addObject("schemaJson", "[]")
+        .addObject("extensions", FormSchema.ALL_FILE_EXTENSIONS)
         .addObject("presetsJson", forms.writeJson(FormSchema.presets()));
   }
 
@@ -159,7 +202,9 @@ class CampusOrganiserController {
     return ws.page("campus-activity-form", SECTION, "Edit activity", data.event().details().title())
         .addObject("event", data.event())
         .addObject("activity", data.activity())
+        .addObject("rules", data.activity().details().rules())
         .addObject("schemaJson", forms.writeSchema(data.activity().details().formFields()))
+        .addObject("extensions", FormSchema.ALL_FILE_EXTENSIONS)
         .addObject("presetsJson", forms.writeJson(FormSchema.presets()));
   }
 
@@ -205,7 +250,8 @@ class CampusOrganiserController {
         .toList();
 
     var summary = FormSchema.summarize(data.activity().details().formFields(), responseList);
-    boolean hasFiles = !FormService.collectFileTokens(responseList).isEmpty();
+    boolean hasFiles = !FormService.collectFileTokens(responseList).isEmpty()
+        || data.entries().stream().anyMatch(r -> r.submittedAt() != null);
     var issuedCerts = certs.campusForActivity(activity);
     return ws.page("campus-roster", SECTION, "Activity roster", data.activity().details().title())
         .addObject("event", data.event())
@@ -237,6 +283,10 @@ class CampusOrganiserController {
     Map<String, String> prefixByToken = new LinkedHashMap<>();
     for (var entry : data.entries()) {
       var ans = forms.parseAnswers(entry.answersJson());
+      if (entry.submissionToken() != null) {
+        tokens.add(entry.submissionToken());
+        prefixByToken.put(entry.submissionToken(), "submission-" + entry.participantId() + "-");
+      }
       for (var a : ans.values()) {
         if (a != null && a.isFile() && !tokens.contains(a.fileToken())) {
           tokens.add(a.fileToken());
@@ -342,7 +392,7 @@ class CampusOrganiserController {
   }
 
   record EventForm(String title, String category, String description, String venue,
-                   String startsAt, String endsAt) {
+                   String startsAt, String endsAt, Boolean setup) {
     Details details() {
       return new Details(title, category, description, venue, start(startsAt), time(endsAt));
     }
@@ -353,14 +403,15 @@ class CampusOrganiserController {
       String endsAt, String opensAt, String closesAt, String capacity,
       String question, String participationMode, Integer minTeamSize, Integer maxTeamSize,
       Boolean allowWaitlist, String approvalMode, Boolean allowEdit, Boolean allowEditPresent,
-      String schemaJson) {
+      String schemaJson, Boolean memberDetails, Boolean requireWoman, Boolean submissions, String submitFrom,
+      String submitBy, List<String> formats, Integer maxMb, String instructions, Boolean replaceable) {
     ActivityDetails details(FormService forms) {
       ParticipationMode mode = "TEAM".equalsIgnoreCase(participationMode)
           ? ParticipationMode.TEAM : ParticipationMode.INDIVIDUAL;
       ApprovalMode approval = "ORGANISER_REVIEW".equalsIgnoreCase(approvalMode)
           ? ApprovalMode.ORGANISER_REVIEW : ApprovalMode.INSTANT;
       int minTeam = minTeamSize == null ? (mode == ParticipationMode.TEAM ? 2 : 1) : minTeamSize;
-      int maxTeam = maxTeamSize == null ? 4 : maxTeamSize;
+      int maxTeam = maxTeamSize == null ? 6 : maxTeamSize;
       boolean waitlist = Boolean.TRUE.equals(allowWaitlist);
       boolean editable = Boolean.TRUE.equals(allowEditPresent)
           ? Boolean.TRUE.equals(allowEdit)
@@ -368,10 +419,19 @@ class CampusOrganiserController {
       List<Field> fields = (schemaJson == null || schemaJson.isBlank())
           ? List.of()
           : forms.parseSchema(schemaJson);
+      boolean enabled = Boolean.TRUE.equals(submissions);
+      if (enabled && (formats == null || formats.isEmpty() || !FormSchema.ALL_FILE_EXTENSIONS.containsAll(formats)))
+        throw new EventRuleException("Choose at least one supported submission format.");
+      if (maxMb != null && (maxMb < 1 || maxMb > 25))
+        throw new EventRuleException("Choose a file size between 1 and 25 MB.");
+      boolean teams = mode == ParticipationMode.TEAM;
+      var rules = new ActivityRules(teams && Boolean.TRUE.equals(memberDetails), teams && Boolean.TRUE.equals(requireWoman),
+          enabled, time(submitFrom), time(submitBy), new FormSchema.FileConfig(formats, maxMb == null ? 15 : maxMb),
+          instructions, Boolean.TRUE.equals(replaceable));
       return new ActivityDetails(
           title, description, venue, start(startsAt), time(endsAt),
           time(opensAt), time(closesAt), seats(capacity), question,
-          mode, minTeam, maxTeam, waitlist, approval, editable, fields);
+          mode, minTeam, maxTeam, waitlist, approval, editable, fields, rules);
     }
   }
 

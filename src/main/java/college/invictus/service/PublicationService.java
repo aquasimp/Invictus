@@ -107,6 +107,7 @@ public class PublicationService {
   @Transactional
   public int publish(Organiser organiser) {
     var state = gate.locked();
+    if (!state.active()) throw new EventRuleException("There is no active judged hackathon.");
     if (state.published() != null)
       return db.queryForObject("select count(*) from certificate", Integer.class);
     var check = readiness();

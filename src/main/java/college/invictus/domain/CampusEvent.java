@@ -4,7 +4,60 @@ import college.invictus.domain.FormSchema.Field;
 import java.time.ZoneId;
 import java.util.List;
 
-public record CampusEvent(long id, String slug, Details details, boolean published) {
+public record CampusEvent(long id, String slug, Details details, boolean published,
+                          String banner, String brochure, Long createdAt) {
+  public boolean hackathon() {
+    return details.category().toLowerCase(java.util.Locale.ROOT).contains("hackathon");
+  }
+
+  public int teamLimit() {
+    return hackathon() ? 6 : 10;
+  }
+
+  public record Homepage(String banner, boolean showFeature, boolean showCounts, boolean allowOrganisers) {}
+
+  public record Member(String name, String email, String college, String gender) {
+    public Member {
+      name = line(name, "Member name", 80);
+      email = Rules.email(email);
+      college = Rules.college(college);
+      gender = optionalLine(gender, "Gender", 24);
+      if (!List.of("", "Woman", "Man", "Non-binary", "Prefer not to say").contains(gender))
+        throw new EventRuleException("Choose a listed gender option.");
+    }
+
+    public String summary() {
+      return name + " · " + email + (college.isEmpty() ? "" : " · " + college)
+          + (gender.isEmpty() ? "" : " · " + gender);
+    }
+  }
+
+  public record ActivityRules(boolean memberDetails, boolean requireWoman, boolean submissions,
+                              Long submitFrom, Long submitBy, FormSchema.FileConfig formats,
+                              String instructions, boolean replaceable) {
+    public static final ActivityRules DEFAULT = new ActivityRules(false, false, false, null, null,
+        FormSchema.FileConfig.DEFAULT_DECK, "", true);
+
+    public ActivityRules {
+      memberDetails = memberDetails || requireWoman;
+      if (submissions && submitBy == null)
+        throw new EventRuleException("Set a submission deadline.");
+      if (submissions && submitFrom != null && submitFrom >= submitBy)
+        throw new EventRuleException("Open submissions before the deadline.");
+      formats = formats == null ? FormSchema.FileConfig.DEFAULT_DECK : formats;
+      instructions = instructions == null || instructions.isBlank() ? "" : Rules.text(instructions, "Submission instructions", 1000);
+    }
+
+    public boolean accepting(long now) {
+      return submissions && (submitFrom == null || now >= submitFrom) && now < submitBy;
+    }
+
+    public ActivityRules shifted(long delta) {
+      return new ActivityRules(memberDetails, requireWoman, submissions, submitFrom == null ? null : submitFrom + delta,
+          submitBy == null ? null : submitBy + delta, formats, instructions, replaceable);
+    }
+  }
+
   public static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Kolkata");
 
   public enum ParticipationMode {
@@ -53,16 +106,21 @@ public record CampusEvent(long id, String slug, Details details, boolean publish
       Long opensAt, Long closesAt, Integer capacity, String question,
       ParticipationMode participationMode, int minTeamSize, int maxTeamSize,
       boolean allowWaitlist, ApprovalMode approvalMode, boolean allowEdit,
-      List<Field> formFields) {
+      List<Field> formFields, ActivityRules rules) {
 
     public ActivityDetails(
         String title, String description, String venue, long startsAt, Long endsAt,
         Long opensAt, Long closesAt, Integer capacity, String question) {
       this(title, description, venue, startsAt, endsAt, opensAt, closesAt, capacity, question,
-          ParticipationMode.INDIVIDUAL, 1, 4, false, ApprovalMode.INSTANT, true, List.of());
+          ParticipationMode.INDIVIDUAL, 1, 4, false, ApprovalMode.INSTANT, true, List.of(), ActivityRules.DEFAULT);
     }
 
     public ActivityDetails {
+      rules = rules == null ? ActivityRules.DEFAULT : rules;
+      if (rules.requireWoman() && participationMode != ParticipationMode.TEAM)
+        throw new EventRuleException("Choose team registration to require a female member.");
+      if (rules.submissions() && opensAt != null && opensAt >= rules.submitBy())
+        throw new EventRuleException("Registration must open before submissions close.");
       title = line(title, "Activity name", 100);
       description = Rules.text(description, "Activity description", 2000);
       venue = optionalLine(venue, "Activity venue", 120);
@@ -159,7 +217,12 @@ public record CampusEvent(long id, String slug, Details details, boolean publish
       long participantId, String name, String email, String answer, long joinedAt, Long checkedAt,
       String teamName, List<String> teamMembers, String status, String reviewNote,
       String passCode, String answersJson, Long updatedAt,
-      String awardLabel, String certificateCode) {}
+      String awardLabel, String certificateCode, List<Member> members,
+      String submissionToken, Long submittedAt, String submissionName) {
+    public Member member(int index) {
+      return index < members.size() ? members.get(index) : null;
+    }
+  }
 
   public record Signup(
       String slug, String event, String activity, long activityId, long startsAt, Long checkedAt,

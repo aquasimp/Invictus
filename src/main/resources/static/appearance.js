@@ -15,8 +15,8 @@
   }
 
   function applyTheme(animate = false) {
-    if (root.dataset.theme === resolvedTheme()) return;
     activeTransition?.skipTransition();
+    if (root.dataset.theme === resolvedTheme()) return;
 
     // The snapshot may finish after another click, so use the latest choice.
     const update = () => { root.dataset.theme = resolvedTheme(); };
@@ -62,7 +62,7 @@
       try { localStorage.setItem(key, choice); } catch {}
     });
     window.addEventListener("storage", event => {
-      if (event.key === key) select(modes.includes(event.newValue) ? event.newValue : "system");
+      if (event.key === key || event.key === null) select(modes.includes(event.newValue) ? event.newValue : "system");
     });
   });
 })();

@@ -79,10 +79,13 @@ public class FileController {
       if (attachedToCurrent) return true;
     }
 
+    if (meta.scope() == Scope.EVENT_MEDIA)
+      return viewer instanceof Admin || campusEvents.publicMedia(meta.token());
+
     if (viewer == null) return false;
     if (viewer instanceof Admin) return true;
 
-    if (meta.scope() == Scope.CAMPUS_REGISTRATION) {
+    if (meta.scope() == Scope.CAMPUS_REGISTRATION || meta.scope() == Scope.CAMPUS_SUBMISSION) {
       if (viewer.id() == meta.ownerId()) return true;
       if (viewer instanceof Organiser org && meta.activityId() != null) {
         return campusEvents.isActivityOwnedBy(meta.activityId(), org.id());

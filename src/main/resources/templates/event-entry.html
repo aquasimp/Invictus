@@ -1,0 +1,115 @@
+<th:block th:fragment="media">
+  <img class="event-cover" th:if="${!event.banner.isEmpty()}" th:src="|/files/${event.banner}?inline=1|" alt="">
+  <a class="btn secondary btn-sm" th:if="${!event.brochure.isEmpty()}" th:href="|/files/${event.brochure}|" download>
+    Download brochure <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+  </a>
+</th:block>
+
+<th:block th:fragment="requirements" th:with="r=${activity.details.rules}">
+  <div class="event-requirements" th:if="${r.requireWoman or r.submissions}">
+    <strong th:if="${r.requireWoman}">At least one female member is required per team. The leader counts.</strong>
+    <div th:if="${r.submissions}">
+      <strong th:text="|Submit by ${time.formatMillis(r.submitBy, 'dd MMM yyyy · HH:mm')} IST|"></strong>
+      <p th:if="${r.submitFrom != null}" th:text="|Uploads open ${time.formatMillis(r.submitFrom, 'dd MMM yyyy · HH:mm')} IST|"></p>
+      <p th:text="${r.formats.summaryLabel()}"></p>
+      <p class="campus-description" th:if="${!r.instructions.isEmpty()}" th:text="${r.instructions}"></p>
+    </div>
+  </div>
+</th:block>
+
+<label class="field" th:fragment="gender(name, value)">Gender
+  <select th:name="${name}" required>
+    <option value="">Select</option>
+    <option th:each="g : ${ {'Woman','Man','Non-binary','Prefer not to say'} }" th:value="${g}" th:selected="${value == g}" th:text="${g}"></option>
+  </select>
+</label>
+
+<th:block th:fragment="team" th:with="d=${activity.details},r=${activity.details.rules}">
+  <th:block th:if="${d.isTeamActivity()}">
+    <label class="field">Team name
+      <input name="teamName" maxlength="80" required placeholder="Your team name" th:value="${activity.teamName}">
+    </label>
+    <label class="field" th:unless="${r.memberDetails}">Teammates (comma-separated, exclude yourself)
+      <input name="teamMembers" maxlength="820" th:data-min-members="${d.minTeamSize}" th:data-max-members="${d.maxTeamSize}"
+             th:required="${d.minTeamSize > 1}" th:value="${myReg == null ? '' : #strings.listJoin(myReg.teamMembers, ', ')}">
+    </label>
+    <section th:if="${r.memberDetails}" class="stack" data-members th:data-min="${d.minTeamSize}" th:data-max="${d.maxTeamSize}"
+             th:data-count="${myReg == null ? d.minTeamSize : myReg.teamMembers.size() + 1}">
+      <div class="spread">
+        <h3>Team members</h3>
+        <span class="pill pill-accent" data-member-total aria-live="polite"></span>
+      </div>
+      <div class="studio-inset stack" th:with="leader=${myReg?.member(0)}">
+        <strong th:text="|Leader · ${viewer.name()} · ${viewer.email()}|"></strong>
+        <div class="form-row">
+          <label class="field">College (optional)<input name="leaderCollege" maxlength="120" th:value="${leader?.college}"></label>
+          <th:block th:if="${r.requireWoman}"><label th:replace="~{event-entry :: gender('leaderGender', ${leader?.gender})}"></label></th:block>
+        </div>
+      </div>
+      <th:block th:if="${d.maxTeamSize > 1}">
+        <fieldset class="studio-inset stack member-slot" th:each="i : ${#numbers.sequence(1, d.maxTeamSize - 1)}"
+                  th:with="member=${myReg?.member(i)},active=${i < d.minTeamSize or (myReg != null and i <= myReg.teamMembers.size())}"
+                  th:disabled="${!active}" th:hidden="${!active}">
+          <legend th:text="|Member ${i + 1}|"></legend>
+          <div class="form-row">
+            <label class="field">Full name<input name="memberName" required maxlength="80" autocomplete="off"
+              th:value="${myReg != null and i <= myReg.teamMembers.size() ? myReg.teamMembers[i - 1] : ''}"></label>
+            <label class="field">Email<input type="email" name="memberEmail" required maxlength="180" autocomplete="off" th:value="${member?.email}"></label>
+            <label class="field">College (optional)<input name="memberCollege" maxlength="120" th:value="${member?.college}"></label>
+            <th:block th:if="${r.requireWoman}"><label th:replace="~{event-entry :: gender('memberGender', ${member?.gender})}"></label></th:block>
+          </div>
+        </fieldset>
+      </th:block>
+      <div class="actions" th:if="${d.minTeamSize != d.maxTeamSize}">
+        <button class="secondary btn-sm" type="button" data-add-member>+ Add member</button>
+        <button class="secondary btn-sm" type="button" data-remove-member>− Remove last member</button>
+      </div>
+    </section>
+  </th:block>
+</th:block>
+
+<th:block th:fragment="submission(standalone)" th:with="r=${activity.details.rules}">
+  <section class="studio-inset section-space" th:if="${myReg != null and (r.submissions or myReg.submittedAt != null)}">
+    <h3>Submission</h3>
+    <div class="actions" th:if="${myReg.submittedAt != null}">
+      <span class="pill pill-good" th:text="|Received ${time.formatMillis(myReg.submittedAt, 'dd MMM · HH:mm')} IST|"></span>
+      <a class="textlink" th:href="|/files/${myReg.submissionToken}|" download th:text="${myReg.submissionName}"></a>
+    </div>
+    <p th:if="${myReg.status != 'APPROVED'}">Uploads are available to approved entrants only.</p>
+    <p th:if="${myReg.status == 'APPROVED' and !r.accepting(now)}">Uploads are currently closed.</p>
+    <form th:if="${myReg.status == 'APPROVED' and r.accepting(now) and (myReg.submittedAt == null or r.replaceable)}"
+          class="form" method="post" enctype="multipart/form-data" th:action="|/events/${event.slug}/activities/${activity.id}/submit|">
+      <input th:replace="~{fragments :: token}">
+      <input th:if="${standalone}" name="returnTo" type="hidden" value="standalone">
+      <label class="file-dropzone" data-file-dropzone data-required="true"
+             th:attr="data-max-mb=${r.formats.maxSizeMb},data-allowed-ext=${#strings.listJoin(r.formats.allowedExtensions, ',')}">
+        <strong>Choose or drop a file</strong>
+        <input type="file" name="submission" required th:accept="${r.formats.acceptAttribute()}">
+        <small th:text="${r.formats.summaryLabel()}"></small>
+        <span class="file-status" data-file-status role="status"></span>
+      </label>
+      <button th:text="${myReg.submittedAt == null ? 'Submit file' : 'Replace submission'}"></button>
+    </form>
+  </section>
+</th:block>
+
+<details class="panel section-space" th:fragment="assets(event, path)">
+    <summary>Banner &amp; brochure</summary>
+    <form class="form section-space" th:action="${path}" method="post" enctype="multipart/form-data">
+      <input th:replace="~{fragments :: token}">
+      <div class="form-row">
+        <div class="stack">
+          <label class="field">Banner image<input type="file" name="banner" accept=".jpg,.jpeg,.png,.webp"><small>JPG, PNG or WebP · up to 5 MB</small></label>
+          <label class="checkbox-tile" th:if="${!event.banner.isEmpty()}"><input type="checkbox" name="removeBanner" value="true">Remove image</label>
+        </div>
+        <div class="stack">
+          <label class="field">Event brochure<input type="file" name="brochure" accept=".pdf"><small>PDF · up to 15 MB</small></label>
+          <th:block th:if="${!event.brochure.isEmpty()}">
+            <a class="textlink" th:href="|/files/${event.brochure}|" download>Download current brochure</a>
+            <label class="checkbox-tile"><input type="checkbox" name="removeBrochure" value="true">Remove brochure</label>
+          </th:block>
+        </div>
+      </div>
+      <button>Save banner &amp; brochure</button>
+    </form>
+  </details>

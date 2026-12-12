@@ -90,11 +90,15 @@ public class FormService {
     Map<String, Answer> existing = existingAnswers == null ? Map.of() : existingAnswers;
     MultipartHttpServletRequest multipart = request instanceof MultipartHttpServletRequest m ? m : null;
 
+    // A combined registration can reuse the same question ID in the team and personal forms.
+    String prefix = fileScope == Scope.HACKATHON_TEAM && "true".equals(request.getParameter("teamFields"))
+        ? "team_cf_" : "cf_";
+
     // Pass 1: extract raw/typed values for every input field so conditional visibility can evaluate cleanly.
     Map<String, Answer> candidate = new LinkedHashMap<>();
     for (Field field : schema) {
       if (!field.type().isInput()) continue;
-      candidate.put(field.id(), extractRaw(field, request, multipart, existing.get(field.id())));
+      candidate.put(field.id(), extractRaw(field, request, multipart, existing.get(field.id()), prefix));
     }
 
     // Pass 2: validate visible fields and persist uploaded files only when visible.
@@ -107,7 +111,7 @@ public class FormService {
       Answer raw = candidate.get(field.id());
       Answer clean = validateAndPersist(
           field, raw, request, multipart, existing.get(field.id()),
-          fileScope, ownerId, teamId, activityId);
+          fileScope, ownerId, teamId, activityId, prefix);
       if (clean != null && !clean.isEmpty()) {
         validated.put(field.id(), clean);
       }
@@ -119,9 +123,9 @@ public class FormService {
       Field field,
       HttpServletRequest request,
       MultipartHttpServletRequest multipart,
-      Answer previous) {
-    String param = "cf_" + field.id();
-    String otherParam = "cf_other_" + field.id();
+      Answer previous, String prefix) {
+    String param = prefix + field.id();
+    String otherParam = prefix + "other_" + field.id();
     if (field.type() == FieldType.AGREEMENT) {
       String value = cleanText(request.getParameter(param));
       boolean agreed = "yes".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value) || "on".equalsIgnoreCase(value);
@@ -132,12 +136,12 @@ public class FormService {
       List<String> list = vals == null ? List.of()
           : Arrays.stream(vals).map(s -> s == null ? "" : s.strip()).filter(s -> !s.isEmpty()).toList();
       String other = cleanText(request.getParameter(otherParam));
-      return Answer.multi(list, other);
+      return Answer.multi(list, list.contains("__other__") ? other : "");
     }
     if (field.type() == FieldType.SINGLE_CHOICE) {
       String val = cleanText(request.getParameter(param));
       String other = cleanText(request.getParameter(otherParam));
-      return Answer.choice(val, other);
+      return Answer.choice(val, "__other__".equals(val) ? other : "");
     }
     if (field.type() == FieldType.FILE_UPLOAD) {
       MultipartFile file = multipart == null ? null : multipart.getFile(param);
@@ -145,7 +149,7 @@ public class FormService {
         return Answer.file("pending", FileService.sanitizeFilename(file.getOriginalFilename()),
             file.getSize(), FileService.extensionOf(FileService.sanitizeFilename(file.getOriginalFilename())));
       }
-      String keepToken = cleanText(request.getParameter("cf_keep_" + field.id()));
+      String keepToken = cleanText(request.getParameter(prefix + "keep_" + field.id()));
       if (!keepToken.isEmpty() && previous != null && keepToken.equals(previous.fileToken())) {
         return previous;
       }
@@ -163,16 +167,21 @@ public class FormService {
       Scope scope,
       long ownerId,
       Long teamId,
-      Long activityId) {
+      Long activityId, String prefix) {
     String label = field.label();
     if (field.type() == FieldType.FILE_UPLOAD) {
-      String param = "cf_" + field.id();
+      String param = prefix + field.id();
       MultipartFile upload = multipart == null ? null : multipart.getFile(param);
+      if (upload != null && upload.isEmpty() && upload.getOriginalFilename() != null
+          && !upload.getOriginalFilename().isBlank()) {
+        throw new EventRuleException("The file for '" + label + "' is empty.");
+      }
       if (upload != null && !upload.isEmpty()) {
         return files.saveUpload(upload, label, field.fileConfig(), scope, ownerId, teamId, activityId);
       }
-      String keepToken = cleanText(request.getParameter("cf_keep_" + field.id()));
+      String keepToken = cleanText(request.getParameter(prefix + "keep_" + field.id()));
       if (!keepToken.isEmpty() && previous != null && keepToken.equals(previous.fileToken())) {
+        files.validateExisting(keepToken, label, field.fileConfig());
         return previous;
       }
       if (field.required()) {
@@ -186,8 +195,8 @@ public class FormService {
       boolean hasOther = false;
       for (String choice : raw.choices()) {
         if ("__other__".equals(choice) && field.allowOther()) {
+          if (!hasOther) selected.add(choice);
           hasOther = true;
-          selected.add(choice);
         } else if (field.options().contains(choice)) {
           if (!selected.contains(choice)) selected.add(choice);
         } else {
@@ -267,7 +276,7 @@ public class FormService {
         yield Answer.text(clean);
       }
       case PHONE -> {
-        if (!PHONE.matcher(value).matches()) {
+        if (!PHONE.matcher(value).matches() || value.chars().filter(Character::isDigit).count() < 7) {
           throw new EventRuleException("Enter a valid phone number for '" + label + "'.");
         }
         yield Answer.text(value);

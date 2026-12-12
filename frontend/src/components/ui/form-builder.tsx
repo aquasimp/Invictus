@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlignLeft,
   ArrowDown,
@@ -10,6 +11,7 @@ import {
   Clock,
   Copy,
   Download,
+  Undo2,
   Eye,
   FileUp,
   GitBranch,
@@ -91,8 +93,8 @@ const FIELD_TYPES: { type: FieldType; label: string; icon: typeof Type; hasOptio
   { type: 'SINGLE_CHOICE', label: 'Multiple choice', icon: CircleDot, hasOptions: true },
   { type: 'DROPDOWN', label: 'Dropdown', icon: ChevronDown, hasOptions: true },
   { type: 'CHECKBOXES', label: 'Checkboxes', icon: CheckSquare, hasOptions: true },
-  { type: 'FILE_UPLOAD', label: 'File upload (PPT / PDF)', icon: FileUp },
-  { type: 'AGREEMENT', label: 'Agreement / Consent', icon: ShieldCheck },
+  { type: 'FILE_UPLOAD', label: 'File upload', icon: FileUp },
+  { type: 'AGREEMENT', label: 'Consent', icon: ShieldCheck },
   { type: 'URL', label: 'HTTPS Link', icon: Link2 },
   { type: 'NUMBER', label: 'Number', icon: Hash },
   { type: 'EMAIL', label: 'Email', icon: Mail },
@@ -103,22 +105,22 @@ const FIELD_TYPES: { type: FieldType; label: string; icon: typeof Type; hasOptio
   { type: 'SECTION', label: 'Section header', icon: Heading },
 ];
 
-const FILE_EXTENSIONS = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'zip', 'csv', 'txt'];
+const FILE_EXTENSIONS = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'zip', 'csv', 'txt', 'mp3', 'wav', 'mp4', 'xlsx'];
 
 const REGEX_PRESETS: { label: string; pattern: string; hint: string }[] = [
   { label: 'No pattern check', pattern: '', hint: '' },
-  { label: 'College Roll / ID (e.g. 22CS045)', pattern: '^[A-Za-z0-9_-]{4,24}$', hint: 'Use 4–24 letters, digits, hyphens, or underscores.' },
-  { label: 'GitHub username (@handle or handle)', pattern: '^@?[A-Za-z0-9-]{1,39}$', hint: 'Enter a valid GitHub handle (1–39 characters).' },
+  { label: 'College Roll / ID (e.g. 22CS045)', pattern: '^[A-Za-z0-9_\\-]{4,24}$', hint: 'Use 4–24 letters, digits, hyphens, or underscores.' },
+  { label: 'GitHub username (@handle or handle)', pattern: '^@?[A-Za-z0-9\\-]{1,39}$', hint: 'Enter a valid GitHub handle (1–39 characters).' },
   { label: 'Letters & spaces only', pattern: '^[A-Za-z ]+$', hint: 'Use alphabetic characters and spaces only.' },
 ];
 
 const PRESET_LABELS: Record<string, string> = {
-  hackathon_registration: 'Hackathon Intake (Phone + Year + GitHub + T-Shirt + Resume PDF)',
-  hackathon_team: 'Round 1 Idea Screening (Problem + Abstract + PPT/PDF Deck + Hardware Logic)',
-  hackathon_submission: 'Final Evaluation Deliverables (Diagram PDF + Checklist + Scale + AI Notes)',
-  campus_pitch: 'Pitch / Case Competition (Track + PPT/PDF Deck + Abstract)',
-  campus_sports: 'Sports / Tournament (Jersey Size + Position + ID PDF + Emergency)',
-  campus_workshop: 'Workshop Pre-Survey (Experience Scale + OS + Checklist)',
+  hackathon_registration: 'Hackathon Intake',
+  hackathon_team: 'Round 1 Idea Screening',
+  hackathon_submission: 'Final Evaluation Deliverables',
+  campus_pitch: 'Pitch / Case Competition',
+  campus_sports: 'Sports / Tournament',
+  campus_workshop: 'Workshop Pre-Survey',
 };
 
 function makeId() {
@@ -188,19 +190,92 @@ function normalizeFields(raw: unknown): FormField[] {
   });
 }
 
-function evalPreviewCondition(field: FormField, all: FormField[], values: Record<string, string | string[]>): boolean {
-  if (!field.condition?.fieldId) return true;
-  const parent = all.find(f => f.id === field.condition!.fieldId);
-  if (!parent || !evalPreviewCondition(parent, all, values)) return false;
-  const raw = values[parent.id];
-  const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  if (field.condition.operator === 'NOT_EMPTY') return arr.length > 0 && arr.some(v => v.trim().length > 0);
-  const target = field.condition.value.trim().toLowerCase();
-  if (arr.length === 0) return field.condition.operator === 'NOT_EQUALS';
-  if (field.condition.operator === 'EQUALS') return arr.some(v => v.toLowerCase() === target);
-  if (field.condition.operator === 'NOT_EQUALS') return arr.every(v => v.toLowerCase() !== target);
-  if (field.condition.operator === 'CONTAINS') return arr.some(v => v.toLowerCase().includes(target));
-  return true;
+const maxFields = 40;
+
+function schemaIssue(fields: FormField[]): string {
+  if (fields.length > maxFields) return 'Use at most 40 fields per form.';
+  const byId = new Map(fields.map(f => [f.id, f]));
+  if (fields.length !== byId.size) return 'Each question needs a unique ID.';
+  for (const [index, field] of fields.entries()) {
+    const question = 'Field ' + (index + 1);
+    if (!/^[a-zA-Z0-9_-]{1,48}$/.test(field.id)) return question + ' needs a valid ID.';
+    if (!field.label.trim() || field.label.length > 160) return question + ' needs a title of 1–160 characters.';
+    if ((field.allowOther && byId.has('other_' + field.id)) || (field.fileConfig && byId.has('keep_' + field.id))) {
+      return question + ' has an ID that conflicts with another question.';
+    }
+    const options = field.options.map(o => o.trim());
+    if (options.length > 30 || options.some(o => !o || o.length > 120 || o === '__other__')
+        || new Set(options).size !== options.length) {
+      return question + ' needs distinct, non-empty options (up to 30).';
+    }
+    const limit = field.type === 'CHECKBOXES' ? options.length + Number(field.allowOther)
+      : field.maxLength ?? (field.type === 'PARAGRAPH' ? 2000 : 240);
+    if (field.minLength != null && (field.minLength > Math.min(limit, field.maxLength ?? 4000)
+        || field.minLength < 0 || !Number.isInteger(field.minLength))) {
+      return question + ' has an invalid minimum. Check the maximum and available options.';
+    }
+    if (field.maxLength != null && (!Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > 4000)) {
+      return question + ' needs a maximum between 1 and 4000.';
+    }
+    if (field.minNumber != null && field.maxNumber != null && field.minNumber > field.maxNumber) {
+      return question + ' has a minimum above its maximum.';
+    }
+    const seen = new Set([field.id]);
+    let condition = field.condition;
+    while (condition) {
+      const parent = byId.get(condition.fieldId);
+      if (!parent || parent.type === 'SECTION' || seen.has(parent.id)) {
+        return question + ' has a missing or circular dependency.';
+      }
+      if (condition.operator !== 'NOT_EMPTY' && !condition.value.trim()) return question + ' needs a condition value.';
+      if (parent.options.length && !parent.allowOther && ['EQUALS', 'NOT_EQUALS'].includes(condition.operator)
+          && !parent.options.some(o => o.trim().toLowerCase() === condition!.value.trim().toLowerCase())) {
+        return question + ' refers to a removed option. Choose another value.';
+      }
+      seen.add(parent.id);
+      condition = parent.condition;
+    }
+  }
+  return '';
+}
+
+// Validate imported shapes before rendering nested controls or replacing the current draft.
+function parseImport(text: string) {
+  const raw: unknown = JSON.parse(text);
+  if (!Array.isArray(raw) || raw.length > maxFields) throw Error('Use a JSON array with at most 40 questions.');
+  for (const f of raw) {
+    if (!f || !FIELD_TYPES.some(t => t.type === f.type)
+        || typeof f.label !== 'string' || !f.label.trim()
+        || ['id', 'helpText', 'placeholder', 'pattern', 'patternHint'].some(k => f[k] != null && typeof f[k] !== 'string')
+        || ['required', 'allowOther'].some(k => f[k] != null && typeof f[k] !== 'boolean')
+        || ['minLength', 'maxLength', 'minNumber', 'maxNumber'].some(k => f[k] != null && !Number.isFinite(f[k]))) {
+      throw Error('Check the question types, labels and limits.');
+    }
+    if (FIELD_TYPES.find(t => t.type === f.type)?.hasOptions &&
+        (!Array.isArray(f.options) || !f.options.length || f.options.some((o: unknown) => typeof o !== 'string'))) {
+      throw Error('Choice fields need a list of options.');
+    }
+    const file = f.fileConfig;
+    if (file != null && (!Array.isArray(file.allowedExtensions) || !file.allowedExtensions.length
+        || file.allowedExtensions.some((ext: string) => !FILE_EXTENSIONS.includes(ext))
+        || !Number.isInteger(file.maxSizeMb) || file.maxSizeMb < 1 || file.maxSizeMb > 25)) {
+      throw Error('Check the allowed file types and size (1–25 MB).');
+    }
+    const scale = f.scaleConfig;
+    if (scale != null && (![0, 1].includes(scale.min) || !Number.isInteger(scale.max)
+        || scale.max <= scale.min || scale.max > 10 || typeof scale.minLabel !== 'string' || typeof scale.maxLabel !== 'string')) {
+      throw Error('Check the scale labels and range.');
+    }
+    const condition = f.condition;
+    if (condition != null && (!condition.fieldId || typeof condition.value !== 'string'
+        || !['NOT_EMPTY', 'EQUALS', 'NOT_EQUALS', 'CONTAINS'].includes(condition.operator))) {
+      throw Error('Check the conditional rules.');
+    }
+  }
+  const fields = normalizeFields(raw);
+  const error = schemaIssue(fields);
+  if (error) throw Error(error);
+  return fields;
 }
 
 export function FormBuilder({
@@ -223,7 +298,12 @@ export function FormBuilder({
     }
   });
   const [previewMode, setPreviewMode] = useState(false);
-  const [previewValues, setPreviewValues] = useState<Record<string, string | string[]>>({});
+  const [undo, setUndo] = useState<FormField[] | null>(null);
+  const original = useRef(JSON.stringify(fields));
+  const pendingFocus = useRef<string | null>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const issue = schemaIssue(fields);
+  const dirty = JSON.stringify(fields) !== original.current;
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset || '');
   const [ioOpen, setIoOpen] = useState(false);
   const [ioText, setIoText] = useState('');
@@ -242,33 +322,81 @@ export function FormBuilder({
     }
   }, [presetsJson]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     schemaInput.value = JSON.stringify(fields);
     if (legacyQuestionSelector) {
       const legacyInput = document.querySelector<HTMLInputElement>(legacyQuestionSelector);
-      if (legacyInput && fields.length > 0) {
-        legacyInput.required = false;
-      }
+      if (legacyInput) legacyInput.disabled = fields.length > 0;
+    }
+    if (pendingFocus.current) {
+      const card = shell.current?.querySelector<HTMLElement>('[data-question="' + pendingFocus.current + '"]');
+      const input = card?.querySelector<HTMLInputElement>('.fb-card-body input');
+      input?.focus();
+      input?.select();
+      pendingFocus.current = null;
     }
   }, [fields, schemaInput, legacyQuestionSelector]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    const form = schemaInput.form!;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    const saved = () => window.removeEventListener('beforeunload', warn);
+    window.addEventListener('beforeunload', warn);
+    form.addEventListener('invictus:saved', saved);
+    return () => {
+      saved();
+      form.removeEventListener('invictus:saved', saved);
+    };
+  }, [dirty, schemaInput]);
+
+  useEffect(() => {
+    const form = schemaInput.form!;
+    function validate(event: SubmitEvent) {
+      if (!issue) return;
+      event.preventDefault();
+      shell.current?.querySelector<HTMLElement>('.fb-issue')?.focus();
+    }
+    form.addEventListener('submit', validate, true);
+    return () => form.removeEventListener('submit', validate, true);
+  }, [issue, schemaInput]);
+
   function addField(type: FieldType) {
-    setFields(prev => [...prev, defaultField(type)]);
+    const field = defaultField(type);
+    pendingFocus.current = field.id;
+    setUndo(null);
+    setFields(prev => [...prev, field]);
     setPreviewMode(false);
   }
 
   function updateField(index: number, patch: Partial<FormField>) {
-    setFields(prev => prev.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+    setUndo(null);
+    setFields(prev => prev.map((f, i) => {
+      if (i === index) return { ...f, ...patch };
+      if (patch.options && f.condition?.fieldId === prev[index].id && patch.options.length === prev[index].options.length) {
+        const option = prev[index].options.indexOf(f.condition.value);
+        if (option >= 0 && f.condition.operator !== 'CONTAINS') {
+          return { ...f, condition: { ...f.condition, value: patch.options[option] } };
+        }
+      }
+      return f;
+    }));
   }
 
   function switchType(index: number, nextType: FieldType) {
+    setUndo(fields);
     setFields(prev =>
       prev.map((f, i) => {
-        if (i !== index) return f;
+        if (i !== index) return nextType === 'SECTION' && f.condition?.fieldId === prev[index].id
+          ? { ...f, condition: null } : f;
         const hasOpts = nextType === 'SINGLE_CHOICE' || nextType === 'DROPDOWN' || nextType === 'CHECKBOXES';
         return {
           ...f,
           type: nextType,
+          minLength: null, maxLength: null, minNumber: null, maxNumber: null,
           required: nextType === 'SECTION' ? false : f.required,
           options: hasOpts ? (f.options.length ? f.options : ['Option 1', 'Option 2']) : [],
           allowOther: nextType === 'SINGLE_CHOICE' || nextType === 'CHECKBOXES' ? f.allowOther : false,
@@ -290,6 +418,7 @@ export function FormBuilder({
   function moveField(index: number, delta: number) {
     const next = index + delta;
     if (next < 0 || next >= fields.length) return;
+    setUndo(fields);
     setFields(prev => {
       const copy = [...prev];
       const [item] = copy.splice(index, 1);
@@ -299,12 +428,13 @@ export function FormBuilder({
   }
 
   function duplicateField(index: number) {
+    setUndo(fields);
     setFields(prev => {
       const source = prev[index];
       const clone: FormField = {
         ...structuredClone(source),
         id: makeId(),
-        label: source.label + ' (Copy)',
+        label: source.label.slice(0, 153) + ' (Copy)',
       };
       const copy = [...prev];
       copy.splice(index + 1, 0, clone);
@@ -313,6 +443,7 @@ export function FormBuilder({
   }
 
   function removeField(index: number) {
+    setUndo(fields);
     setFields(prev => {
       const removedId = prev[index].id;
       return prev
@@ -332,6 +463,7 @@ export function FormBuilder({
         item.condition = { ...item.condition, fieldId: idMap.get(item.condition.fieldId)! };
       }
     }
+    setUndo(fields);
     setFields(prev => (replace ? cloned : [...prev, ...cloned]));
     setPreviewMode(false);
   }
@@ -348,14 +480,13 @@ export function FormBuilder({
 
   function importSchemaJson() {
     try {
-      const parsed = JSON.parse(ioText);
-      const normalized = normalizeFields(parsed);
-      if (!Array.isArray(parsed)) throw new Error('Expected a JSON array of questions.');
+      const normalized = parseImport(ioText);
+      setUndo(fields);
       setFields(normalized);
       setIoStatus(`Imported ${normalized.length} field(s). Click Save to persist.`);
       setPreviewMode(false);
-    } catch {
-      setIoStatus('Invalid JSON schema. Paste a valid exported form JSON array.');
+    } catch (error) {
+      setIoStatus(error instanceof Error ? error.message : 'Invalid JSON schema.');
     }
   }
 
@@ -376,26 +507,33 @@ export function FormBuilder({
   const presetKeys = Object.keys(presets);
 
   return (
-    <div className="fb-shell">
+    <div className="fb-shell" ref={shell}>
+      <div className="fb-status">
+        <span>{fields.length} / {maxFields} fields {dirty && ' · Unsaved changes'}</span>
+        {undo && <button type="button" className="secondary btn-sm" onClick={() => {
+          setFields(undo);
+          setUndo(null);
+          setIoStatus('');
+        }}><Undo2 size={14} /> Undo</button>}
+      </div>
+      {issue && <p className="fb-issue alert-box" role="alert" tabIndex={-1}>{issue}</p>}
       <div className="fb-toolbar">
-        <div className="fb-mode-tabs" role="tablist" aria-label="Form builder mode">
+        <div className="fb-mode-tabs" role="group" aria-label="Form builder mode">
           <button
             type="button"
-            role="tab"
-            aria-selected={!previewMode}
+            aria-pressed={!previewMode}
             className={!previewMode ? 'btn-sm' : 'secondary btn-sm'}
             onClick={() => setPreviewMode(false)}
           >
-            <Pencil size={14} aria-hidden /> Edit questions ({fields.length})
+            <Pencil size={14} aria-hidden /> Edit questions
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={previewMode}
+            aria-pressed={previewMode}
             className={previewMode ? 'btn-sm' : 'secondary btn-sm'}
             onClick={() => setPreviewMode(true)}
           >
-            <Eye size={14} aria-hidden /> Live participant preview
+            <Eye size={14} aria-hidden /> Preview
           </button>
           <button
             type="button"
@@ -406,7 +544,7 @@ export function FormBuilder({
               setIoOpen(v => !v);
             }}
           >
-            <Upload size={14} aria-hidden /> Import / Export JSON
+            <Upload size={14} aria-hidden /> Import / export
           </button>
         </div>
 
@@ -427,15 +565,15 @@ export function FormBuilder({
             <button
               type="button"
               className="secondary btn-sm"
-              disabled={!selectedPreset}
+              disabled={!selectedPreset || fields.length + (presets[selectedPreset]?.length ?? 0) > maxFields}
               onClick={() => applyPreset(false)}
             >
-              <Sparkles size={14} aria-hidden /> Append template
+              <Sparkles size={14} aria-hidden /> Add template
             </button>
             <button
               type="button"
               className="secondary btn-sm"
-              disabled={!selectedPreset}
+              disabled={!selectedPreset || !fields.length}
               onClick={() => applyPreset(true)}
             >
               Replace
@@ -447,7 +585,7 @@ export function FormBuilder({
       {ioOpen && (
         <div className="fb-card">
           <div className="fb-card-head">
-            <strong>Reuse / Share Form Definition (JSON)</strong>
+            <strong>Form definition (JSON)</strong>
             <div className="actions">
               <button type="button" className="secondary btn-sm" onClick={exportSchemaJson}>
                 <Download size={14} aria-hidden /> Copy JSON
@@ -457,13 +595,13 @@ export function FormBuilder({
               </button>
             </div>
           </div>
-          <textarea
+          <textarea aria-label="Form definition JSON"
             rows={5}
             value={ioText}
             onChange={e => setIoText(e.target.value)}
             placeholder="Paste exported Invictus form JSON here..."
           />
-          {ioStatus && <small className="file-status">{ioStatus}</small>}
+          {ioStatus && <small role="status">{ioStatus}</small>}
         </div>
       )}
 
@@ -472,21 +610,21 @@ export function FormBuilder({
           {fields.length === 0 ? (
             <div className="fb-empty">
               <p>
-                No custom questions yet. Add fields below — like PPT/PDF uploads, dropdowns, checkboxes,
-                agreements, regex-validated inputs, linear scales, or conditional questions — or load a preset template above.
+                <strong>Start with a question</strong>
+                Pick a field below or add a ready-made template.
               </p>
             </div>
           ) : (
             <div className="fb-list">
               {fields.map((field, index) => {
                 const candidateParents = fields.filter(
-                  (cand, candIdx) => candIdx < index && cand.type !== 'SECTION',
+                  (cand, candIdx) => (candIdx < index || cand.id === field.condition?.fieldId) && cand.type !== 'SECTION',
                 );
                 const parentField = field.condition?.fieldId
                   ? fields.find(f => f.id === field.condition!.fieldId)
                   : undefined;
                 return (
-                  <div className="fb-card" key={field.id} data-section-card={field.type === 'SECTION' ? 'true' : undefined}>
+                  <div className="fb-card" data-question={field.id} key={field.id} data-section-card={field.type === 'SECTION' ? 'true' : undefined}>
                     <div className="fb-card-head">
                       <span className="pill pill-mono">
                         {field.type === 'SECTION' ? 'Section' : `Q${index + 1}`}
@@ -524,7 +662,7 @@ export function FormBuilder({
                         <button
                           type="button"
                           className="ui-icon-button"
-                          aria-label="Duplicate question"
+                          aria-label="Duplicate question" disabled={fields.length >= maxFields}
                           onClick={() => duplicateField(index)}
                         >
                           <Copy size={15} />
@@ -595,7 +733,7 @@ export function FormBuilder({
                               <label className="field">
                                 Min value
                                 <input
-                                  type="number"
+                                  type="number" step="any"
                                   value={field.minNumber ?? ''}
                                   onChange={e =>
                                     updateField(index, {
@@ -607,7 +745,7 @@ export function FormBuilder({
                               <label className="field">
                                 Max value
                                 <input
-                                  type="number"
+                                  type="number" step="any"
                                   value={field.maxNumber ?? ''}
                                   onChange={e =>
                                     updateField(index, {
@@ -663,7 +801,10 @@ export function FormBuilder({
                               }
                               onChange={e => {
                                 const val = e.target.value;
-                                if (val === '__custom__') return;
+                                if (val === '__custom__') {
+                                  e.currentTarget.closest('.form-row')?.querySelector('input')?.focus();
+                                  return;
+                                }
                                 const preset = REGEX_PRESETS.find(p => p.pattern === val);
                                 updateField(index, {
                                   pattern: val,
@@ -706,6 +847,18 @@ export function FormBuilder({
                         field.type === 'DROPDOWN' ||
                         field.type === 'CHECKBOXES') && (
                         <div className="fb-options">
+                          {field.type === 'CHECKBOXES' && (
+                            <div className="fb-inline-pair">
+                              <label className="field">Minimum choices
+                                <input type="number" min={0} max={31} value={field.minLength ?? ''}
+                                  onChange={e => updateField(index, { minLength: e.target.value === '' ? null : Number(e.target.value) })} />
+                              </label>
+                              <label className="field">Maximum choices
+                                <input type="number" min={1} max={31} value={field.maxLength ?? ''}
+                                  onChange={e => updateField(index, { maxLength: e.target.value === '' ? null : Number(e.target.value) })} />
+                              </label>
+                            </div>
+                          )}
                           <span className="fb-sublabel">Options</span>
                           {field.options.map((opt, optIdx) => (
                             <div className="fb-option-row" key={optIdx}>
@@ -737,7 +890,7 @@ export function FormBuilder({
                           <div className="actions">
                             <button
                               type="button"
-                              className="secondary btn-sm"
+                              className="secondary btn-sm" disabled={field.options.length >= 30}
                               onClick={() =>
                                 updateField(index, {
                                   options: [...field.options, `Option ${field.options.length + 1}`],
@@ -837,7 +990,7 @@ export function FormBuilder({
                                 })
                               }
                             >
-                              {[2, 5, 10, 15, 20, 25].map(mb => (
+                              {Array.from({ length: 25 }, (_, i) => i + 1).map(mb => (
                                 <option key={mb} value={mb}>
                                   Up to {mb} MB
                                 </option>
@@ -858,7 +1011,7 @@ export function FormBuilder({
                                   updateField(index, {
                                     scaleConfig: {
                                       min: Number(e.target.value),
-                                      max: field.scaleConfig?.max ?? 5,
+                                      max: Math.max(field.scaleConfig?.max ?? 5, Number(e.target.value) + 1),
                                       minLabel: field.scaleConfig?.minLabel ?? '',
                                       maxLabel: field.scaleConfig?.maxLabel ?? '',
                                     },
@@ -884,7 +1037,7 @@ export function FormBuilder({
                                   })
                                 }
                               >
-                                {[3, 4, 5, 7, 10].map(n => (
+                                {Array.from({ length: 10 }, (_, i) => i + 1).filter(n => n > (field.scaleConfig?.min ?? 1)).map(n => (
                                   <option key={n} value={n}>
                                     {n}
                                   </option>
@@ -955,7 +1108,7 @@ export function FormBuilder({
                                       condition: e.target.checked
                                         ? {
                                             fieldId: candidateParents[0].id,
-                                            operator: 'EQUALS',
+                                            operator: candidateParents[0].options.length ? 'EQUALS' : 'NOT_EMPTY',
                                             value: candidateParents[0].options[0] ?? '',
                                           }
                                         : null,
@@ -1005,7 +1158,7 @@ export function FormBuilder({
                                     <option value="NOT_EMPTY">is answered</option>
                                   </select>
                                   {field.condition.operator !== 'NOT_EMPTY' &&
-                                    (parentField && parentField.options.length > 0 && field.condition.operator !== 'CONTAINS' ? (
+                                    (parentField && parentField.options.length > 0 && !parentField.allowOther && field.condition.operator !== 'CONTAINS' ? (
                                       <select
                                         aria-label="Condition value"
                                         value={field.condition.value}
@@ -1015,8 +1168,9 @@ export function FormBuilder({
                                           })
                                         }
                                       >
-                                        {parentField.options.map(opt => (
-                                          <option key={opt} value={opt}>
+                                        {!parentField.options.includes(field.condition.value) && <option value={field.condition.value}>Choose a value…</option>}
+                                        {parentField.options.map((opt, i) => (
+                                          <option key={i} value={opt}>
                                             {opt}
                                           </option>
                                         ))}
@@ -1055,7 +1209,7 @@ export function FormBuilder({
                   <button
                     key={ft.type}
                     type="button"
-                    className="secondary btn-sm fb-palette-btn"
+                    className="secondary btn-sm fb-palette-btn" disabled={fields.length >= maxFields}
                     onClick={() => addField(ft.type)}
                   >
                     <Icon size={14} aria-hidden /> {ft.label}
@@ -1066,149 +1220,102 @@ export function FormBuilder({
           </div>
         </>
       ) : (
-        <div className="fb-preview" aria-live="polite">
-          {fields.length === 0 ? (
-            <p className="muted">Add at least one question to preview how participants will see this form.</p>
-          ) : (
-            fields.map(field => {
-              if (!evalPreviewCondition(field, fields, previewValues)) return null;
-              if (field.type === 'SECTION') {
-                return (
-                  <div className="dynamic-section" key={field.id}>
-                    <h3>{field.label}</h3>
-                    {field.helpText && <p className="muted">{field.helpText}</p>}
-                  </div>
-                );
-              }
-              const val = previewValues[field.id];
-              return (
-                <div className="field dynamic-field" key={field.id}>
-                  <span className="dynamic-label">
-                    {field.label}
-                    {field.required && <span className="req-mark"> *</span>}
-                  </span>
-                  {field.helpText && <small>{field.helpText}</small>}
+        <FormPreview key={JSON.stringify(fields)} fields={fields} uid={uid} />
+      )}
+    </div>
+  );
+}
 
-                  {field.type === 'PARAGRAPH' ? (
-                    <textarea
-                      rows={3}
-                      placeholder={field.placeholder}
-                      value={typeof val === 'string' ? val : ''}
-                      onChange={e => setPreviewValues(p => ({ ...p, [field.id]: e.target.value }))}
-                    />
-                  ) : field.type === 'DROPDOWN' ? (
-                    <select
-                      value={typeof val === 'string' ? val : ''}
-                      onChange={e => setPreviewValues(p => ({ ...p, [field.id]: e.target.value }))}
-                    >
-                      <option value="">Select…</option>
-                      {field.options.map(opt => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === 'SINGLE_CHOICE' ? (
-                    <div className="choice-list">
-                      {field.options.map(opt => (
-                        <label className="choice-item" key={opt}>
-                          <input
-                            type="radio"
-                            name={`${uid}_${field.id}`}
-                            checked={val === opt}
-                            onChange={() => setPreviewValues(p => ({ ...p, [field.id]: opt }))}
-                          />
-                          <span>{opt}</span>
-                        </label>
-                      ))}
-                    </div>
-                  ) : field.type === 'CHECKBOXES' ? (
-                    <div className="choice-list">
-                      {field.options.map(opt => {
-                        const list = Array.isArray(val) ? val : [];
-                        return (
-                          <label className="choice-item" key={opt}>
-                            <input
-                              type="checkbox"
-                              checked={list.includes(opt)}
-                              onChange={e => {
-                                const next = e.target.checked
-                                  ? [...list, opt]
-                                  : list.filter(x => x !== opt);
-                                setPreviewValues(p => ({ ...p, [field.id]: next }));
-                              }}
-                            />
-                            <span>{opt}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  ) : field.type === 'AGREEMENT' ? (
-                    <label className="choice-item">
-                      <input
-                        type="checkbox"
-                        checked={val === 'Agreed'}
-                        onChange={e =>
-                          setPreviewValues(p => ({ ...p, [field.id]: e.target.checked ? 'Agreed' : '' }))
-                        }
-                      />
-                      <span>I agree</span>
+// Preview controls belong to a separate form. Test answers and files never enter the organiser's POST.
+function FormPreview({ fields, uid }: { fields: FormField[]; uid: string }) {
+  const preview = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [valid, setValid] = useState(false);
+  useLayoutEffect(() => {
+    preview.current?.dispatchEvent(new CustomEvent('invictus:preview', { bubbles: true }));
+  }, []);
+  return (
+    <div className="fb-preview" ref={preview} onChange={() => setValid(false)}>
+      {createPortal(<form id={uid} ref={form} onSubmit={e => e.preventDefault()} />, document.body)}
+      <small>{fields.length ? 'Try the form here. Preview answers and files stay on this page.' : 'Add questions to see a preview.'}</small>
+      {fields.map((field, index) => {
+        const id = uid + '-' + index;
+        const input = { id, form: uid, name: id, required: field.required, placeholder: field.placeholder };
+        const textLimit = field.maxLength ?? (field.type === 'PARAGRAPH' ? 2000 : 240);
+        const scale = field.scaleConfig;
+        const file = field.fileConfig;
+        const types: Record<string, string> = { EMAIL: 'email', PHONE: 'tel', URL: 'url', NUMBER: 'number', DATE: 'date', TIME: 'time' };
+        const multi = field.type === 'CHECKBOXES';
+        return (
+          <div key={field.id} className={field.type === 'SECTION' ? 'dynamic-section' : 'field dynamic-field'}
+               data-field-id={field.id} data-field-type={field.type} data-required={String(field.required)}
+               data-min-choices={field.minLength} data-max-choices={field.maxLength}
+               data-condition-field={field.condition?.fieldId} data-condition-op={field.condition?.operator}
+               data-condition-value={field.condition?.value}>
+            {field.type === 'SECTION' ? <h3>{field.label}</h3> :
+              <label className="dynamic-label" htmlFor={id} id={id + '-label'}>
+                {field.label}{field.required && <span className="req-mark"> *</span>}
+              </label>}
+            {field.helpText && <small>{field.helpText}</small>}
+            {field.type === 'SECTION' ? null : field.type === 'PARAGRAPH' ? (
+              <textarea {...input} rows={3} minLength={field.minLength ?? undefined} maxLength={textLimit} />
+            ) : field.type === 'DROPDOWN' ? (
+              <select {...input}>
+                <option value="">Select an option…</option>
+                {field.options.map((opt, i) => <option key={i} value={opt}>{opt}</option>)}
+              </select>
+            ) : multi || field.type === 'SINGLE_CHOICE' ? (
+              <>
+                <div className="choice-list" role="group" aria-labelledby={id + '-label'}>
+                  {[...field.options, ...(field.allowOther ? ['__other__'] : [])].map((opt, i) => (
+                    <label className="choice-item" key={i}>
+                      <input form={uid} id={i === 0 ? id : undefined} name={id} type={multi ? 'checkbox' : 'radio'}
+                             required={field.required && !multi && i === 0} value={opt} />
+                      <span>{opt === '__other__' ? 'Other (please specify)' : opt}</span>
                     </label>
-                  ) : field.type === 'LINEAR_SCALE' ? (
-                    <div className="scale-preview">
-                      <span>{field.scaleConfig?.minLabel}</span>
-                      <div className="scale-pills">
-                        {Array.from(
-                          { length: (field.scaleConfig?.max ?? 5) - (field.scaleConfig?.min ?? 1) + 1 },
-                          (_, i) => (field.scaleConfig?.min ?? 1) + i,
-                        ).map(n => (
-                          <button
-                            key={n}
-                            type="button"
-                            className={val === String(n) ? 'btn-sm' : 'secondary btn-sm'}
-                            onClick={() => setPreviewValues(p => ({ ...p, [field.id]: String(n) }))}
-                          >
-                            {n}
-                          </button>
-                        ))}
-                      </div>
-                      <span>{field.scaleConfig?.maxLabel}</span>
-                    </div>
-                  ) : field.type === 'FILE_UPLOAD' ? (
-                    <div className="file-dropzone preview-only">
-                      <FileUp size={18} aria-hidden />
-                      <span>
-                        Drop file here or click to browse (
-                        {field.fileConfig?.allowedExtensions.map(e => '.' + e.toUpperCase()).join(', ')} · up to{' '}
-                        {field.fileConfig?.maxSizeMb ?? 15} MB)
-                      </span>
-                    </div>
-                  ) : (
-                    <input
-                      type={
-                        field.type === 'EMAIL'
-                          ? 'email'
-                          : field.type === 'URL'
-                            ? 'url'
-                            : field.type === 'NUMBER'
-                              ? 'number'
-                              : field.type === 'DATE'
-                                ? 'date'
-                                : field.type === 'TIME'
-                                  ? 'time'
-                                  : 'text'
-                      }
-                      placeholder={field.placeholder}
-                      value={typeof val === 'string' ? val : ''}
-                      onChange={e => setPreviewValues(p => ({ ...p, [field.id]: e.target.value }))}
-                    />
+                  ))}
+                </div>
+                {field.allowOther && <div data-other-wrap hidden>
+                  <input form={uid} type="text" maxLength={160} placeholder="Specify your answer" aria-label="Specify your answer" />
+                </div>}
+              </>
+            ) : field.type === 'AGREEMENT' ? (
+              <label className="choice-item"><input {...input} type="checkbox" /> I agree / confirm</label>
+            ) : scale ? (
+              <div className="scale-row" role="group" aria-labelledby={id + '-label'}>
+                <small>{scale.minLabel}</small>
+                <div className="scale-options">
+                  {Array.from({ length: scale.max - scale.min + 1 }, (_, i) =>
+                    <label className="scale-chip" key={i}>
+                      <input form={uid} id={i === 0 ? id : undefined} name={id} type="radio" value={i + scale.min}
+                             required={field.required && i === 0} />
+                      <span>{i + scale.min}</span>
+                    </label>
                   )}
                 </div>
-              );
-            })
-          )}
-        </div>
-      )}
+                <small>{scale.maxLabel}</small>
+              </div>
+            ) : file ? (
+              <div className="file-dropzone" data-file-dropzone data-max-mb={file.maxSizeMb}
+                   data-allowed-ext={file.allowedExtensions.join(',')}>
+                <input {...input} type="file" accept={file.allowedExtensions.map(ext => '.' + ext).join(',')} />
+                <small>{file.allowedExtensions.join(', ').toUpperCase()} · up to {file.maxSizeMb} MB</small>
+                <span className="file-status" data-file-status role="status" />
+              </div>
+            ) : (
+              <input {...input} type={types[field.type] ?? 'text'} min={field.minNumber ?? undefined}
+                     max={field.maxNumber ?? undefined} step={field.type === 'NUMBER' ? 'any' : undefined}
+                     maxLength={field.type === 'PHONE' ? 20 : field.type === 'URL' ? 600 : field.type === 'EMAIL' ? 180 : textLimit}
+                     minLength={field.minLength ?? undefined} title={field.patternHint}
+                     pattern={field.type === 'URL' ? '[Hh][Tt][Tt][Pp][Ss]://.+' : field.pattern || undefined} />
+            )}
+          </div>
+        );
+      })}
+      {!!fields.length && <div className="actions">
+        <button type="button" className="secondary" onClick={() => setValid(!!form.current?.reportValidity())}>Check answers</button>
+        <span className="file-status" role="status">{valid && 'Browser checks passed.'}</span>
+      </div>}
     </div>
   );
 }

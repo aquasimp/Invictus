@@ -52,17 +52,19 @@ public class AccountController {
   @GetMapping("/register")
   public ModelAndView register(@RequestParam(required = false) String next,
       @RequestParam(required = false) Long team) {
-    return registerPage(Workspace.campusDestination(next)).addObject("teamValue", team);
+    return registerPage(Workspace.campusDestination(next), team);
   }
 
-  private ModelAndView registerPage(String next) {
+  private ModelAndView registerPage(String next, Long team) {
+    if (next == null && !events.event().active()) next = "/events";
     var page = ws.authPage("register", "Join Invictus", next == null
             ? "Create a participant account to get your check-in pass."
             : "Create one account to register for campus activities.")
         .addObject("next", next);
     if (next == null) {
       var config = events.config();
-      page.addObject("openTeams", directory.openTeams());
+      page.addObject("teamValue", team);
+      page.addObject("openTeams", directory.openTeams(team));
       page.addObject("config", config);
       page.addObject("regSchemaJson", forms.writeSchema(config.registrationForm()));
       page.addObject("teamSchemaJson", forms.writeSchema(config.teamForm()));
@@ -87,6 +89,7 @@ public class AccountController {
       HttpServletRequest request) {
     String destination = Workspace.campusDestination(next);
     try {
+      if (destination == null && !events.event().active()) destination = "/events";
       var account = destination == null
           ? service.register(name, email, password, skills, college,
               new TeamSelection(team, teammates, teamName, track, inviteOnly, inviteCode), request)
@@ -96,11 +99,11 @@ public class AccountController {
           : "Account created. Choose an activity to register.");
       return go(destination == null ? account.deskPath() : destination);
     } catch (EventRuleException problem) {
-      return invalidAuth(registerPage(destination), problem.getMessage())
+      return invalidAuth(registerPage(destination, team), problem.getMessage())
           .addObject("nameValue", name)
           .addObject("emailValue", email)
           .addObject("collegeValue", college)
-          .addObject("teamValue", team)
+          .addObject("inviteOnlyValue", inviteOnly)
           .addObject("teammatesValue", teammates)
           .addObject("teamNameValue", teamName)
           .addObject("trackValue", track)

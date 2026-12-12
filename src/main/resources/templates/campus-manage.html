@@ -1,7 +1,9 @@
 <th:block th:fragment="content">
   <a class="textlink" href="/organiser/events">All managed events</a>
   <section class="panel section-space campus-card">
+    <img class="event-cover" th:if="${!event.banner.isEmpty() and (isAdmin or event.published)}" th:src="|/files/${event.banner}?inline=1|" alt="">
     <div class="campus-actions actions">
+      <small th:if="${event.createdAt != null}" th:text="|Created ${time.formatMillis(event.createdAt, 'dd MMM yyyy · HH:mm')} IST|"></small>
       <span class="pill" th:classappend="${event.published ? 'pill-good' : 'pill-warn'}"
             th:text="${event.published ? 'Published' : 'Draft'}"></span>
       <span class="pill" th:text="${event.details.category}"></span>
@@ -14,13 +16,21 @@
       <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
     </p>
     <p class="campus-description" th:text="${event.details.description}"></p>
+    <div class="studio-inset event-path">
+      <span class="studio-label" th:text="${event.published ? 'Registration link' : 'Registration link · available on publication'}"></span>
+      <strong data-event-path th:text="|/${event.slug}|"></strong>
+    </div>
     <div class="actions campus-actions section-space">
       <a class="btn secondary" th:href="@{/organiser/events/{slug}/edit(slug=${event.slug})}">Edit event details</a>
       <th:block th:if="${event.published}">
-        <a class="btn" id="public-event-link" th:href="@{/events/{slug}(slug=${event.slug})}">Open public event page</a>
+        <a class="btn" id="public-event-link" th:href="|/${event.slug}|">Open public event page</a>
         <button class="secondary" type="button" data-copy-event hidden>Copy event link</button>
         <span class="muted" role="status" id="event-copy-status"></span>
       </th:block>
+      <form class="form campus-inline" th:if="${isAdmin and event.published}" method="post" th:action="|/organiser/events/${event.slug}/unpublish|">
+        <input th:replace="~{fragments :: token}">
+        <button class="secondary">Unpublish</button>
+      </form>
       <form class="form campus-inline" th:if="${!event.published and !activities.isEmpty()}" method="post"
             th:action="@{/organiser/events/{slug}/publish(slug=${event.slug})}">
         <input th:replace="~{fragments :: token}">
@@ -34,9 +44,12 @@
     </div>
   </section>
 
-  <section class="panel section-space">
+  <th:block th:if="${isAdmin}">
+    <details th:replace="~{event-entry :: assets(${event}, |/organiser/events/${event.slug}/media|)}"></details>
+  </th:block>
+  <details class="panel section-space">
+    <summary>Event announcements</summary>
     <div class="panel-head">
-      <h2>Event announcements</h2>
       <span class="muted" th:text="|${#lists.size(bulletins)} posted|"></span>
     </div>
     <form class="form" method="post" th:action="@{/organiser/events/{slug}/announce(slug=${event.slug})}">
@@ -64,7 +77,7 @@
         <p th:text="${b.body}"></p>
       </article>
     </div>
-  </section>
+  </details>
 
   <div class="section-head section-space campus-actions">
     <h2>Activities</h2>
@@ -72,7 +85,8 @@
   </div>
   <section class="panel section-space" th:if="${activities.isEmpty()}">
     <h2>Add your first activity</h2>
-    <p>Give students an activity to register for before you publish.</p>
+    <p>Create a registration form for the whole event or add one per activity.</p>
+    <a class="btn" th:href="|/organiser/events/${event.slug}/activities/new?prefill=true|">Use event details for registration</a>
   </section>
   <div class="grid section-space" th:unless="${activities.isEmpty()}">
     <article class="card campus-card" th:each="activity : ${activities}">
@@ -83,6 +97,8 @@
         <svg th:replace="~{fragments :: icon('calendar')}"></svg>
         <span th:replace="~{campus-event :: dates(${activity.details.startsAt}, ${activity.details.endsAt})}"></span>
       </p>
+      <p th:if="${activity.details.isTeamActivity()}" th:text="|Teams of ${activity.details.minTeamSize}–${activity.details.maxTeamSize}${activity.details.rules.requireWoman ? ' · One female member required' : ''}|"></p>
+      <p th:if="${activity.details.rules.submissions}" th:text="|Submit by ${time.formatMillis(activity.details.rules.submitBy, 'dd MMM · HH:mm')} IST|"></p>
       <p th:text="|${activity.registered}${activity.details.capacity == null ? '' : ' / ' + activity.details.capacity} registered · ${activity.checkedIn} checked in|"></p>
       <div class="actions campus-actions section-space">
         <a class="btn btn-sm" th:href="@{/organiser/events/{slug}/activities/{id}/roster(slug=${event.slug},id=${activity.id})}">View roster</a>
@@ -100,6 +116,24 @@
         <input type="hidden" name="open" th:value="${!activity.registrationOpen}">
         <button class="secondary btn-sm" th:text="${activity.registrationOpen ? 'Pause registration' : 'Resume registration'}"></button>
       </form>
+      <details th:if="${isAdmin}" class="delete-zone">
+        <summary>Delete activity</summary>
+        <form class="form" method="post" th:action="|/organiser/events/${event.slug}/activities/${activity.id}/delete|">
+          <input th:replace="~{fragments :: token}">
+          <p>This permanently deletes the activity, registrations, files and certificates. Removing the last activity unpublishes the event.</p>
+          <label class="field">Type the activity name to confirm<input required name="confirmation" autocomplete="off" th:placeholder="${activity.details.title}"></label>
+          <button>Delete activity permanently</button>
+        </form>
+      </details>
     </article>
   </div>
+  <details th:if="${isAdmin}" class="panel section-space delete-zone">
+    <summary>Delete event</summary>
+    <form class="form" method="post" th:action="|/organiser/events/${event.slug}/delete|">
+      <input th:replace="~{fragments :: token}">
+      <p>This permanently removes every activity, registration, file, announcement and certificate for this event. Unpublish to keep your records.</p>
+      <label class="field">Type the event name to confirm<input required name="confirmation" autocomplete="off" th:placeholder="${event.details.title}"></label>
+      <button>Delete event permanently</button>
+    </form>
+  </details>
 </th:block>

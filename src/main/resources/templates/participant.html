@@ -3,7 +3,7 @@
     <div class="panel-head"><h2>Campus activities</h2><a href="/participant/events">My registrations <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
     <a class="btn secondary" href="/events">Browse campus events</a>
   </section>
-  <section class="panel" th:unless="${member.hackathonMember}">
+  <section class="panel" th:if="${judged.active() and !member.hackathonMember}">
     <h2 th:text="${event.title}"></h2>
     <p th:text="${open ? 'Join the hackathon to get a check-in pass and find teammates.' : 'Hackathon registration has closed.'}"></p>
     <form th:if="${open}" class="form" method="post" action="/participant/hackathon" enctype="multipart/form-data">
@@ -17,6 +17,15 @@
   </section>
   <div class="columns section-space" th:if="${member.hackathonMember}">
   <div class="stack">
+    <section class="panel" th:if="${config.requireWoman}">
+      <h2>Team requirement</h2>
+      <p>At least one female member must confirm participation before the first submission.</p>
+      <form class="form" th:if="${canDeclare}" action="/participant/declaration" method="post">
+        <input th:replace="~{fragments :: token}">
+        <label class="checkbox-tile"><input type="checkbox" name="femaleMember" value="true" th:checked="${femaleMember}"> I am a female team member</label>
+        <button class="secondary">Save declaration</button>
+      </form>
+    </section>
     <section class="panel" th:if="${intake != null and (config.screeningEnabled() or intake.status != 'APPROVED' or !intake.note.isEmpty())}">
       <div class="panel-head">
         <h2>Registration status</h2>
@@ -54,7 +63,7 @@
       <div class="panel-head"><h2>My registration answers</h2></div>
       <dl th:replace="~{fragments :: answerDetails(${config.registrationForm}, ${regAnswers})}"></dl>
       <details th:if="${open and config.allowResponseEdits}" class="section-space">
-        <summary style="color: var(--action);">Edit answers / replace uploaded files</summary>
+        <summary>Edit answers / replace uploaded files</summary>
         <form class="form section-space" method="post" action="/participant/hackathon/edit" enctype="multipart/form-data">
           <input th:replace="~{fragments :: token}">
           <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, ${regAnswers})}"></div>

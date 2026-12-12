@@ -16,15 +16,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Order(0)
 public class SeedData implements CommandLineRunner {
   private final JdbcTemplate db;
+  private final CampusEventStore campus;
   private final Clock clock;
   private final BCryptPasswordEncoder encoder;
   private final String email;
   private final String password;
 
-  public SeedData(JdbcTemplate db, Clock clock, BCryptPasswordEncoder encoder,
+  public SeedData(JdbcTemplate db, CampusEventStore campus, Clock clock, BCryptPasswordEncoder encoder,
       @Value("${invictus.admin-email}") String email,
       @Value("${invictus.admin-password}") String password) {
     this.db = db;
+    this.campus = campus;
     this.clock = clock;
     this.encoder = encoder;
     this.email = email;
@@ -55,6 +57,9 @@ public class SeedData implements CommandLineRunner {
       db.update("insert into event_state(id,opens_at,deadline) values(1,?,?)",
           now, now + Duration.ofDays(7).toMillis());
     }
+    var unnamed = db.queryForList("select title from event_state where id=1 and judged_slug='' for update", String.class);
+    if (!unnamed.isEmpty())
+      db.update("update event_state set judged_slug=? where id=1", campus.availableSlug(unnamed.getFirst()));
     migrateLegacyTeamCapacityConstraint();
   }
 

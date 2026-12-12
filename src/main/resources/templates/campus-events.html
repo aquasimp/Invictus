@@ -11,6 +11,7 @@
   <div data-event-filter th:unless="${events.isEmpty()}"></div>
   <div class="grid section-space" th:unless="${events.isEmpty()}">
     <article class="card card-hover campus-card" th:each="event : ${events}" th:attr="data-event-category=${event.details.category}">
+      <img class="event-cover" th:if="${!event.banner.isEmpty()}" th:src="|/files/${event.banner}?inline=1|" alt="" loading="lazy">
       <span class="pill pill-accent" th:text="${event.details.category}"></span>
       <h2 th:text="${event.details.title}"></h2>
       <p class="campus-meta">

@@ -35,24 +35,6 @@ if (teammateFields.length) {
   });
 }
 
-for (const section of document.querySelectorAll<HTMLElement>('[data-team-registration]')) {
-  const teammates = section.querySelector<HTMLSelectElement>('[name=teammates]')!;
-  const team = section.querySelector<HTMLSelectElement>('[name=team]');
-  const newTeam = section.querySelector<HTMLElement>('[data-new-team]')!;
-  const details = section.querySelector<HTMLElement>('[data-team-details]')!;
-  const fields = details.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name=teamName], [name=track]');
-  function syncTeamFields() {
-    newTeam.hidden = !!team?.value;
-    details.hidden = Number(teammates.value) === 0;
-    const active = !newTeam.hidden && !details.hidden;
-    for (const field of fields) field.required = active;
-    section.dispatchEvent(new CustomEvent('invictus:team-toggle', { bubbles: true, detail: { active } }));
-  }
-  section.addEventListener('input', syncTeamFields);
-  section.addEventListener('change', syncTeamFields);
-  syncTeamFields();
-}
-
 const eventFilter = document.querySelector<HTMLElement>('[data-event-filter]');
 if (eventFilter) {
   const cards = [...document.querySelectorAll<HTMLElement>('[data-event-category]')];

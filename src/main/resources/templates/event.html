@@ -1,6 +1,6 @@
 <th:block th:fragment="content">
 <div class="actions section-space">
-  <a class="btn" href="/organiser/forms">Open Form Studio (Google-Form Builder)</a>
+  <a class="btn" href="/organiser/forms">Open Form Studio</a>
   <a class="btn secondary" href="/organiser/responses">View Responses &amp; Screening</a>
 </div>
 
@@ -27,17 +27,24 @@
       <div class="form-row">
         <label class="field">Min team size
           <select name="minTeamSize">
-            <option th:each="n : ${#numbers.sequence(1, 4)}" th:value="${n}" th:text="${n}" th:selected="${n == config.minTeamSize}"></option>
+            <option th:each="n : ${#numbers.sequence(1, 6)}" th:value="${n}" th:text="${n}" th:selected="${n == config.minTeamSize}"></option>
           </select>
         </label>
         <label class="field">Max team size
           <select name="maxTeamSize">
-            <option th:each="n : ${#numbers.sequence(2, 8)}" th:value="${n}" th:text="${n}" th:selected="${n == config.maxTeamSize}"></option>
+            <option th:each="n : ${#numbers.sequence(2, 6)}" th:value="${n}" th:text="${n}" th:selected="${n == config.maxTeamSize}"></option>
           </select>
         </label>
       </div>
     </div>
 
+    <div class="form-row">
+      <label class="field">Maximum teams
+        <input type="number" name="teamLimit" min="1" placeholder="Unlimited" th:value="${config.teamLimit}">
+      </label>
+      <label class="checkbox-tile"><input type="checkbox" name="requireWoman" value="true" th:checked="${config.requireWoman}">
+        Require at least one female member per team before submission</label>
+    </div>
     <div class="form-row">
       <label class="field">Registration screening mode
         <select name="screeningMode">
@@ -80,7 +87,7 @@
     </div>
 
     <details>
-      <summary style="color: var(--ink);">Customize judging rubric weights &amp; labels (must sum to 100%)</summary>
+      <summary>Customize judging rubric weights &amp; labels (must sum to 100%)</summary>
       <div class="stack section-space" th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
         <div class="form-row">
           <label class="field">Criterion 1 label<input name="impactLabel" required maxlength="40" th:value="${imp.label}"></label>

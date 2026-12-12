@@ -15,6 +15,7 @@
         || pathname.startsWith("/judge/project/") || /\/(?:edit|new)$/.test(pathname)) {
       return "form";
     }
+    if (/^\/(?:events\/[^/]+(?:\/activities\/\d+)?|[a-z0-9-]+)$/.test(pathname)) return "form";
     return "panels";
   }
 
@@ -23,7 +24,7 @@
   }
 
   function queueLoading(url, signal, fromForm = false) {
-    if (url.origin !== location.origin || /\.(?:csv|eml|pdf|png|zip)$/i.test(url.pathname) || signal?.aborted) return;
+    if (url.origin !== location.origin || url.pathname.startsWith("/files/") || /\.(?:csv|eml|pdf|png|zip)$/i.test(url.pathname) || signal?.aborted) return;
     clearLoading();
     let previousFocus;
     const showTimer = setTimeout(() => {

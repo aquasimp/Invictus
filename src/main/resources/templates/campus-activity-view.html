@@ -5,6 +5,7 @@
   </a>
 
   <section class="panel section-space campus-card">
+    <th:block th:replace="~{event-entry :: media}"></th:block>
     <div class="spread">
       <div class="actions">
         <span class="pill" th:text="${event.details.category}"></span>
@@ -38,10 +39,11 @@
         <dd th:text="${activity.details.isTeamActivity() ? 'Team · ' + activity.details.minTeamSize + '–' + activity.details.maxTeamSize + ' members' : 'Individual'}"></dd>
       </div>
       <div>
-        <dt>Seats</dt>
+        <dt th:text="${activity.details.isTeamActivity() ? 'Teams' : 'Seats'}"></dt>
         <dd th:text="${activity.details.capacity != null ? activity.registered + ' / ' + activity.details.capacity + ' active' + (activity.details.allowWaitlist ? ' (waitlist enabled)' : '') : activity.registered + ' active'}"></dd>
       </div>
     </dl>
+    <th:block th:replace="~{event-entry :: requirements}"></th:block>
   </section>
 
   <section class="panel section-space" th:if="${viewer == null}">
@@ -63,11 +65,11 @@
         <span class="pill pill-good" th:if="${myReg != null and !myReg.awardLabel.isEmpty()}" th:text="${myReg.awardLabel}"></span>
       </div>
 
-      <div class="actions section-space" th:if="${!activity.passCode.isEmpty()}" style="align-items: center;">
+      <div class="actions section-space" th:if="${!activity.passCode.isEmpty()}">
         <img th:src="@{/events/{slug}/activities/{id}/pass.png(slug=${event.slug},id=${activity.id})}"
              alt="Activity check-in QR pass" width="120" height="120"
-             style="border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 6px;">
-        <div class="stack" style="gap: .35rem;">
+             class="pass-image">
+        <div class="stack pass-info">
           <strong>Entry QR Pass</strong>
           <span class="muted">Present this pass at the desk for quick check-in.</span>
           <div class="actions" th:if="${myReg != null and !myReg.certificateCode.isEmpty()}">
@@ -88,24 +90,14 @@
         <span th:text="${myReg.answer}"></span>
       </p>
 
+      <th:block th:replace="~{event-entry :: submission(true)}"></th:block>
       <form th:if="${activity.canEditResponse(now)}" class="form section-space" method="post"
-            enctype="multipart/form-data" data-native-submit
+            enctype="multipart/form-data"
             th:action="@{/events/{slug}/activities/{id}/edit-response(slug=${event.slug},id=${activity.id})}">
         <input th:replace="~{fragments :: token}">
         <input type="hidden" name="returnTo" value="standalone">
         <h3>Update response</h3>
-        <div class="split" th:if="${activity.details.isTeamActivity()}">
-          <div class="field">
-            <label for="standalone-edit-team">Team name</label>
-            <input id="standalone-edit-team" name="teamName" maxlength="80" required
-                   th:value="${myReg != null ? myReg.teamName : activity.teamName}">
-          </div>
-          <div class="field">
-            <label for="standalone-edit-members">Team members (comma-separated)</label>
-            <input id="standalone-edit-members" name="teamMembers" maxlength="500"
-                   th:value="${myReg != null and myReg.teamMembers != null ? #strings.listJoin(myReg.teamMembers, ', ') : ''}">
-          </div>
-        </div>
+        <th:block th:replace="~{event-entry :: team}"></th:block>
         <div th:if="${!activity.details.formFields.isEmpty()}"
              th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, ${myAns})}"></div>
         <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">
@@ -126,23 +118,13 @@
       </form>
     </th:block>
 
-    <form th:if="${activity.canJoin(now)}" class="form" method="post"
-          enctype="multipart/form-data" data-native-submit
+    <form th:if="${activity.canJoin(now) and viewer.roleLabel() == 'Participant'}" class="form" method="post"
+          enctype="multipart/form-data"
           th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
       <input th:replace="~{fragments :: token}">
       <input type="hidden" name="returnTo" value="standalone">
       <h2>Registration form</h2>
-      <div class="split" th:if="${activity.details.isTeamActivity()}">
-        <div class="field">
-          <label for="standalone-join-team">Team name</label>
-          <input id="standalone-join-team" name="teamName" maxlength="80" required placeholder="Your team name">
-        </div>
-        <div class="field">
-          <label for="standalone-join-members">Team members (comma-separated)</label>
-          <input id="standalone-join-members" name="teamMembers" maxlength="500"
-                 th:placeholder="|${activity.details.minTeamSize}–${activity.details.maxTeamSize} member names (optional for solo)|">
-        </div>
-      </div>
+      <th:block th:replace="~{event-entry :: team}"></th:block>
       <div th:if="${!activity.details.formFields.isEmpty()}"
            th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, null)}"></div>
       <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">

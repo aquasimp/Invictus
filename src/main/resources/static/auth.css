@@ -111,10 +111,9 @@
   font-size: 13px;
 }
 .auth-error .icon { margin-top: 1px; }
-
 .auth-form { gap: 14px; }
 .auth-form .field { gap: 6px; }
-.auth-form input {
+.auth-form input:not([type=checkbox], [type=radio], [type=file]) {
   min-height: 49px;
   padding-inline: 14px;
   border-radius: 13px;
@@ -178,10 +177,27 @@
   .auth-art-title { font-size: clamp(24px, 6.2vw, 34px); }
   .auth-panel { padding: 23px 14px 16px; }
   .auth-heading { margin-bottom: 19px; }
-  .auth-form input { font-size: 16px; }
+  .auth-form input:not([type=checkbox], [type=radio], [type=file]) { font-size: 16px; }
 }
 
 @media (max-width: 480px) {
   .auth-back { min-width: 38px; justify-content: center; padding-inline: 8px; }
   .auth-back span { display: none; }
+}
+
+.auth-panel { grid-template-columns: minmax(0, 1fr); }
+.auth-content { min-width: 0; overflow-wrap: anywhere; }
+.auth-form .registration-team-details { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 831px) {
+  .auth-grid:has([data-team-registration]) { grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
+  .auth-grid:has([data-team-registration]) .auth-art {
+    position: sticky; top: 18px; align-self: start; min-height: min(780px, calc(100svh - 36px));
+  }
+  .auth-content:has([data-team-registration]) { width: min(100%, 520px); }
+}
+@media (max-width: 540px) {
+  .auth-header .theme-options label { min-width: 32px; padding: 0; }
+  .auth-header .theme-options label span { position: absolute; clip-path: inset(50%); width: 1px; }
+  .auth-back span { display: none; }
+  .auth-grid:has([data-team-registration]) .auth-art { display: none; }
 }

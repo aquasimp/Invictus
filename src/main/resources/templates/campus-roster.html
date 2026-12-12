@@ -33,7 +33,7 @@
         <label for="checkin-pass-code">Quick pass-code check-in</label>
         <div class="actions">
           <input id="checkin-pass-code" name="passCode" maxlength="16" required
-                 placeholder="Enter 12-char pass code" style="text-transform: uppercase;">
+                 placeholder="Enter 12-char pass code" class="pass-input">
           <button class="btn-sm" type="submit">Check in</button>
         </div>
       </form>
@@ -126,6 +126,14 @@
           <span th:text="${entry.answer}"></span>
         </p>
 
+        <div class="studio-inset" th:if="${!entry.members.isEmpty()}">
+          <strong>Team members</strong>
+          <p th:each="member : ${entry.members}" th:text="${member.summary()}"></p>
+        </div>
+        <div class="actions section-space" th:if="${entry.submittedAt != null}">
+          <span class="pill pill-good" th:text="|Submitted ${time.formatMillis(entry.submittedAt, 'dd MMM · HH:mm')} IST|"></span>
+          <a class="textlink" th:href="|/files/${entry.submissionToken}|" download th:text="${entry.submissionName}"></a>
+        </div>
         <p class="muted" th:if="${!entry.reviewNote.isEmpty()}" th:text="|Note: ${entry.reviewNote}|"></p>
 
         <div class="actions section-space" th:if="${!entry.certificateCode.isEmpty()}">

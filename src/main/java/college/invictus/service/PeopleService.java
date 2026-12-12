@@ -129,12 +129,17 @@ public class PeopleService {
   public void joinHackathon(Participant actor, TeamSelection selection, HttpServletRequest request) {
     gate.accepting();
     var config = events.config();
+    if (people.member(actor.id()).hackathonMember())
+      throw new EventRuleException("You are already registered for this hackathon.");
     db.update("update account set hackathon_member=true where id=?", actor.id());
     recordHackathonAnswers(actor.id(), config, request);
     applyTeamSelection(actor, selection, config, request);
   }
 
   private void recordHackathonAnswers(long participantId, HackathonConfig config, HttpServletRequest request) {
+    if (config.requireWoman() && request != null)
+      db.update("update account set female_member=? where id=?",
+          "true".equals(request.getParameter("femaleMember")), participantId);
     String status = config.screeningEnabled() ? "PENDING_REVIEW" : "APPROVED";
     String answersJson = "{}";
     if (request != null && !config.registrationForm().isEmpty()) {
@@ -175,6 +180,9 @@ public class PeopleService {
     if (selection.team() != null) {
       join(actor, selection.team(), selection.inviteCode());
     } else if (selection.teammates() > 0) {
+      if (selection.teammates() < config.minTeammates()) {
+        throw new EventRuleException("Open at least " + config.minTeammates() + " teammate places.");
+      }
       createTeam(actor, selection.teamName(), selection.track(), "",
           selection.teammates() + 1, config, selection.inviteOnly(), request);
     }
@@ -316,6 +324,8 @@ public class PeopleService {
     ensureSolo(p);
     name = Rules.text(name, "Team name", 60);
     checkTeamName(name, 0);
+    if (config.teamLimit() != null && db.queryForObject("select count(*) from team", Integer.class) >= config.teamLimit())
+      throw new EventRuleException("The team limit has been reached. Join an existing team.");
     String cleanTrack = resolveTrack(track, config);
 
     Map<String, Answer> intakeAnswers = Map.of();
@@ -370,10 +380,20 @@ public class PeopleService {
       throw new EventRuleException("The organiser locked team intake edits.");
     }
 
+    int capacity = team.capacity();
     String updatedName = team.name();
     String updatedTrack = team.track();
     String updatedWanted = team.wanted();
     if (!team.submitted()) {
+      if (request != null && request.getParameter("capacity") != null) {
+        try {
+          capacity = Integer.parseInt(request.getParameter("capacity"));
+        } catch (NumberFormatException invalid) {
+          throw new EventRuleException("Enter a whole number for team size.");
+        }
+        if (capacity < config.minimumPlaces(team.members()) || capacity > config.maxTeamSize())
+          throw new EventRuleException("Choose enough places for the current roster within the event limits.");
+      }
       updatedName = Rules.text(name, "Team name", 60);
       checkTeamName(updatedName, teamId);
       updatedTrack = resolveTrack(track, config);
@@ -386,9 +406,9 @@ public class PeopleService {
         Scope.HACKATHON_TEAM, actor.id(), teamId, null);
 
     db.update("""
-        update team set name=?, track=?, looking_for=?, intake_answers_json=?, intake_updated_at=?
+        update team set name=?, track=?, looking_for=?, capacity=?, intake_answers_json=?, intake_updated_at=?
         where id=?
-        """, updatedName, updatedTrack, updatedWanted, forms.writeAnswers(updatedAnswers), clock.millis(), teamId);
+        """, updatedName, updatedTrack, updatedWanted, capacity, forms.writeAnswers(updatedAnswers), clock.millis(), teamId);
   }
 
   private String resolveTrack(String raw, HackathonConfig config) {
@@ -533,7 +553,7 @@ public class PeopleService {
     gate.accepting();
     ensureSolo(p);
     var team = people.team(teamId);
-    if (team.submitted() || team.places() < 1)
+    if (team.submitted() || team.places() < 1 || team.members() >= events.config().maxTeamSize())
       throw new EventRuleException("This team is full or has already submitted.");
     if (team.isInviteOnly()) {
       String entered = inviteCode == null ? "" : inviteCode.strip();
@@ -542,6 +562,19 @@ public class PeopleService {
       }
     }
     db.update("update account set team_id=? where id=?", teamId, p.id());
+  }
+
+  public boolean femaleMember(Participant actor) {
+    return Boolean.TRUE.equals(db.queryForObject("select female_member from account where id=?", Boolean.class, actor.id()));
+  }
+
+  @Transactional
+  public void confirmMember(Participant actor, boolean confirmed) {
+    gate.accepting();
+    var member = requireHackathon(actor);
+    if (!events.config().requireWoman() || (member.teamId() != null && people.team(member.teamId()).submitted()))
+      throw new EventRuleException("The team declaration is locked.");
+    db.update("update account set female_member=? where id=?", confirmed, actor.id());
   }
 
   private void ensureSolo(Participant p) {

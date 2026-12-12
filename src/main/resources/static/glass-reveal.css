@@ -32,30 +32,32 @@
   inset: 15%;
   border: 1px solid var(--feature-edge);
   border-radius: 50%;
-  background: radial-gradient(ellipse at 38% 25%, color-mix(in srgb, var(--rim) 22%, transparent), transparent 76%);
-  box-shadow: inset 0 1px var(--rim), 0 16px 35px -22px var(--feature-accent);
+  background: radial-gradient(ellipse at 38% 18%, #ffffff26, transparent 58%),
+    linear-gradient(145deg, #554231, #241e1b 56%, #39312b);
+  box-shadow: inset 0 2px 4px #fff6, inset 0 -5px 15px #0007, 0 16px 35px -19px #160d03bb;
   pointer-events: none;
 }
 
 .glass-reveal__mark {
   position: absolute;
   inset: 27%;
-  background: linear-gradient(140deg, var(--feature-accent), var(--feature-ink));
+  background: linear-gradient(135deg, #fff1bf 8%, #bc7427 36%, #ffe2a9 53%, #ad601e 72%, #ffe1a3);
+  filter: drop-shadow(0 3px 2px #2319076b);
   mask: url("/invictus-glyph.svg") center / contain no-repeat;
   pointer-events: none;
 }
 
 .glass-reveal.is-revealing .glass-reveal__lens {
-  animation: lens-reveal 720ms cubic-bezier(.2,.7,.25,1) both;
+  animation: lens-reveal 650ms cubic-bezier(.2,.7,.25,1) both;
 }
 
 .glass-reveal.is-revealing .glass-reveal__mark {
-  animation: mark-reveal 720ms cubic-bezier(.2,.7,.25,1) both;
+  animation: mark-reveal 650ms cubic-bezier(.2,.7,.25,1) both;
 }
 
 @keyframes lens-reveal {
   0%, 100% { transform: scale(1); }
-  42% { transform: scale(1.075); opacity: .76; }
+  42% { transform: scale(1.04); }
 }
 
 @keyframes mark-reveal {
@@ -94,3 +96,16 @@
 @media (max-width: 540px) {
   .glass-reveal--compact { --reveal-size: 88px; }
 }
+
+.glass-reveal__lens::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: inherit;
+  border: 1px solid #ffe0a64d;
+  background: linear-gradient(115deg, transparent 36%, #ffffff25, transparent 64%) 100% 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-revealing .glass-reveal__lens::after { animation: glint .63s ease-out; }
+}
+@keyframes glint { to { background-position: 0 0; } }

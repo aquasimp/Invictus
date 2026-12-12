@@ -4,6 +4,7 @@ import college.invictus.data.FileStore;
 import college.invictus.data.FileStore.FileMeta;
 import college.invictus.data.FileStore.Scope;
 import college.invictus.data.FileStore.StoredFile;
+import college.invictus.domain.Admin;
 import college.invictus.domain.EventRuleException;
 import college.invictus.domain.FormSchema.Answer;
 import college.invictus.domain.FormSchema.FileConfig;
@@ -33,6 +34,10 @@ public class FileService {
       Map.entry("jpeg", "image/jpeg"),
       Map.entry("webp", "image/webp"),
       Map.entry("zip", "application/zip"),
+      Map.entry("mp3", "audio/mpeg"),
+      Map.entry("wav", "audio/wav"),
+      Map.entry("mp4", "video/mp4"),
+      Map.entry("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
       Map.entry("csv", "text/csv; charset=UTF-8"),
       Map.entry("txt", "text/plain; charset=UTF-8")
   );
@@ -43,6 +48,26 @@ public class FileService {
   public FileService(FileStore store, Clock clock) {
     this.store = store;
     this.clock = clock;
+  }
+
+  public record Media(String banner, String brochure) {}
+
+  public Media updateMedia(Admin admin, MultipartFile banner, MultipartFile brochure, String oldBanner,
+                           String oldBrochure, boolean removeBanner, boolean removeBrochure) {
+    return new Media(asset(admin, banner, oldBanner, removeBanner, "Banner",
+        new FileConfig(List.of("jpg", "jpeg", "png", "webp"), 5)),
+        asset(admin, brochure, oldBrochure, removeBrochure, "Brochure", new FileConfig(List.of("pdf"), 15)));
+  }
+
+  private String asset(Admin admin, MultipartFile file, String old, boolean remove, String label, FileConfig config) {
+    if (file == null || file.isEmpty()) {
+      if (!remove) return old;
+      store.removeMedia(old);
+      return "";
+    }
+    String token = saveUpload(file, label, config, Scope.EVENT_MEDIA, admin.id(), null, null).fileToken();
+    store.removeMedia(old);
+    return token;
   }
 
   public Answer saveUpload(
@@ -92,6 +117,12 @@ public class FileService {
     return Answer.file(token, cleanName, bytes.length, ext);
   }
 
+  public void validateExisting(String token, String label, FileConfig config) {
+    var file = meta(token).orElseThrow(() -> new EventRuleException("Please upload " + label + " again."));
+    if (!config.allowedExtensions().contains(file.ext()) || file.sizeBytes() > config.maxSizeMb() * 1024L * 1024L)
+      throw new EventRuleException("Replace " + label + " to meet the current rules (" + config.summaryLabel() + ").");
+  }
+
   public Optional<StoredFile> load(String token) {
     return store.findFile(token);
   }
@@ -131,7 +162,15 @@ public class FileService {
       case "pdf" -> startsWithAscii(bytes, "%PDF-");
       case "ppt" -> hasOle2Header(bytes);
       case "doc" -> hasOle2Header(bytes) || startsWithAscii(bytes, "{\\rtf");
-      case "pptx", "docx", "zip" -> isZipArchive(bytes);
+      case "pptx" -> isZipArchive(bytes, "ppt/presentation.xml");
+      case "docx" -> isZipArchive(bytes, "word/document.xml");
+      case "xlsx" -> isZipArchive(bytes, "xl/workbook.xml");
+      case "zip" -> isZipArchive(bytes, null);
+      case "mp3" -> bytes.length >= 10 && (asciiAt(bytes, 0, "ID3")
+          || ((bytes[0] & 0xff) == 0xff && (bytes[1] & 0xe6) == 0xe2 && (bytes[2] & 0xf0) != 0xf0));
+      case "wav" -> bytes.length >= 44 && asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WAVE");
+      case "mp4" -> bytes.length >= 16 && asciiAt(bytes, 4, "ftyp") && (asciiAt(bytes, 8, "iso")
+          || asciiAt(bytes, 8, "mp4") || asciiAt(bytes, 8, "avc1") || asciiAt(bytes, 8, "M4V "));
       case "png" -> bytes.length >= 8
           && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
           && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
@@ -170,14 +209,30 @@ public class FileService {
         && (bytes[6] & 0xFF) == 0x1A && (bytes[7] & 0xFF) == 0xE1;
   }
 
-  private static boolean isZipArchive(byte[] bytes) {
+  private static boolean asciiAt(byte[] bytes, int offset, String value) {
+    return value.equals(new String(bytes, offset, value.length(), StandardCharsets.US_ASCII));
+  }
+
+  private static boolean isZipArchive(byte[] bytes, String expectedPart) {
     if (bytes.length < 4 || bytes[0] != 'P' || bytes[1] != 'K') return false;
     boolean header = (bytes[2] == 3 && bytes[3] == 4) || (bytes[2] == 5 && bytes[3] == 6);
     if (!header) return false;
     try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
-      zip.getNextEntry();
-      return true;
-    } catch (IOException ex) {
+      var entry = zip.getNextEntry();
+      if (expectedPart == null) return entry != null || bytes.length >= 22 && bytes[2] == 5;
+      // Bound inspection of compressed Office files, including skipped entries.
+      byte[] buffer = new byte[8192];
+      long remaining = 64L * 1024 * 1024;
+      for (int i = 0; entry != null && i < 4096; i++, entry = zip.getNextEntry()) {
+        if (expectedPart.equals(entry.getName())) return zip.read() >= 0;
+        int read;
+        while ((read = zip.read(buffer)) >= 0) {
+          remaining -= read;
+          if (remaining < 0) return false;
+        }
+      }
+      return false;
+    } catch (IOException | IllegalArgumentException ex) {
       return false;
     }
   }
