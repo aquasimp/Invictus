@@ -1,21 +1,37 @@
 <th:block th:fragment="content">
-  <div class="actions campus-actions">
-    <a class="btn" href="/organiser/events/new?type=Hackathon">Create hackathon</a>
-    <a class="btn secondary" href="/organiser/events/new">Create event</a>
-    <a class="btn secondary" href="/events">Public event directory</a>
-  </div>
   <section class="panel section-space" th:if="${events.isEmpty()}">
-    <h2>No events yet</h2>
-    <p>Create an event, add its activities and publish when registration is ready.</p>
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('calendar')}"></svg></div>
+      <strong>No events yet</strong>
+      <p>Create an event, add its activities and publish when registration is ready.</p>
+      <div class="iv-empty-action actions">
+        <a class="btn btn-sm" href="/organiser/events/new?type=Hackathon">Create hackathon</a>
+        <a class="btn secondary btn-sm" href="/organiser/events/new">Create other event</a>
+      </div>
+    </div>
   </section>
   <div class="grid section-space" th:unless="${events.isEmpty()}">
-    <article class="card card-hover campus-card" th:each="event : ${events}">
-      <img class="event-cover" th:if="${!event.banner.isEmpty() and (isAdmin or event.published)}" th:src="|/files/${event.banner}?inline=1|" alt="" loading="lazy">
-      <span class="pill" th:classappend="${event.published ? 'pill-good' : 'pill-warn'}"
-            th:text="${event.published ? 'Published' : 'Draft'}"></span>
-      <h2 th:text="${event.details.title}"></h2>
-      <p th:text="|${event.details.category} · ${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></p>
-      <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Manage event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <article class="card card-hover campus-card iv-event-card" th:each="event : ${events}">
+      <div class="iv-event-cover-wrap" th:if="${!event.banner.isEmpty() and (isAdmin or event.published)}">
+        <img class="event-cover" th:src="|/files/${event.banner}?inline=1|" alt="" loading="lazy">
+      </div>
+      <div class="iv-event-card-body">
+        <div class="actions">
+          <span class="pill" th:classappend="${event.published ? 'pill-good' : 'pill-warn'}"
+                th:text="${event.published ? 'Published' : 'Draft'}"></span>
+          <span class="pill pill-accent" th:text="${event.details.category}"></span>
+        </div>
+        <h2 th:text="${event.details.title}"></h2>
+        <p class="campus-meta">
+          <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+          <span th:text="|${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></span>
+        </p>
+        <p class="campus-meta">
+          <svg th:replace="~{fragments :: icon('pin')}"></svg>
+          <span th:text="${event.details.venue}"></span>
+        </p>
+        <a class="textlink iv-event-link" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Manage event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
     </article>
   </div>
 </th:block>

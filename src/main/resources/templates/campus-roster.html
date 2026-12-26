@@ -1,6 +1,7 @@
 <th:block th:fragment="content">
-  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">
-    Back to <span th:text="${event.details.title}"></span>
+  <a class="iv-back-link" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">
+    <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    <span>Back to <span th:text="${event.details.title}"></span></span>
   </a>
 
   <section class="panel section-space campus-card">
@@ -30,27 +31,31 @@
       <form class="form" method="post"
             th:action="@{/organiser/events/{slug}/activities/{id}/checkin-code(slug=${event.slug},id=${activity.id})}">
         <input th:replace="~{fragments :: token}">
-        <label for="checkin-pass-code">Quick pass-code check-in</label>
-        <div class="actions">
-          <input id="checkin-pass-code" name="passCode" maxlength="16" required
-                 placeholder="Enter 12-char pass code" class="pass-input">
-          <button class="btn-sm" type="submit">Check in</button>
+        <div class="field">
+          <label for="checkin-pass-code">Quick pass-code check-in</label>
+          <div class="actions">
+            <input id="checkin-pass-code" name="passCode" maxlength="16" required
+                   placeholder="Enter 12-char pass code" class="pass-input">
+            <button class="btn-sm" type="submit">Check in</button>
+          </div>
         </div>
       </form>
 
       <form class="form" method="get"
             th:action="@{/organiser/events/{slug}/activities/{id}/roster(slug=${event.slug},id=${activity.id})}">
-        <label for="roster-search">Search &amp; filter roster</label>
-        <div class="actions">
-          <input id="roster-search" name="q" th:value="${q}" placeholder="Name, email, team or pass code">
-          <select name="status" aria-label="Filter by status">
-            <option value="" th:selected="${statusFilter.isEmpty()}">All statuses</option>
-            <option value="APPROVED" th:selected="${statusFilter == 'APPROVED'}">Approved</option>
-            <option value="PENDING_REVIEW" th:selected="${statusFilter == 'PENDING_REVIEW'}">Pending review</option>
-            <option value="WAITLISTED" th:selected="${statusFilter == 'WAITLISTED'}">Waitlisted</option>
-            <option value="REJECTED" th:selected="${statusFilter == 'REJECTED'}">Not selected</option>
-          </select>
-          <button class="secondary btn-sm" type="submit">Filter</button>
+        <div class="field">
+          <label for="roster-search">Search &amp; filter roster</label>
+          <div class="actions">
+            <input id="roster-search" name="q" th:value="${q}" placeholder="Name, email, team or pass code">
+            <select name="status" aria-label="Filter by status">
+              <option value="" th:selected="${statusFilter.isEmpty()}">All statuses</option>
+              <option value="APPROVED" th:selected="${statusFilter == 'APPROVED'}">Approved</option>
+              <option value="PENDING_REVIEW" th:selected="${statusFilter == 'PENDING_REVIEW'}">Pending review</option>
+              <option value="WAITLISTED" th:selected="${statusFilter == 'WAITLISTED'}">Waitlisted</option>
+              <option value="REJECTED" th:selected="${statusFilter == 'REJECTED'}">Not selected</option>
+            </select>
+            <button class="secondary btn-sm" type="submit">Filter</button>
+          </div>
         </div>
       </form>
     </div>
@@ -142,7 +147,7 @@
           <a class="textlink" th:href="@{/verify(code=${entry.certificateCode})}">Verify link</a>
         </div>
 
-        <div class="actions campus-actions section-space">
+        <div class="iv-roster-controls">
           <form class="form campus-inline" method="post"
                 th:action="@{/organiser/events/{slug}/activities/{id}/attendance(slug=${event.slug},id=${activity.id})}">
             <input th:replace="~{fragments :: token}">

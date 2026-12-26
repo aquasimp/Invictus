@@ -1,7 +1,15 @@
 <th:block th:fragment="content">
   <section class="panel">
-    <div class="panel-head"><h2>Campus activities</h2><a href="/participant/events">My registrations <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
-    <a class="btn secondary" href="/events">Browse campus events</a>
+    <div class="panel-head">
+      <div>
+        <h2>Campus activities</h2>
+        <small>Browse fests, sports, workshops and track your passes.</small>
+      </div>
+      <div class="actions">
+        <a class="btn secondary btn-sm" href="/events">Browse campus events</a>
+        <a class="btn btn-sm" href="/participant/events">My registrations <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
+    </div>
   </section>
   <section class="panel" th:if="${judged.active() and !member.hackathonMember}">
     <h2 th:text="${event.title}"></h2>

@@ -1,9 +1,11 @@
-<section th:fragment="content" class="panel narrow centered">
+<section th:fragment="content" class="panel narrow centered iv-problem-card">
   <div class="alert-box">
     <svg th:replace="~{fragments :: icon('alert')}"></svg>
-    <span>Review the message above and return to your workspace to continue.</span>
+    <span>Review the message above and return to your workspace or browse public campus events to continue.</span>
   </div>
   <div class="actions section-space">
-    <a class="btn secondary" th:href="${viewer == null ? '/login' : viewer.deskPath()}" th:text="${viewer == null ? 'Go to sign in' : 'Return to my workspace'}"></a>
+    <a class="btn" th:href="${viewer == null ? '/login' : viewer.deskPath()}" th:text="${viewer == null ? 'Go to sign in' : 'Return to my workspace'}"></a>
+    <a class="btn secondary" href="/">Back to home</a>
+    <a class="btn secondary" href="/events">Campus events</a>
   </div>
 </section>

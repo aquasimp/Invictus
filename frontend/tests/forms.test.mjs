@@ -196,6 +196,47 @@ test('Form studio, registration, team intake and campus signups', { timeout: 120
   await admin.locator('a[href$="/roster"]').first().click();
   await admin.locator('[data-select-all]').check();
   assert.ok(await admin.locator('[name=participants]').first().isChecked());
+
+  await student.goto('/teams/' + teamId);
+  await student.locator('.roster-capacity').waitFor();
+  assert.equal(await student.locator('.roster-capacity strong').textContent(), '1 of 2 places filled');
+  await student.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text=>{window.copied=text}},configurable:true}));
+  await student.getByRole('button',{name:'Copy team link'}).click();
+  await student.getByText('Team link copied.').waitFor();
+  assert.equal(await student.evaluate(()=>window.copied),student.url());
+  await student.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await student.getByRole('button',{name:'Copy team link'}).click();
+  await student.getByText('Copy this page’s address to share your team.').waitFor();
+  await fits(student);
+  await guest.goto('/teams/' + teamId);
+  await guest.locator('.roster-capacity').waitFor();
+  assert.equal(await guest.locator('.roster-share').count(),0);
+  await guest.goto('/events');
+  await guest.getByLabel('Search campus events').waitFor();
+  assert.equal(await guest.locator('.event-filter-chip').count(),0);
+  await admin.goto('/organiser/events/new?type=Dance');
+  await enter(admin,{title:'Dance Night',venue:'Ballroom',description:'Dance contest',startsAt: day + 'T15:00'});
+  await admin.check('[name=setup]');
+  await submit(admin,'.campus-form-panel form > button');
+  await submit(admin,'form[action$="/activities"] > button');
+  await submit(admin,'form[action$="/publish"] button');
+  await guest.goto('/events');
+  await guest.getByRole('button',{name:'Dance',exact:true}).click();
+  assert.equal(await guest.locator('.campus-card:visible').count(),1);
+  assert.equal(await guest.locator('.campus-card:visible h2').textContent(),'Dance Night');
+  assert.equal(await guest.locator('.event-filter-count').textContent(),'1 event');
+  await guest.getByRole('button',{name:'All events',exact:true}).click();
+  assert.equal(await guest.locator('.campus-card:visible').count(),2);
+  await fits(guest);
+  await guest.getByLabel('Search campus events').fill('Ballroom');
+  assert.equal(await guest.locator('.campus-card:visible h2').textContent(), 'Dance Night');
+  await guest.getByLabel('Search campus events').fill('no such place');
+  await guest.getByRole('button', { name: 'Clear filters' }).click();
+  assert.equal(await guest.locator('.campus-card:visible').count(), 2);
+  await guest.goto('/');
+  await guest.locator('.home-event').first().waitFor();
+  assert.equal(await guest.locator('.home-event').count(), 2);
+  await fits(guest);
   assert.deepEqual(errors, []);
 });
 
@@ -284,8 +325,102 @@ test('Admin shares a hackathon, participant grows a team and submits a file', { 
   await admin.fill('[action="/admin/judged"] [name=title]', 'Next Edition');
   await admin.fill('[name=deadline]', day + 'T18:00');
   await submit(admin, '[action="/admin/judged"] > button');
-  await admin.getByText('Hackathon settings & rules').waitFor();
+  await admin.getByRole('heading', {
+    name: 'Hackathon settings & rules',
+    exact: true,
+  }).waitFor();
   await leader.goto('/build-india');
   await leader.getByText('proposal.pdf', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Workspace navigation, dashboard metrics, countdown and password visibility', { timeout: 90000 }, async t => {
+  const baseURL = await startApp(t);
+  const browser = await (process.env.UI_BROWSER === 'webkit' ? webkit : chromium).launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', e => { if (/Content Security Policy/.test(e.text())) errors.push(e.text()); });
+  page.setDefaultTimeout(7000);
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Overview' }).waitFor();
+  assert.deepEqual(await page.locator('.metric small').allTextContents(),
+    ['Participants', 'Teams formed', 'Checked in', 'Projects submitted']);
+  assert.equal(await page.locator('.navscroll a[href="/admin"]').count(), 0);
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox', { name: 'Search pages' });
+  await search.fill('admin');
+  await page.getByText(/No matching pages/).waitFor();
+  await search.fill('hackathon');
+  await search.press('Enter');
+  await page.waitForURL('**/hackathon');
+  await page.locator('#countdown .countdown-cell').first().waitFor();
+  assert.equal(await page.locator('#countdown .countdown-cell').count(), 4);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator('.menu').click();
+  await page.locator('.navscroll a[href="/events"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#sidebar').waitFor({ state: 'hidden' });
+  for (const path of ['/', '/events', '/teams', '/projects', '/leaderboard', '/schedule',
+    '/announcements', '/certificates', '/login']) {
+    const response = await page.goto(path);
+    assert.equal(response.status(), 200, path);
+    await page.locator(path === '/login' ? '.password-toggle' : '.find-trigger').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+  }
+  await page.getByRole('button', { name: 'Show password' }).click();
+  assert.equal(await page.locator('#auth-password').getAttribute('type'), 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  assert.equal(await page.locator('#auth-password').getAttribute('type'), 'password');
+  assert.deepEqual(errors, []);
+});
+
+test('Confirm dialog, section index, live leaderboard view and dark theme', { timeout: 90000 }, async t => {
+  const baseURL = await startApp(t);
+  const browser = await (process.env.UI_BROWSER === 'webkit' ? webkit : chromium).launch();
+  t.after(() => browser.close());
+  const errors = [];
+  const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 860 }, colorScheme: 'dark' });
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', e => { if (/Content Security Policy/.test(e.text())) errors.push(e.text()); });
+
+  await page.goto('/login');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.fill('[name=email]', email);
+  await page.fill('[name=password]', password);
+  await Promise.all([page.waitForEvent('domcontentloaded'), page.click('.auth-submit')]);
+  await page.locator('.section-index a').first().waitFor();
+  assert.ok(await page.locator('.section-index a').count() >= 3);
+
+  // Confirm dialog blocks empty confirmation and closes cleanly on Escape with focus return.
+  const trigger = page.getByRole('button', { name: 'Delete judged hackathon' });
+  await trigger.click();
+  const dialog = page.locator('dialog.iv-dialog[open]');
+  await dialog.waitFor();
+  const submitBtn = dialog.locator('button[type=submit]');
+  assert.equal(await submitBtn.isDisabled(), true);
+  await dialog.locator('input[name=confirmation]').fill('Wrong Name');
+  assert.equal(await submitBtn.isDisabled(), true);
+  await dialog.locator('input[name=confirmation]').fill('Campus Hackathon');
+  assert.equal(await submitBtn.isDisabled(), false);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
+  // Live React leaderboard renders without static /live.js and handles empty state cleanly.
+  await page.goto('/leaderboard');
+  assert.equal(await page.locator('script[src="/live.js"]').count(), 0);
+  await page.getByText('Provisional').waitFor();
+  await page.getByText('No submissions yet').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 360, height: 780 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  // Missing page renders clean recovery actions.
+  const res = await page.goto('/definitely-missing-route');
+  assert.equal(res.status(), 404);
+  await page.getByRole('link', { name: 'Return to my workspace' }).waitFor();
+  await page.getByRole('link', { name: 'Campus events' }).first().waitFor();
   assert.deepEqual(errors, []);
 });

@@ -7,7 +7,11 @@
     <progress class="meter" aria-label="Projects scored"
               th:classappend="${projects.size() > 0 and completedCount == projects.size() ? 'meter-good' : ''}"
               th:value="${completedCount}" th:max="${projects.size() > 0 ? projects.size() : 1}"></progress>
-    <p class="empty section-space" th:if="${projects.isEmpty()}">No projects submitted yet.</p>
+    <div class="iv-empty iv-empty-compact section-space" th:if="${projects.isEmpty()}">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('projects')}"></svg></div>
+      <strong>No projects submitted yet</strong>
+      <p>Projects will appear in your review queue as soon as teams submit a revision.</p>
+    </div>
     <div class="section-space" th:unless="${projects.isEmpty()}">
       <a class="rowlink" th:each="p : ${projects}" th:href="|/judge/project/${p.id}|">
         <div>

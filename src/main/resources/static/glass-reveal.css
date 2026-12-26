@@ -33,7 +33,7 @@
   border: 1px solid var(--feature-edge);
   border-radius: 50%;
   background: radial-gradient(ellipse at 38% 18%, #ffffff26, transparent 58%),
-    linear-gradient(145deg, #554231, #241e1b 56%, #39312b);
+    linear-gradient(145deg, #8970ff, #5c42db 56%, #4734a1);
   box-shadow: inset 0 2px 4px #fff6, inset 0 -5px 15px #0007, 0 16px 35px -19px #160d03bb;
   pointer-events: none;
 }
@@ -41,7 +41,7 @@
 .glass-reveal__mark {
   position: absolute;
   inset: 27%;
-  background: linear-gradient(135deg, #fff1bf 8%, #bc7427 36%, #ffe2a9 53%, #ad601e 72%, #ffe1a3);
+  background: linear-gradient(135deg, white, #d1caff);
   filter: drop-shadow(0 3px 2px #2319076b);
   mask: url("/invictus-glyph.svg") center / contain no-repeat;
   pointer-events: none;
@@ -102,7 +102,7 @@
   position: absolute;
   inset: 4%;
   border-radius: inherit;
-  border: 1px solid #ffe0a64d;
+  border: 1px solid #efefff4d;
   background: linear-gradient(115deg, transparent 36%, #ffffff25, transparent 64%) 100% 0 / 300% 100%;
 }
 @media (prefers-reduced-motion: no-preference) {

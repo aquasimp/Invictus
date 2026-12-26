@@ -1,7 +1,21 @@
 <th:block th:fragment="content">
-<div class="actions section-space">
-  <a class="btn" href="/organiser/forms">Open Form Studio</a>
-  <a class="btn secondary" href="/organiser/responses">View Responses &amp; Screening</a>
+<div class="iv-admin-shortcuts">
+  <a class="iv-shortcut-card" href="/organiser/forms">
+    <span class="iv-shortcut-icon is-mint" aria-hidden="true"><svg th:replace="~{fragments :: icon('projects')}"></svg></span>
+    <div>
+      <strong>Open Form Studio</strong>
+      <small>Edit registration, team &amp; submission forms</small>
+    </div>
+    <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+  </a>
+  <a class="iv-shortcut-card" href="/organiser/responses">
+    <span class="iv-shortcut-icon is-blue" aria-hidden="true"><svg th:replace="~{fragments :: icon('board')}"></svg></span>
+    <div>
+      <strong>View Responses &amp; Screening</strong>
+      <small>Shortlist teams, download decks &amp; CSVs</small>
+    </div>
+    <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+  </a>
 </div>
 
 <section class="panel section-space" th:if="${event.published == null}">

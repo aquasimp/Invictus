@@ -1,5 +1,5 @@
 <th:block th:fragment="content" th:with="details=${activity?.details}">
-  <a class="textlink" th:href="@{/organiser/events/{slug}(slug=${event.slug})}">Back to event</a>
+  <a class="iv-back-link" th:href="@{/organiser/events/{slug}(slug=${event.slug})}"><svg th:replace="~{fragments :: icon('arrow')}"></svg> Back to event</a>
   <input type="hidden" id="activity-presets-json" th:value="${presetsJson}">
 
   <section class="panel section-space">

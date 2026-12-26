@@ -61,6 +61,17 @@ public class SeedData implements CommandLineRunner {
     if (!unnamed.isEmpty())
       db.update("update event_state set judged_slug=? where id=1", campus.availableSlug(unnamed.getFirst()));
     migrateLegacyTeamCapacityConstraint();
+    if (Boolean.TRUE.equals(db.queryForObject("""
+        select exists(select 1 from information_schema.columns
+        where table_schema=current_schema and upper(table_name)='ACCOUNT' and upper(column_name)='GOOGLE_SUBJECT')
+        """, Boolean.class))) {
+      db.update("""
+          insert into social_identity(provider, subject, account_id)
+          select 'google', a.google_subject, a.id from account a
+          where a.google_subject is not null and a.role='PARTICIPANT'
+          and not exists (select 1 from social_identity s where s.provider='google' and s.account_id=a.id)
+          """);
+    }
   }
 
   private void migrateLegacyTeamCapacityConstraint() {

@@ -31,9 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
     properties = {"invictus.admin-email=" + TestRoster.EMAIL,
       "invictus.admin-password=" + TestRoster.PASSWORD,
       "spring.datasource.url=jdbc:h2:mem:invictusWebFlow",
-
-
-
+      "invictus.google.client-id=", "invictus.github.client-id=", "invictus.twitter.client-id="
     })
 class WebFlowTest {
   private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
@@ -80,7 +78,8 @@ class WebFlowTest {
     }
 
     var loginPageHtml = get(client, base, "/login").body();
-    assertThat(loginPageHtml).contains("User ID (email)").doesNotContain("Explore the demo", "Continue with Google");
+    assertThat(loginPageHtml).contains("User ID (email)").doesNotContain("Explore the demo", "/oauth2/authorization/");
+    assertThat(get(client, base, "/oauth2/authorization/google").statusCode()).isEqualTo(404);
     assertThat(post(client, base, "/demo", Map.of("_csrf", token(loginPageHtml), "alias", "organiser"))
         .statusCode()).isEqualTo(404);
     assertThat(get(client, base, "/verify?code=MISSING").statusCode()).isEqualTo(404);

@@ -235,7 +235,7 @@ document.querySelectorAll("[data-event-path]").forEach(node => {
   node.textContent = location.origin + node.textContent;
 });
 
-document.querySelectorAll("[data-members]").forEach(group => {
+document.querySelectorAll("[data-members][data-min][data-max]").forEach(group => {
   const min = Number(group.dataset.min);
   const max = Number(group.dataset.max);
   const slots = [...group.querySelectorAll(".member-slot")];

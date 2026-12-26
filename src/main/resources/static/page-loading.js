@@ -32,6 +32,7 @@
         drawer.checked = false;
         drawer.dispatchEvent(new Event("change"));
       }
+      document.dispatchEvent(new Event("invictus:close-drawer"));
       if (content.contains(document.activeElement)) previousFocus = document.activeElement;
       const path = fromForm && url.pathname !== "/logout" ? location.pathname : url.pathname;
       skeleton.dataset.layout = layoutFor(path);

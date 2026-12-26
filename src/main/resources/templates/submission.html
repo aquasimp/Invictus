@@ -81,7 +81,7 @@
     <section class="panel">
       <div class="panel-head">
         <h2>Submission receipts</h2>
-        <span class="pill" th:text="|${history.size()} revisions|"></span>
+        <span class="pill" th:text="${history.size() == 1 ? '1 revision' : history.size() + ' revisions'}"></span>
       </div>
       <p th:if="${history.isEmpty()}">Your first submission creates a timestamped receipt.</p>
       <article class="notice" th:each="p, iter : ${history}" th:with="revAns=${historyAnswers.get(p.id)}">

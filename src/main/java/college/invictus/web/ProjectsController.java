@@ -135,25 +135,56 @@ public class ProjectsController {
   @GetMapping("/leaderboard")
   public ModelAndView board() {
     var cfg = events.config();
-    int iw = cfg.criterion("impact").weight();
-    int ew = cfg.criterion("execution").weight();
-    int ow = cfg.criterion("originality").weight();
+    var imp = cfg.criterion("impact");
+    var exe = cfg.criterion("execution");
+    var ori = cfg.criterion("originality");
+    int iw = imp.weight();
+    int ew = exe.weight();
+    int ow = ori.weight();
     boolean published = events.event().published() != null;
+    var standings = ranking.rank(projects.entries(), iw, ew, ow);
+    int panel = people.judgeCount();
+    var awards = awardByTeam();
+    String subtitle = published
+        ? "Judging is complete. These results are final."
+        : "Current revisions only. Standings refresh every 30 seconds.";
+    String tieBreak = "Equal weighted means are resolved by " + imp.label().toLowerCase(Locale.ROOT)
+        + " (" + iw + "%), then " + exe.label().toLowerCase(Locale.ROOT)
+        + " (" + ew + "%). Fully equal projects share a place.";
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (var row : standings) {
+      double mean = row.rank() > 0 ? row.entry().displayMean(iw, ew, ow) : 0;
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put("rank", row.rank());
+      item.put("teamId", row.entry().teamId());
+      item.put("team", row.entry().team());
+      item.put("title", row.entry().title());
+      item.put("award", awards.get(row.entry().teamId()));
+      item.put("score", row.rank() > 0 ? mean : null);
+      item.put("scoreText", row.rank() > 0 ? String.format(Locale.ROOT, "%.2f", mean) : "Pending");
+      item.put("reviews", row.entry().reviews().size());
+      rows.add(item);
+    }
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("published", published);
+    payload.put("panel", panel);
+    payload.put("tieBreakText", tieBreak);
+    payload.put("subtitle", subtitle);
+    payload.put("rows", rows);
     return ws.page(
             "leaderboard",
             "Leaderboard",
             published ? "Final results" : "Live leaderboard",
-            published
-                ? "Judging is complete. These results are final."
-                : "Current revisions only. Standings refresh every 30 seconds.")
+            subtitle)
         .addObject("published", published)
         .addObject("config", cfg)
         .addObject("iw", iw)
         .addObject("ew", ew)
         .addObject("ow", ow)
-        .addObject("awardByTeam", awardByTeam())
-        .addObject("standings", ranking.rank(projects.entries(), iw, ew, ow))
-        .addObject("panel", people.judgeCount());
+        .addObject("awardByTeam", awards)
+        .addObject("standings", standings)
+        .addObject("panel", panel)
+        .addObject("leaderboardPayload", ws.writeJson(payload));
   }
 
   private Map<Long, String> awardByTeam() {

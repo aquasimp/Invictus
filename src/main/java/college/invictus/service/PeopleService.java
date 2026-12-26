@@ -12,12 +12,14 @@ import college.invictus.domain.Judge;
 import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import college.invictus.domain.Rules;
+import college.invictus.domain.SocialIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -96,11 +98,55 @@ public class PeopleService {
   @Transactional
   public Participant register(String name, String email, String password, String skills, String college,
       TeamSelection selection, HttpServletRequest request) {
+    return registerParticipant(name, email, password, skills, college, selection, request, null);
+  }
+
+  public Optional<Login> socialLogin(SocialIdentity identity) {
+    var match = people.linkedAccount(identity);
+    if (match.isPresent()) {
+      var credentials = match.get();
+      if (!credentials.enabled() || !(credentials.account() instanceof Participant))
+        throw new EventRuleException("This account is unavailable for social sign-in.");
+      return Optional.of(new Login(credentials.account(), credentials.version()));
+    }
+    if (people.byEmail(identity.email()).isPresent())
+      throw new EventRuleException("Sign in with your usual method first. Participants can link this provider under Sign-in methods.");
+    return Optional.empty();
+  }
+
+  @Transactional
+  public void linkProvider(Participant actor, SocialIdentity identity) {
+    gate.locked();
+    attach(actor, identity);
+  }
+
+  private void attach(Participant actor, SocialIdentity identity) {
+    if (!actor.email().equals(identity.email()))
+      throw new EventRuleException("Choose a provider account with the same email as your Invictus account.");
+    if (people.linkedAccount(identity).isPresent() || people.linkedProviders(actor.id()).contains(identity.provider()))
+      throw new EventRuleException("This sign-in method is already linked.");
+    db.update("insert into social_identity(provider,subject,account_id) values(?,?,?)",
+        identity.provider(), identity.subject(), actor.id());
+  }
+
+  @Transactional
+  public Participant registerSocial(SocialIdentity identity, String name, String skills, String college,
+      TeamSelection selection, HttpServletRequest request) {
+    return registerParticipant(name, identity.email(), null, skills, college, selection, request, identity);
+  }
+
+  private Participant registerParticipant(String name, String email, String password, String skills, String college,
+      TeamSelection selection, HttpServletRequest request, SocialIdentity identity) {
+    boolean hackathon = selection != null;
+    if (hackathon) gate.accepting();
+    else gate.locked();
+    if (identity == null) Rules.password(password, 10);
+    var participant = (Participant) create(name, email, identity == null ? encoder.encode(password) : null,
+        hackathon ? Rules.text(skills, "Skills", 160) : "", "PARTICIPANT", hackathon);
+    if (identity != null) attach(participant, identity);
+    if (!hackathon) return participant;
     String publicCollege = Rules.college(college);
-    gate.accepting();
     var config = events.config();
-    var participant = (Participant)
-        create(name, email, password, Rules.text(skills, "Skills", 160), "PARTICIPANT", true);
     if (!publicCollege.isEmpty()) {
       db.update("update account set college=? where id=?", publicCollege, participant.id());
     }
@@ -111,8 +157,7 @@ public class PeopleService {
 
   @Transactional
   public Participant registerCampus(String name, String email, String password) {
-    gate.locked();
-    return (Participant) create(name, email, password, "", "PARTICIPANT", false);
+    return registerParticipant(name, email, password, "", "", null, null, null);
   }
 
   @Transactional
@@ -195,7 +240,7 @@ public class PeopleService {
     Rules.password(password, 12);
     if (role == StaffRole.JUDGE) gate.mutable();
     else gate.locked();
-    create(name, email, password, "", role.name(), false);
+    create(name, email, encoder.encode(password), "", role.name(), false);
   }
 
   @Transactional
@@ -235,19 +280,13 @@ public class PeopleService {
   }
 
   private Account create(
-      String name, String email, String password, String skills, String role, boolean hackathon) {
+      String name, String email, String hash, String skills, String role, boolean hackathon) {
     email = Rules.email(email);
     name = Rules.text(name, "Display name", 80);
     if (name.contains("\n") || name.contains("\r"))
       throw new EventRuleException("Enter a single-line display name.");
-    Rules.password(password, 10);
     if (people.byEmail(email).isPresent())
       throw new EventRuleException("This email address is already registered.");
-    return insert(name, email, encoder.encode(password), skills, role, hackathon);
-  }
-
-  private Account insert(
-      String name, String email, String hash, String skills, String role, boolean hackathon) {
     String code =
         UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
     db.update(

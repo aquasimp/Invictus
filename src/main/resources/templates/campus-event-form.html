@@ -1,5 +1,5 @@
 <th:block th:fragment="content">
-  <a class="textlink" th:href="${event == null} ? @{/organiser/events} : @{/organiser/events/{slug}(slug=${event.slug})}">Back to events</a>
+  <a class="iv-back-link" th:href="${event == null} ? @{/organiser/events} : @{/organiser/events/{slug}(slug=${event.slug})}"><svg th:replace="~{fragments :: icon('arrow')}"></svg> Back to events</a>
   <section class="panel section-space campus-form-panel">
     <form class="form" method="post"
           th:action="${event == null} ? @{/organiser/events} : @{/organiser/events/{slug}/edit(slug=${event.slug})}">

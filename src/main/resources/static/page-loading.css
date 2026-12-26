@@ -2,11 +2,11 @@
 
 .workspace-skeleton {
   position: fixed;
-  inset: 78px 0 0 var(--rail-w);
+  inset: 70px 0 0 var(--rail-w);
   z-index: 9;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(ellipse at 82% 0%, var(--ambient), transparent 660px) fixed, var(--bg);
+  background: var(--bg);
 }
 .skeleton-container {
   max-width: calc(var(--workspace-content) + 2 * var(--workspace-gutter));
@@ -73,7 +73,7 @@
 .skeleton-mark { width: min(100%, 10rem); aspect-ratio: 1; border-radius: 32%; }
 
 @media (max-width: 760px) {
-  .workspace-skeleton { inset: 72px 0 0; }
+  .workspace-skeleton { inset: 60px 0 0; }
   .skeleton-feature { grid-template-columns: minmax(0, 1fr); }
   .skeleton-hero-art { display: none; }
 }

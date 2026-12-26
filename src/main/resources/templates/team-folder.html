@@ -1,5 +1,5 @@
 <th:block th:fragment="content">
-  <a class="textlink" href="/teams">All teams</a>
+  <a class="iv-back-link" href="/teams"><svg th:replace="~{fragments :: icon('arrow')}"></svg> All teams</a>
   <div class="team-folder-open section-space" th:classappend="|folder-tone-${folder.id % 4}|">
     <div class="team-folder-art">
       <div th:replace="~{team-folder :: illustration(${folder.members}, true)}"></div>

@@ -1,6 +1,6 @@
 <th:block th:fragment="content">
   <div class="actions">
-    <a class="textlink" th:href="@{/teams/{id}(id=${team.id})}">Back to team folder</a>
+    <a class="iv-back-link" th:href="@{/teams/{id}(id=${team.id})}"><svg th:replace="~{fragments :: icon('arrow')}"></svg> Back to team folder</a>
   </div>
 
   <div class="columns section-space">

@@ -1,7 +1,8 @@
 <th:block th:fragment="content"
           th:with="status=${activity.registrationStatus(now)}">
-  <a class="textlink" th:href="@{/events/{slug}(slug=${event.slug})}">
-    All activities for <span th:text="${event.details.title}"></span>
+  <a class="iv-back-link" th:href="@{/events/{slug}(slug=${event.slug})}">
+    <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    <span>All activities for <span th:text="${event.details.title}"></span></span>
   </a>
 
   <section class="panel section-space campus-card">

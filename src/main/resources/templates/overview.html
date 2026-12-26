@@ -1,4 +1,6 @@
 <th:block th:fragment="content">
+<input type="hidden" id="hackathon-payload" th:value="${hackathonPayload}">
+<div data-hackathon-screen>
 <section class="hero">
   <div class="hero-inner">
     <div class="hero-copy">
@@ -18,7 +20,7 @@
       </div>
     </div>
     <div class="hero-aside">
-    <div th:replace="~{fragments :: glassReveal('hero')}"></div>
+    <div data-campus-art></div>
     <section class="hero-card" aria-labelledby="event-status">
       <h2 id="event-status" class="hero-card-title">
         <svg th:replace="~{fragments :: icon('clock')}"></svg>
@@ -66,5 +68,6 @@
 <div class="columns">
   <section class="panel"><div class="panel-head"><h2>Event schedule</h2><a href="/schedule">Full schedule <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><div th:replace="~{fragments :: timeline}"></div><ul class="stack section-space" th:if="${!scheduleItems.isEmpty()}"><li class="card" th:each="item, iter : ${scheduleItems}" th:if="${iter.index < 3}"><div class="actions"><span class="pill" th:text="|${time.format(item.startsAt, 'dd MMM · HH:mm')} IST|"></span><span class="pill pill-accent" th:text="${item.kind}"></span></div><strong th:text="${item.title}"></strong><span class="muted" th:if="${!item.location.isEmpty()}" th:text="| · ${item.location}|"></span></li></ul></section>
   <section class="panel"><div class="panel-head"><h2>Announcements</h2><a href="/announcements">View all <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div><th:block th:replace="~{fragments :: notices}"></th:block></section>
+</div>
 </div>
 </th:block>

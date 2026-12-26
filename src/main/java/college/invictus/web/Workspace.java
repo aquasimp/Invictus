@@ -9,6 +9,11 @@ import college.invictus.domain.Participant;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.http.*;
@@ -16,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Request-local identity, access checks and the shared page model. */
 @Component
@@ -29,13 +35,20 @@ public class Workspace {
   private final EventTime time;
   private final EventStore events;
   private final Clock clock;
+  private final JsonMapper json;
 
-  public Workspace(HttpServletRequest request, Directory directory, EventTime time, Clock clock, EventStore events) {
+  public Workspace(HttpServletRequest request, Directory directory, EventTime time, Clock clock,
+                   EventStore events, JsonMapper json) {
     this.events = events;
     this.request = request;
     this.directory = directory;
     this.time = time;
     this.clock = clock;
+    this.json = json;
+  }
+
+  public String writeJson(Object value) {
+    return json.writeValueAsString(value);
   }
 
   public Account viewer() {
@@ -70,25 +83,118 @@ public class Workspace {
       session.setAttribute("token", UUID.randomUUID().toString());
     var page = new ModelAndView("workspace");
     var actor = viewer();
-    page.addObject("judged", events.event());
+    var judged = events.event();
+    boolean canOrganise = actor instanceof Organiser;
+    boolean isAdmin = actor instanceof Admin;
+    boolean hasTeam = actor instanceof Participant
+        && directory.member(actor.id()).teamId() != null;
+    String csrf = (String) session.getAttribute("token");
+    String path = request.getRequestURI();
+    page.addObject("judged", judged);
     page.addObject("template", template);
     page.addObject("section", section);
     page.addObject("title", title);
     page.addObject("subtitle", subtitle);
     page.addObject("viewer", actor);
-    page.addObject("canOrganise", actor instanceof Organiser);
-    page.addObject("isAdmin", actor instanceof Admin);
-    page.addObject(
-        "hasTeam",
-        actor instanceof Participant
-            && directory.member(actor.id()).teamId() != null);
-    page.addObject("csrf", session.getAttribute("token"));
+    page.addObject("canOrganise", canOrganise);
+    page.addObject("isAdmin", isAdmin);
+    page.addObject("hasTeam", hasTeam);
+    page.addObject("csrf", csrf);
     page.addObject("time", time);
     page.addObject("eventToday", EventTime.dateInIst(clock.instant()).toString());
     page.addObject("flash", session.getAttribute("flash"));
     // Keep the flash message for the page the user will actually see.
     if (!"preview".equals(request.getHeader("X-Invictus-Form"))) session.removeAttribute("flash");
+    page.addObject("shellPayload", buildShellPayload(
+        template, section, title, subtitle, judged.active(), actor,
+        canOrganise, isAdmin, hasTeam, csrf, path));
     return page;
+  }
+
+  private String buildShellPayload(
+      String template, String section, String title, String subtitle,
+      boolean judgedActive, Account actor, boolean canOrganise, boolean isAdmin,
+      boolean hasTeam, String csrf, String path) {
+    List<Map<String, Object>> nav = new ArrayList<>();
+    addNav(nav, "/", "Home", "Campus", "home", section, path);
+    addNav(nav, "/events", "Campus events", "Campus", "calendar", section, path);
+    if (canOrganise) {
+      addNav(nav, "/organiser/events", "Manage campus events", "Campus", "settings", section, path);
+    }
+    if (actor != null && "Participant".equals(actor.roleLabel())) {
+      addNav(nav, "/participant/events", "My registrations", "Campus", "check", section, path);
+    }
+    if (judgedActive) {
+      addNav(nav, "/hackathon", "Hackathon", "Competition", "trophy", section, path);
+      addNav(nav, "/teams", "Teams", "Competition", "teams", section, path);
+      addNav(nav, "/projects", "Projects", "Competition", "projects", section, path);
+      addNav(nav, "/leaderboard", "Leaderboard", "Competition", "medal", section, path);
+      addNav(nav, "/schedule", "Schedule", "Event desk", "schedule", section, path);
+      addNav(nav, "/announcements", "Announcements", "Event desk", "bell", section, path);
+    }
+    addNav(nav, "/certificates", "Certificates", judgedActive ? "Event desk" : "Campus", "award", section, path);
+    if (actor != null) {
+      addNav(nav, actor.deskPath(), actor.deskLabel(), "My account", isAdmin ? "admin" : "desk", section, path);
+      if (isAdmin) {
+        addNav(nav, "/organiser", "Organiser desk", "My account", "flag", section, path);
+      }
+      addNav(nav, "/account/password", "Sign-in methods", "My account", "shield", section, path);
+      if (hasTeam) {
+        addNav(nav, "/submission", "Team submission", "My account", "bolt", section, path);
+      }
+      if (canOrganise && judgedActive) {
+        addNav(nav, "/organiser/event", "Event & deadline", "My account", "clock", section, path);
+        addNav(nav, "/organiser/forms", "Form studio", "My account", "clipboard", section, path);
+        addNav(nav, "/organiser/responses", "Form responses", "My account", "responses", section, path);
+        addNav(nav, "/organiser/results", "Results gate", "My account", "results", section, path);
+      }
+    }
+    boolean exactPathMatch = nav.stream().anyMatch(item -> path.equals(item.get("href")));
+    if (exactPathMatch) {
+      for (var item : nav) {
+        item.put("current", path.equals(item.get("href")));
+      }
+    }
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("page", template);
+    payload.put("section", section);
+    payload.put("title", title);
+    payload.put("subtitle", subtitle);
+    payload.put("judgedActive", judgedActive);
+    payload.put("canOrganise", canOrganise);
+    payload.put("isAdmin", isAdmin);
+    payload.put("hasTeam", hasTeam);
+    int notices = judgedActive ? events.bulletins().size() : 0;
+    payload.put("hasAnnouncements", notices > 0);
+    payload.put("announcementCount", notices);
+    payload.put("csrf", csrf);
+    if (actor != null) {
+      String name = actor.name() == null ? "" : actor.name();
+      String initial = name.isEmpty() ? "U" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+      Map<String, Object> user = new LinkedHashMap<>();
+      user.put("name", name);
+      user.put("role", actor.roleLabel());
+      user.put("initial", initial);
+      user.put("deskPath", actor.deskPath());
+      user.put("deskLabel", actor.deskLabel());
+      payload.put("user", user);
+    } else {
+      payload.put("user", null);
+    }
+    payload.put("nav", nav);
+    return writeJson(payload);
+  }
+
+  private static void addNav(
+      List<Map<String, Object>> nav, String href, String label,
+      String group, String icon, String section, String path) {
+    Map<String, Object> item = new LinkedHashMap<>();
+    item.put("href", href);
+    item.put("label", label);
+    item.put("group", group);
+    item.put("icon", icon);
+    item.put("current", label.equals(section) || href.equals(path));
+    nav.add(item);
   }
 
   public void flash(String message) {

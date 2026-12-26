@@ -35,7 +35,16 @@
       </span>
     </a>
   </div>
-  <p class="empty" th:if="${teams.isEmpty()}">No matching teams found.</p>
+  <section class="panel section-space" th:if="${teams.isEmpty()}">
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('teams')}"></svg></div>
+      <strong>No matching teams found</strong>
+      <p th:text="${!query.isEmpty() or !selectedTrack.isEmpty() or openOnly ? 'Try clearing your filters or searching another name.' : 'Teams will appear here as soon as participants form them.'}"></p>
+      <div class="iv-empty-action" th:if="${!query.isEmpty() or !selectedTrack.isEmpty() or openOnly}">
+        <a class="btn secondary btn-sm" href="/teams">Clear filters</a>
+      </div>
+    </div>
+  </section>
 
   <section th:if="${canCreate}" id="create-team" class="panel section-space narrow">
     <div class="panel-head"><h2>Create a team</h2><span class="pill" th:text="|${config.minTeamSize}–${config.maxTeamSize} members|"></span></div>

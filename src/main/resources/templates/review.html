@@ -2,7 +2,7 @@
   <section class="panel">
     <div class="panel-head">
       <span class="pill pill-mono pill-accent" th:text="${project.receipt()}"></span>
-      <a class="textlink" href="/judge">Back to judge queue</a>
+      <a class="iv-back-link" href="/judge"><svg th:replace="~{fragments :: icon('arrow')}"></svg> Back to judge queue</a>
     </div>
     <h2 th:text="${project.title}"></h2>
     <div class="chip-row" th:if="${!project.track.isEmpty() or !project.techList().isEmpty()}">

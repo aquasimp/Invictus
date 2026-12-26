@@ -41,8 +41,14 @@
       </div>
     </section>
   </div>
-  <section class="panel narrow" th:if="${projects.isEmpty()}">
-    <h2 th:text="${totalCount == 0 ? 'No submissions yet' : 'No matching projects'}"></h2>
-    <p class="empty" th:text="${totalCount == 0 ? 'Submitted projects will appear here as soon as teams log their first revision.' : 'Try clearing your search or track filter.'}"></p>
+  <section class="panel narrow centered" th:if="${projects.isEmpty()}">
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('projects')}"></svg></div>
+      <strong th:text="${totalCount == 0 ? 'No submissions yet' : 'No matching projects'}"></strong>
+      <p th:text="${totalCount == 0 ? 'Submitted projects will appear here as soon as teams log their first revision.' : 'Try clearing your search or track filter.'}"></p>
+      <div class="iv-empty-action" th:if="${!query.isEmpty() or !selectedTrack.isEmpty()}">
+        <a class="btn secondary btn-sm" href="/projects">Clear filters</a>
+      </div>
+    </div>
   </section>
 </th:block>

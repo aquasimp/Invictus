@@ -106,6 +106,17 @@ public class Directory {
                 || Boolean.TRUE.equals(db.queryForObject("select allow_organisers from event_state where id=1", Boolean.class))));
   }
 
+  public Optional<Credentials> linkedAccount(SocialIdentity identity) {
+    return db.query("""
+        select a.* from account a join social_identity s on a.id=s.account_id
+        where s.provider=? and s.subject=?
+        """, this::readCredentials, identity.provider(), identity.subject()).stream().findFirst();
+  }
+
+  public List<String> linkedProviders(long accountId) {
+    return db.queryForList("select provider from social_identity where account_id=?", String.class, accountId);
+  }
+
   public Optional<Account> signedIn(long id, long version) {
     return db.query("select id,display_name,email,role from account where id=? and session_version=? and enabled"
         + " and (role<>'ORGANISER' or (select allow_organisers from event_state where id=1))",

@@ -1,10 +1,9 @@
 <th:block th:fragment="content">
-  <div class="actions">
-    <a class="btn secondary btn-sm" href="/organiser/forms">Open Form Studio</a>
+  <div class="iv-export-bar">
+    <span class="iv-export-label">Exports</span>
     <a class="btn secondary btn-sm" href="/organiser/responses/participants.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Participants CSV</a>
     <a class="btn secondary btn-sm" href="/organiser/responses/teams.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Teams CSV</a>
     <a class="btn secondary btn-sm" href="/organiser/responses/demo-schedule.csv"><svg th:replace="~{fragments :: icon('download')}"></svg> Demo Schedule CSV</a>
-    <a class="btn btn-sm" href="/organiser/responses/files.zip"><svg th:replace="~{fragments :: icon('download')}"></svg> Download all files (.zip)</a>
   </div>
 
   <div class="tab-bar section-space" role="tablist" aria-label="Response categories">

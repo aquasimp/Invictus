@@ -317,10 +317,7 @@
     <input id="auth-password" type="password" name="password" required maxlength="72"
            th:attr="minlength=${mode == 'new-password' ? 10 : null},autocomplete=${mode}"
            th:placeholder="${mode == 'new-password' ? 'At least 10 characters' : 'Your password'}">
-    <button type="button" class="password-toggle" aria-controls="auth-password" aria-label="Show password" hidden>
-      <svg th:replace="~{fragments :: icon('eye')}"></svg>
-      <svg th:replace="~{fragments :: icon('eye-off')}"></svg>
-    </button>
+    <span data-password-toggle></span>
   </div>
 </div>
 

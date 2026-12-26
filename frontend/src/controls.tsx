@@ -1,5 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import './controls.css';
+import { readPayload } from './app/data';
+import type { CampusEventItem } from './app/types';
+import { startWorkspace } from './app/workspace';
+
+startWorkspace();
 
 function mountPoint(parent: HTMLElement, after?: HTMLElement) {
   const host = document.createElement('div');
@@ -37,13 +42,10 @@ if (teammateFields.length) {
 
 const eventFilter = document.querySelector<HTMLElement>('[data-event-filter]');
 if (eventFilter) {
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-event-category]')];
-  const categories = [...new Set(cards.map(card => card.dataset.eventCategory!))].sort((a, b) => a.localeCompare(b));
-  if (categories.length > 1) {
-    void import('@/components/ui/event-filter').then(({ EventFilter }) => {
-      createRoot(eventFilter).render(<EventFilter cards={cards} categories={categories} />);
-    });
-  }
+  void import('@/components/ui/event-filter').then(({ EventFilter, readEvents }) => {
+    const events = readPayload<CampusEventItem[]>('#events-payload') ?? readEvents(eventFilter);
+    createRoot(eventFilter).render(<EventFilter events={events} />);
+  });
 }
 
 const roster = document.querySelector<HTMLElement>('[data-team-roster]');

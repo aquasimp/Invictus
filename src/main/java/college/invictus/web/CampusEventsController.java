@@ -32,13 +32,15 @@ class CampusEventsController {
   private final Clock clock;
   private final EventStore judged;
 
+  private final EventTime time;
+
   CampusEventsController(
       Workspace ws,
       CampusEventService events,
       CampusEventStore store,
       CertificateStore certs,
       FormService forms,
-      Clock clock, EventStore judged) {
+      Clock clock, EventStore judged, EventTime time) {
     this.judged = judged;
     this.ws = ws;
     this.events = events;
@@ -46,13 +48,27 @@ class CampusEventsController {
     this.certs = certs;
     this.forms = forms;
     this.clock = clock;
+    this.time = time;
   }
 
   @GetMapping("/events")
   ModelAndView directory() {
+    var list = events.directory();
+    var items = list.stream().map(ev -> {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("href", "/events/" + ev.slug());
+      m.put("slug", ev.slug());
+      m.put("title", ev.details().title());
+      m.put("category", ev.details().category());
+      m.put("date", time.formatMillis(ev.details().startsAt(), "dd MMM yyyy · HH:mm"));
+      m.put("venue", ev.details().venue());
+      m.put("cover", ev.banner().isEmpty() ? null : "/files/" + ev.banner() + "?inline=1");
+      return m;
+    }).toList();
     return ws.page("campus-events", "Campus events", "Campus events",
             "Find festivals, tournaments, hackathons and more from your college.")
-        .addObject("events", events.directory())
+        .addObject("events", list)
+        .addObject("eventsPayload", ws.writeJson(items))
         .addObject("next", "/events");
   }
 

@@ -1,8 +1,5 @@
 setupNavigation();
-setupScorePreview();
-setupEventLink();
 protectRosterHistory();
-document.querySelector(".nav.selected")?.scrollIntoView({block: "nearest"});
 
 function protectRosterHistory() {
   const roster = document.querySelector("[data-private-roster]");
@@ -50,50 +47,6 @@ function setupNavigation() {
     } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first.focus();
-    }
-  });
-}
-
-function setupScorePreview() {
-  const form = document.querySelector(".scorecard");
-  if (!form) return;
-
-  const scores = ["impact", "execution", "originality"].map(name => form.elements[name]);
-  const weights = [
-    Number(form.dataset.weightImpact || 40),
-    Number(form.dataset.weightExecution || 40),
-    Number(form.dataset.weightOriginality || 20),
-  ];
-  const output = form.querySelector("output");
-  const progress = document.querySelector("#score-progress");
-
-  function update() {
-    const complete = scores.every(input => input.value !== "" && input.validity.valid);
-    const [impact, execution, originality] = scores.map(input => input.valueAsNumber);
-    const total = complete
-      ? (weights[0] * impact + weights[1] * execution + weights[2] * originality) / 10
-      : 0;
-    const rounded = Number.isInteger(total) ? String(total) : total.toFixed(1);
-    output.textContent = complete ? "Weighted score · " + rounded + " / 100" : "";
-    if (progress) progress.value = total;
-  }
-
-  form.addEventListener("input", update);
-  update();
-}
-
-function setupEventLink() {
-  const button = document.querySelector("[data-copy-event]");
-  if (!button || !navigator.clipboard) return;
-  const link = document.querySelector("#public-event-link");
-  const status = document.querySelector("#event-copy-status");
-  button.hidden = false;
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(link?.href || location.origin + location.pathname);
-      status.textContent = "Event link copied.";
-    } catch {
-      status.textContent = "Copy the address from the public event link.";
     }
   });
 }

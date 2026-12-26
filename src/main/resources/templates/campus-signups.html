@@ -5,8 +5,14 @@
   </div>
 
   <section class="panel section-space" th:if="${signups.isEmpty()}">
-    <h2>You haven’t registered for an activity yet</h2>
-    <p class="muted">Explore published campus events and submit your registration to get your entry QR pass.</p>
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('calendar')}"></svg></div>
+      <strong>You haven’t registered for an activity yet</strong>
+      <p>Explore published campus events and submit your registration to get your entry QR pass.</p>
+      <div class="iv-empty-action">
+        <a class="btn btn-sm" href="/events">Browse campus events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
+    </div>
   </section>
 
   <div class="grid section-space" th:unless="${signups.isEmpty()}">

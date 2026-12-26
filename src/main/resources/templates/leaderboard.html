@@ -1,4 +1,6 @@
 <th:block th:fragment="content">
+  <input type="hidden" id="leaderboard-payload" th:value="${leaderboardPayload}">
+  <div data-leaderboard-screen>
   <section class="panel standings" id="standings" th:attr="data-final=${published}"
            th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
     <div class="panel-head">
@@ -37,5 +39,5 @@
     <p class="empty" th:if="${standings.isEmpty()}">Standings will appear after the first submission.</p>
     <p class="section-space" th:text="|Equal weighted means are resolved by ${imp.label.toLowerCase()} (${imp.weight}%), then ${exe.label.toLowerCase()} (${exe.weight}%). Fully equal projects share a place.|"></p>
   </section>
-  <script th:unless="${published}" defer src="/live.js"></script>
+  </div>
 </th:block>

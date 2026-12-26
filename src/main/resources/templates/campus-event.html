@@ -1,5 +1,5 @@
 <th:block th:fragment="content">
-  <a class="textlink" href="/events">All campus events</a>
+  <a class="iv-back-link" href="/events"><svg th:replace="~{fragments :: icon('arrow')}"></svg> All campus events</a>
 
   <section class="panel section-space campus-card">
     <th:block th:replace="~{event-entry :: media}"></th:block>
@@ -21,8 +21,7 @@
     </dl>
     <div class="actions campus-actions">
       <a class="btn" href="#registration" th:text="${activities.size() == 1 ? 'Registration &amp; submissions' : 'Choose an activity'}"></a>
-      <button class="secondary" type="button" data-copy-event hidden>Copy event link</button>
-      <span class="muted" role="status" id="event-copy-status"></span>
+      <span data-share-event="Copy event link"></span>
     </div>
   </section>
 
