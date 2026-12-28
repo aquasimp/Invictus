@@ -2,7 +2,7 @@
 
 Invictus is a college event and hackathon management web app built with Java 21, Spring Boot 4.2.0, Thymeleaf, H2, and a small React/TypeScript bundle for interactive controls. Published campus events each get a single page for schedule and activity signups; the built-in Campus Hackathon adds team folders, revisioned project submissions, common-panel judging, QR check-in passes, PDF certificates, and downloadable email drafts.
 
-It exists to handle the concrete rules campus events usually break in spreadsheets: race conditions on the last team or activity slot, disputes over late edits, stale judge scores after a project revision, duplicate QR scans, and tie-breaking during award publication.
+It replaces the spreadsheet workarounds campus events usually hit: race conditions on the last team or activity slot, disputes over late edits, stale judge scores after a project revision, duplicate QR scans, and tie-breaking during award publication.
 
 ![Invictus public hackathon overview workspace](docs/overview.png)
 
@@ -100,12 +100,12 @@ npm ci --no-audit --no-fund
 npm run build
 ```
 
-Key test classes live in `src/test/java/college/invictus/`: `RankingTest` (tie-breaking and shared ranks), `EventWorkflowTest` (cutoffs, revisions, publication, certificates), `PrivateEventTest` (concurrent team joins), `CampusEventsTest`, and `WebFlowTest` (end-to-end HTTP flow). The packaged JAR is `target/invictus-1.0.0.jar`.
+Key test classes live under `src/test/java/college/invictus/`: `domain/RankingTest` (tie-breaking and shared ranks), `EventWorkflowTest` (cutoffs, revisions, publication, certificates), `PrivateEventTest` (concurrent team joins), `CampusEventsTest`, and `WebFlowTest` (end-to-end HTTP flow). The packaged JAR is `target/invictus-1.0.0.jar`.
 
-## Limitations
+## Constraints
 
 - Single-node, file-backed H2 database (`./data/invictus`); not configured for multi-instance deployment or external RDBMS pooling.
 - No SMTP delivery: email export produces downloadable `.eml` drafts rather than sending mail.
 - No self-service password reset or email verification; admins reset staff and user passwords directly from **Manage access**.
 - Campus event activities use individual registrations (even when asking a short-answer team name); full team rosters, judging, and certificates apply only to the built-in Campus Hackathon.
-- No root `LICENSE` file has been added yet (`frontend/public/ASTRYX-LICENSE.txt` covers only the bundled Astryx assets).
+- Licensing is undecided; only `frontend/public/ASTRYX-LICENSE.txt` is present for the bundled Astryx assets.
