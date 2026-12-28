@@ -108,4 +108,4 @@ Key test classes live under `src/test/java/college/invictus/`: `domain/RankingTe
 - No SMTP delivery: email export produces downloadable `.eml` drafts rather than sending mail.
 - No self-service password reset or email verification; admins reset staff and user passwords directly from **Manage access**.
 - Campus event activities use individual registrations (even when asking a short-answer team name); full team rosters, judging, and certificates apply only to the built-in Campus Hackathon.
-- Licensing is undecided; only `frontend/public/ASTRYX-LICENSE.txt` is present for the bundled Astryx assets.
+- Licensed under [Apache-2.0](LICENSE) (`frontend/public/ASTRYX-LICENSE.txt` covers the bundled Astryx assets).
