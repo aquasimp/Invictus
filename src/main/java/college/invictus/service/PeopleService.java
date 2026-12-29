@@ -16,6 +16,7 @@ import college.invictus.domain.SocialIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -138,10 +139,12 @@ public class PeopleService {
   private Participant registerParticipant(String name, String email, String password, String skills, String college,
       TeamSelection selection, HttpServletRequest request, SocialIdentity identity) {
     boolean hackathon = selection != null;
+    if (identity == null) Rules.password(password, 10);
+    // Do the slow password work outside the event row lock.
+    String hash = identity == null ? encoder.encode(password) : null;
     if (hackathon) gate.accepting();
     else gate.locked();
-    if (identity == null) Rules.password(password, 10);
-    var participant = (Participant) create(name, email, identity == null ? encoder.encode(password) : null,
+    var participant = (Participant) create(name, email, hash,
         hackathon ? Rules.text(skills, "Skills", 160) : "", "PARTICIPANT", hackathon);
     if (identity != null) attach(participant, identity);
     if (!hackathon) return participant;
@@ -182,12 +185,13 @@ public class PeopleService {
   }
 
   private void recordHackathonAnswers(long participantId, HackathonConfig config, HttpServletRequest request) {
+    forms.checkRequest(request, events.event().slug(), config);
     if (config.requireWoman() && request != null)
       db.update("update account set female_member=? where id=?",
           "true".equals(request.getParameter("femaleMember")), participantId);
     String status = config.screeningEnabled() ? "PENDING_REVIEW" : "APPROVED";
     String answersJson = "{}";
-    if (request != null && !config.registrationForm().isEmpty()) {
+    if (!config.registrationForm().isEmpty()) {
       Map<String, Answer> answers = forms.collectFromRequest(
           config.registrationForm(), request, Map.of(),
           Scope.HACKATHON_PARTICIPANT, participantId, null, null);
@@ -210,11 +214,13 @@ public class PeopleService {
       throw new EventRuleException("The organiser locked registration form edits.");
     }
     Map<String, Answer> existing = forms.parseAnswers(intake.answersJson());
+    forms.checkRequest(request, events.event().slug(), config.registrationForm(), intake.answersJson());
     Map<String, Answer> updated = forms.collectFromRequest(
         config.registrationForm(), request, existing,
-        Scope.HACKATHON_PARTICIPANT, actor.id(), intake.teamId(), null);
+        Scope.HACKATHON_PARTICIPANT, actor.id(), null, null);
     db.update("update account set hackathon_answers_json=? where id=?",
         forms.writeAnswers(updated), actor.id());
+    files.removeReplaced(existing, updated, Scope.HACKATHON_PARTICIPANT, actor.id(), null, null);
   }
 
   private void applyTeamSelection(
@@ -238,9 +244,10 @@ public class PeopleService {
   @Transactional
   public void addStaff(Admin admin, StaffRole role, String name, String email, String password) {
     Rules.password(password, 12);
+    String hash = encoder.encode(password);
     if (role == StaffRole.JUDGE) gate.mutable();
     else gate.locked();
-    create(name, email, encoder.encode(password), "", role.name(), false);
+    create(name, email, hash, "", role.name(), false);
   }
 
   @Transactional
@@ -311,6 +318,7 @@ public class PeopleService {
 
   @Transactional
   public void updateCollege(Participant p, String college) {
+    gate.locked();
     requireHackathon(p);
     db.update("update account set college=? where id=?", Rules.college(college), p.id());
   }
@@ -342,6 +350,7 @@ public class PeopleService {
       HttpServletRequest request) {
     gate.accepting();
     var config = events.config();
+    forms.checkRequest(request, events.event().slug(), config);
     int minAdd = Math.max(0, config.minTeammates());
     int maxAdd = config.maxTeammates();
     if (teammates < minAdd || teammates > maxAdd) {
@@ -368,7 +377,7 @@ public class PeopleService {
     String cleanTrack = resolveTrack(track, config);
 
     Map<String, Answer> intakeAnswers = Map.of();
-    if (request != null && !config.teamForm().isEmpty()) {
+    if (!config.teamForm().isEmpty()) {
       intakeAnswers = forms.collectFromRequest(
           config.teamForm(), request, Map.of(),
           Scope.HACKATHON_TEAM, p.id(), null, null);
@@ -415,6 +424,7 @@ public class PeopleService {
     var team = people.teamIntake(teamId)
         .orElseThrow(() -> new EventRuleException("This team no longer exists."));
     var config = events.config();
+    forms.checkRequest(request, events.event().slug(), config, team);
     if (!config.allowResponseEdits() && team.updatedAt() != null) {
       throw new EventRuleException("The organiser locked team intake edits.");
     }
@@ -448,6 +458,7 @@ public class PeopleService {
         update team set name=?, track=?, looking_for=?, capacity=?, intake_answers_json=?, intake_updated_at=?
         where id=?
         """, updatedName, updatedTrack, updatedWanted, capacity, forms.writeAnswers(updatedAnswers), clock.millis(), teamId);
+    files.removeReplaced(existing, updatedAnswers, Scope.HACKATHON_TEAM, actor.id(), teamId, null);
   }
 
   private String resolveTrack(String raw, HackathonConfig config) {
@@ -499,35 +510,24 @@ public class PeopleService {
   @Transactional
   public int bulkScreenParticipants(Organiser actor, List<Long> ids, String status, String note) {
     gate.mutable();
-    if (ids == null || ids.isEmpty()) throw new EventRuleException("Select at least one participant.");
-    String normalized = normalizeScreeningStatus(status);
-    String cleanNote = note == null || note.isBlank() ? "" : Rules.text(note, "Screening note", 400);
-    int updated = 0;
-    for (Long id : ids) {
-      if (id != null) {
-        updated += db.update("""
-            update account set hackathon_status=?, hackathon_note=?
-            where id=? and role='PARTICIPANT' and hackathon_member
-            """, normalized, cleanNote, id);
-      }
-    }
-    return updated;
+    var selected = selection(ids, "participant");
+    for (long id : selected) screenParticipant(actor, id, status, note);
+    return selected.size();
   }
 
   @Transactional
   public int bulkScreenTeams(Organiser actor, List<Long> ids, String status, String note) {
     gate.mutable();
-    if (ids == null || ids.isEmpty()) throw new EventRuleException("Select at least one team.");
-    String normalized = normalizeScreeningStatus(status);
-    String cleanNote = note == null || note.isBlank() ? "" : Rules.text(note, "Screening note", 400);
-    int updated = 0;
-    for (Long id : ids) {
-      if (id != null) {
-        updated += db.update("update team set screening_status=?, screening_note=? where id=?",
-            normalized, cleanNote, id);
-      }
-    }
-    return updated;
+    var selected = selection(ids, "team");
+    for (long id : selected) screenTeam(actor, id, status, note);
+    return selected.size();
+  }
+
+  static Set<Long> selection(List<Long> ids, String label) {
+    if (ids == null || ids.isEmpty()) throw new EventRuleException("Select at least one " + label + ".");
+    if (ids.stream().anyMatch(id -> id == null || id <= 0))
+      throw new EventRuleException("Check your selection and try again.");
+    return new LinkedHashSet<>(ids);
   }
 
   @Transactional
@@ -629,16 +629,27 @@ public class PeopleService {
 
   @Transactional
   public void leave(Participant p) {
+    leave(p, null);
+  }
+
+  @Transactional
+  public void leave(Participant p, Long expectedTeam) {
     gate.accepting();
     Long team = requireHackathon(p).teamId();
+    if (expectedTeam != null && !expectedTeam.equals(team))
+      throw new EventRuleException("Your team changed. Review your current team before leaving.");
     if (team == null) return;
     if (people.team(team).submitted())
       throw new EventRuleException("Team membership is fixed after the first submission.");
     db.update("update account set team_id=null where id=?", p.id());
-    db.update(
-        "delete from team where id=? and not exists(select 1 from account where team_id=?)",
-        team,
-        team);
+    // Personal uploads made with an older version may still carry a team ID.
+    db.update("update uploaded_file set team_id=null where owner_id=? and scope='HACKATHON_PARTICIPANT'", p.id());
+    if (!Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from account where team_id=?)",
+        Boolean.class, team))) {
+      db.update("update uploaded_file set team_id=null where team_id=? and scope='HACKATHON_PARTICIPANT'", team);
+      db.update("delete from uploaded_file where team_id=? and scope='HACKATHON_TEAM'", team);
+      db.update("delete from team where id=?", team);
+    }
   }
 
   @Transactional
@@ -646,16 +657,17 @@ public class PeopleService {
     gate.mutable();
     String token = Rules.text(code, "Pass reference", 20).toUpperCase(Locale.ROOT);
     List<String> statuses = db.queryForList(
-        "select hackathon_status from account where role='PARTICIPANT' and hackathon_member and pass_code=?",
+        "select hackathon_status from account where role='PARTICIPANT' and hackathon_member and upper(pass_code)=?",
         String.class, token);
     if (statuses.isEmpty()) {
       throw new EventRuleException("No participant has that pass reference.");
     }
+    if (statuses.size() != 1) throw new EventRuleException("Ambiguous pass reference. Contact the organiser.");
     if (events.config().screeningEnabled() && !"APPROVED".equals(statuses.getFirst())) {
       throw new EventRuleException("This participant has not been shortlisted/approved for check-in yet.");
     }
     return db.update(
-            "update account set checked_at=? where pass_code=? and checked_at is null",
+            "update account set checked_at=? where role='PARTICIPANT' and hackathon_member and upper(pass_code)=? and checked_at is null",
             clock.millis(),
             token)
         == 1;

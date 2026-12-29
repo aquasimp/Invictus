@@ -13,13 +13,13 @@ public final class DynamicRosterCsv {
   public static String export(List<String> headers, List<List<String>> rows) {
     try (var records = new SimpleResultSet()) {
       for (String header : headers) {
-        records.addColumn(header == null ? "" : header, Types.VARCHAR, 0, 0);
+        records.addColumn(cell(header), Types.VARCHAR, 0, 0);
       }
       for (List<String> row : rows) {
+        if (row.size() != headers.size()) throw new IllegalArgumentException("CSV row does not match its headers.");
         Object[] cells = new Object[headers.size()];
         for (int i = 0; i < headers.size(); i++) {
-          String raw = i < row.size() && row.get(i) != null ? row.get(i) : "";
-          cells[i] = cell(raw);
+          cells[i] = cell(row.get(i));
         }
         records.addRow(cells);
       }

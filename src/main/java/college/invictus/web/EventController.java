@@ -99,6 +99,7 @@ public class EventController {
 
   @PostMapping("/organiser/event/config")
   public ResponseEntity<Void> config(
+      @RequestParam(value = "_version", required = false) String version,
       @RequestParam String title,
       @RequestParam(defaultValue = "") String venue,
       @RequestParam(defaultValue = "") String description,
@@ -133,7 +134,7 @@ public class EventController {
     service.updateHackathonConfig(ws.require(Organiser.class), new ConfigUpdate(
         title, venue, description, tracksText, allowCustomTrack, minTeamSize, maxTeamSize, teamLimit, requireWoman,
         screeningMode, deckPolicy, allowedDeckTypes, maxDeckMb,
-        requireRepoLink, requireVideoLink, publicProjectDecks, allowResponseEdits, rubric));
+        requireRepoLink, requireVideoLink, publicProjectDecks, allowResponseEdits, rubric), version);
     ws.flash("Hackathon settings and rules saved.");
     return go("/organiser/event");
   }

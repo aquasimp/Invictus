@@ -148,8 +148,9 @@ class CampusEventsController {
   @PostMapping("/events/{slug}/activities/{activity}/submit")
   ResponseEntity<Void> submit(@PathVariable String slug, @PathVariable long activity,
       @RequestParam org.springframework.web.multipart.MultipartFile submission,
+      @RequestParam(value = "_version", required = false) String version,
       @RequestParam(defaultValue = "") String returnTo) {
-    events.submit(ws.require(Participant.class), slug, activity, submission);
+    events.submit(ws.require(Participant.class), slug, activity, submission, version);
     ws.flash("Submission received.");
     return go("/events/" + slug + ("standalone".equals(returnTo) ? "/activities/" : "#activity-") + activity);
   }
@@ -169,6 +170,7 @@ class CampusEventsController {
     String message = switch (status) {
       case "WAITLISTED" -> "You have been added to the waitlist for this activity.";
       case "PENDING_REVIEW" -> "Registration submitted for organiser review.";
+      case "REJECTED" -> "This registration was not selected. Review the organiser's decision.";
       default -> "You're registered for this activity.";
     };
     ws.flash(message);
@@ -201,8 +203,9 @@ class CampusEventsController {
   ResponseEntity<Void> withdraw(
       @PathVariable String slug,
       @PathVariable long activity,
+      @RequestParam(value = "_version", required = false) String version,
       @RequestParam(defaultValue = "") String returnTo) {
-    events.withdraw(ws.require(Participant.class), slug, activity);
+    events.withdraw(ws.require(Participant.class), slug, activity, version);
     ws.flash("Your registration was withdrawn.");
     if ("standalone".equals(returnTo)) {
       return go("/events/" + slug + "/activities/" + activity);

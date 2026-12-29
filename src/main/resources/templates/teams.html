@@ -50,6 +50,7 @@
     <div class="panel-head"><h2>Create a team</h2><span class="pill" th:text="|${config.minTeamSize}–${config.maxTeamSize} members|"></span></div>
     <form class="form" method="post" action="/teams/create" enctype="multipart/form-data">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(judged.slug, config)}">
       <div th:replace="~{fragments :: teammateCount(${config.minTeammates() > 0 ? config.minTeammates() : 1}, ${config.maxTeammates()}, ${config.maxTeammates()})}"></div>
       <div class="form-row">
         <label class="field">Team name<input name="name" maxlength="60" required placeholder="e.g. Signal House"></label>

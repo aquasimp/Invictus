@@ -6,6 +6,7 @@
     <form class="form" method="post"
           th:action="${activity == null} ? @{/organiser/events/{slug}/activities(slug=${event.slug})} : @{/organiser/events/{slug}/activities/{id}/edit(slug=${event.slug},id=${activity.id})}">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:if="${activity != null}" th:value="${@formService.version(activity.id, activity.details)}">
       <input type="hidden" name="allowEditPresent" value="true">
       <input type="hidden" id="activity-schema-input" name="schemaJson" th:value="${schemaJson}">
 

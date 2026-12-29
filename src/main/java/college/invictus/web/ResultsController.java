@@ -4,7 +4,8 @@ import college.invictus.data.*;
 import college.invictus.domain.*;
 import college.invictus.export.*;
 import college.invictus.service.PublicationService;
-import java.io.*;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.zip.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -127,17 +128,16 @@ public class ResultsController {
   }
 
   @GetMapping("/organiser/certificates.zip")
-  public ResponseEntity<byte[]> bulk() throws IOException {
+  public void bulk(HttpServletResponse response) throws IOException {
     ws.require(Organiser.class);
-    var bytes = new ByteArrayOutputStream();
-    try (var zip = new ZipOutputStream(bytes)) {
-      for (var c : certs.all()) {
+    var credentials = certs.all();
+    ZipDownload.send(response, "Invictus-certificates.zip", zip -> {
+      for (var c : credentials) {
         zip.putNextEntry(new ZipEntry("Invictus-" + c.code() + ".pdf"));
         zip.write(pdf.render(c));
         zip.closeEntry();
       }
-    }
-    return attachment("application/zip", "Invictus-certificates.zip", bytes.toByteArray());
+    });
   }
 
   private ResponseEntity<byte[]> attachment(String type, String name, byte[] bytes) {

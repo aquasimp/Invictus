@@ -143,6 +143,7 @@
             <form class="form section-space" method="post" enctype="multipart/form-data"
                   th:action="@{/events/{slug}/activities/{id}/edit-response(slug=${event.slug},id=${activity.id})}">
               <input th:replace="~{fragments :: token}">
+              <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
               <th:block th:replace="~{event-entry :: team}"></th:block>
               <div th:if="${!activity.details.formFields.isEmpty()}"
                    th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, ${myAns})}"></div>
@@ -161,6 +162,7 @@
           <form class="form campus-inline section-space" th:if="${activity.canWithdraw(now)}" method="post"
                 th:action="@{/events/{slug}/activities/{id}/withdraw(slug=${event.slug},id=${activity.id})}">
             <input th:replace="~{fragments :: token}">
+            <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
             <button class="secondary btn-sm" type="submit">Withdraw registration</button>
           </form>
         </div>
@@ -169,6 +171,7 @@
               enctype="multipart/form-data"
               th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
           <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details)}">
           <th:block th:replace="~{event-entry :: team}"></th:block>
           <div th:if="${!activity.details.formFields.isEmpty()}"
                th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, null)}"></div>

@@ -82,9 +82,10 @@ public class JudgeController {
       @RequestParam int impact,
       @RequestParam int execution,
       @RequestParam int originality,
+      @RequestParam(value = "_version", required = false) String version,
       @RequestParam String feedback) {
     service.review(
-        ws.require(Judge.class), id, new Scorecard(impact, execution, originality, feedback));
+        ws.require(Judge.class), id, new Scorecard(impact, execution, originality, feedback), version);
     ws.flash("Scorecard saved for this revision.");
     return Workspace.go("/judge");
   }

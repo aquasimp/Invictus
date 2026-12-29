@@ -13,14 +13,13 @@ import college.invictus.domain.FormSchema.Field;
 import college.invictus.domain.Organiser;
 import college.invictus.export.DynamicRosterCsv;
 import college.invictus.service.CompetitionService;
-import college.invictus.service.FileService;
+import college.invictus.export.AttachmentExport;
+import college.invictus.export.ZipDownload;
+import jakarta.servlet.http.HttpServletResponse;
 import college.invictus.service.FormService;
 import college.invictus.service.PeopleService;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.*;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +37,7 @@ public class HackathonFormsController {
   private final CompetitionService competition;
   private final PeopleService people;
   private final FormService forms;
-  private final FileService files;
+  private final AttachmentExport attachments;
 
   public HackathonFormsController(
       Workspace ws,
@@ -48,7 +47,7 @@ public class HackathonFormsController {
       CompetitionService competition,
       PeopleService people,
       FormService forms,
-      FileService files) {
+      AttachmentExport attachments) {
     this.ws = ws;
     this.events = events;
     this.directory = directory;
@@ -56,7 +55,7 @@ public class HackathonFormsController {
     this.competition = competition;
     this.people = people;
     this.forms = forms;
-    this.files = files;
+    this.attachments = attachments;
   }
 
   @GetMapping("/forms")
@@ -80,8 +79,9 @@ public class HackathonFormsController {
   @PostMapping("/forms/{target}")
   public ResponseEntity<Void> saveForm(
       @PathVariable String target,
-      @RequestParam(defaultValue = "[]") String schemaJson) {
-    competition.updateHackathonForm(ws.require(Organiser.class), target, schemaJson);
+      @RequestParam(value = "_version", required = false) String version,
+      @RequestParam String schemaJson) {
+    competition.updateHackathonForm(ws.require(Organiser.class), target, schemaJson, version);
     ws.flash("Hackathon form saved.");
     return go("/organiser/forms?tab=" + target);
   }
@@ -297,70 +297,9 @@ public class HackathonFormsController {
   }
 
   @GetMapping("/responses/files.zip")
-  public ResponseEntity<byte[]> filesZip() throws IOException {
+  public void filesZip(HttpServletResponse response) throws IOException {
     ws.require(Organiser.class);
-    List<String> tokens = new ArrayList<>();
-    Map<String, String> prefixByToken = new LinkedHashMap<>();
-
-    for (var p : directory.allParticipantIntakes()) {
-      var ans = forms.parseAnswers(p.answersJson());
-      for (var a : ans.values()) {
-        if (a != null && a.isFile() && !tokens.contains(a.fileToken())) {
-          tokens.add(a.fileToken());
-          prefixByToken.put(a.fileToken(), "participants/" + sanitizeFolder(p.name()) + "-");
-        }
-      }
-    }
-    for (var t : directory.allTeamIntakes()) {
-      var ans = forms.parseAnswers(t.answersJson());
-      for (var a : ans.values()) {
-        if (a != null && a.isFile() && !tokens.contains(a.fileToken())) {
-          tokens.add(a.fileToken());
-          prefixByToken.put(a.fileToken(), "teams/" + sanitizeFolder(t.name()) + "-");
-        }
-      }
-    }
-    for (var pr : projects.current()) {
-      if (pr.hasDeck() && !tokens.contains(pr.deckFileToken())) {
-        tokens.add(pr.deckFileToken());
-        prefixByToken.put(pr.deckFileToken(), "submissions/" + sanitizeFolder(pr.team()) + "-deck-");
-      }
-      var ans = forms.parseAnswers(pr.answersJson());
-      for (var a : ans.values()) {
-        if (a != null && a.isFile() && !tokens.contains(a.fileToken())) {
-          tokens.add(a.fileToken());
-          prefixByToken.put(a.fileToken(), "submissions/" + sanitizeFolder(pr.team()) + "-");
-        }
-      }
-    }
-
-    var stored = files.loadAll(tokens);
-    var out = new ByteArrayOutputStream();
-    Set<String> usedNames = new HashSet<>();
-    try (var zip = new ZipOutputStream(out)) {
-      for (var f : stored) {
-        String base = prefixByToken.getOrDefault(f.meta().token(), "") + f.meta().originalName();
-        String name = uniqueName(base, usedNames);
-        zip.putNextEntry(new ZipEntry(name));
-        zip.write(f.data());
-        zip.closeEntry();
-      }
-    }
-    return ResponseEntity.ok()
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
-        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Invictus-hackathon-files.zip\"")
-        .body(out.toByteArray());
-  }
-
-  private static String sanitizeFolder(String raw) {
-    return raw == null ? "entry" : raw.strip().replaceAll("[^a-zA-Z0-9._-]+", "_");
-  }
-
-  private static String uniqueName(String candidate, Set<String> used) {
-    if (used.add(candidate)) return candidate;
-    int i = 2;
-    while (!used.add(i + "-" + candidate)) i++;
-    return i + "-" + candidate;
+    ZipDownload.send(response, "Invictus-hackathon-files.zip", attachments::hackathon);
   }
 
   private static ResponseEntity<String> csvResponse(String filename, String body) {

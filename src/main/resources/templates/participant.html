@@ -16,6 +16,7 @@
     <p th:text="${open ? 'Join the hackathon to get a check-in pass and find teammates.' : 'Hackathon registration has closed.'}"></p>
     <form th:if="${open}" class="form" method="post" action="/participant/hackathon" enctype="multipart/form-data">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(judged.slug, config)}">
       <th:block th:if="${config != null and !config.registrationForm.isEmpty()}">
         <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, null)}"></div>
       </th:block>
@@ -74,6 +75,7 @@
         <summary>Edit answers / replace uploaded files</summary>
         <form class="form section-space" method="post" action="/participant/hackathon/edit" enctype="multipart/form-data">
           <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="_version" th:value="${@formService.version(judged.slug, config.registrationForm, intake.answersJson)}">
           <div th:replace="~{fragments :: dynamicFields(${config.registrationForm}, ${regAnswers})}"></div>
           <button>Save registration responses</button>
         </form>

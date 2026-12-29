@@ -50,6 +50,7 @@
     <form th:if="${editable}" class="form scorecard" method="post" th:action="|/judge/project/${project.id}|"
           th:attr="data-weight-impact=${imp.weight},data-weight-execution=${exe.weight},data-weight-originality=${ori.weight}">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(project.id, config.rubric, score)}">
       <label class="field"><span th:text="|${imp.label} · ${imp.weight}%|"></span><input name="impact" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.impact}"></label>
       <label class="field"><span th:text="|${exe.label} · ${exe.weight}%|"></span><input name="execution" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.execution}"></label>
       <label class="field"><span th:text="|${ori.label} · ${ori.weight}%|"></span><input name="originality" required inputmode="numeric" type="number" min="0" max="10" th:value="${score?.originality}"></label>

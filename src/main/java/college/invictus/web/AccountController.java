@@ -128,7 +128,11 @@ public class AccountController {
       }
     }
     try {
-      if (destination == null && !events.event().active()) destination = "/events";
+      if (destination == null && !events.event().active()) {
+        if (request.getParameter("_version") != null)
+          throw new EventRuleException("This hackathon is no longer active. Review the current events.");
+        destination = "/events";
+      }
       var selection = destination == null
           ? new TeamSelection(team, teammates, teamName, track, inviteOnly, inviteCode) : null;
       var account = profile == null

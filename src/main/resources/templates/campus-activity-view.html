@@ -96,6 +96,7 @@
             enctype="multipart/form-data"
             th:action="@{/events/{slug}/activities/{id}/edit-response(slug=${event.slug},id=${activity.id})}">
         <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
         <input type="hidden" name="returnTo" value="standalone">
         <h3>Update response</h3>
         <th:block th:replace="~{event-entry :: team}"></th:block>
@@ -114,6 +115,7 @@
       <form th:if="${activity.canWithdraw(now)}" class="form section-space" method="post"
             th:action="@{/events/{slug}/activities/{id}/withdraw(slug=${event.slug},id=${activity.id})}">
         <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
         <input type="hidden" name="returnTo" value="standalone">
         <button class="secondary btn-sm" type="submit">Withdraw registration</button>
       </form>
@@ -123,6 +125,7 @@
           enctype="multipart/form-data"
           th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details)}">
       <input type="hidden" name="returnTo" value="standalone">
       <h2>Registration form</h2>
       <th:block th:replace="~{event-entry :: team}"></th:block>

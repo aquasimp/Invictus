@@ -153,7 +153,8 @@
             <input th:replace="~{fragments :: token}">
             <input type="hidden" name="participant" th:value="${entry.participantId}">
             <input type="hidden" name="checked" th:value="${entry.checkedAt == null}">
-            <button class="btn-sm" th:classappend="${entry.checkedAt == null ? '' : ' secondary'}"
+            <button class="btn-sm" th:disabled="${entry.checkedAt == null and entry.status != 'APPROVED'}"
+                    th:classappend="${entry.checkedAt == null ? '' : ' secondary'}"
                     type="submit" th:text="${entry.checkedAt == null ? 'Check in' : 'Undo check-in'}"></button>
           </form>
 

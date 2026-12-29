@@ -1,6 +1,8 @@
 package college.invictus.service;
 
 import college.invictus.data.FileStore.Scope;
+import college.invictus.data.StoredDataException;
+import college.invictus.data.StoredJson;
 import college.invictus.domain.EventRuleException;
 import college.invictus.domain.FormSchema;
 import college.invictus.domain.FormSchema.Answer;
@@ -8,6 +10,8 @@ import college.invictus.domain.FormSchema.Field;
 import college.invictus.domain.FormSchema.FieldType;
 import college.invictus.domain.Rules;
 import jakarta.servlet.http.HttpServletRequest;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -35,9 +39,10 @@ public class FormService {
   }
 
   public List<Field> parseSchema(String rawJson) {
-    if (rawJson == null || rawJson.isBlank()) return List.of();
+    if (rawJson == null || rawJson.isBlank()) throw new EventRuleException("The form definition is missing.");
     try {
       List<Field> parsed = json.readValue(rawJson, FIELD_LIST);
+      if (parsed == null) throw new EventRuleException("A form definition must be a list of questions.");
       return FormSchema.validateSchema(parsed);
     } catch (EventRuleException ex) {
       throw ex;
@@ -51,13 +56,16 @@ public class FormService {
   }
 
   public Map<String, Answer> parseAnswers(String rawJson) {
-    if (rawJson == null || rawJson.isBlank()) return Map.of();
-    try {
-      Map<String, Answer> parsed = json.readValue(rawJson, ANSWER_MAP);
-      return parsed == null ? Map.of() : Map.copyOf(parsed);
-    } catch (JacksonException ex) {
-      return Map.of();
+    var parsed = StoredJson.read(json, rawJson, ANSWER_MAP, "form answers");
+    for (var entry : parsed.entrySet()) {
+      Answer a = entry.getValue();
+      if (!FormSchema.FIELD_ID.matcher(entry.getKey()).matches() || a.isEmpty()
+          || (a.choices() != null && a.choices().stream().anyMatch(Objects::isNull))
+          || (a.isFile() && (a.fileName() == null || a.fileSize() == null || a.fileSize() <= 0))) {
+        throw new StoredDataException("form answers");
+      }
     }
+    return Collections.unmodifiableMap(parsed);
   }
 
   public String writeAnswers(Map<String, Answer> answers) {
@@ -65,17 +73,53 @@ public class FormService {
   }
 
   public List<String> parseStringList(String rawJson) {
-    if (rawJson == null || rawJson.isBlank()) return List.of();
-    try {
-      List<String> list = json.readValue(rawJson, new TypeReference<>() {});
-      return list == null ? List.of() : List.copyOf(list);
-    } catch (JacksonException ex) {
-      return List.of();
-    }
+    return List.copyOf(StoredJson.read(json, rawJson, new TypeReference<List<String>>() {}, "list"));
   }
 
   public String writeJson(Object value) {
     return json.writeValueAsString(value);
+  }
+
+  /** Fingerprint the same records the page rendered. Compare again under the event lock. */
+  public String version(Object... state) {
+    try {
+      byte[] bytes = json.writeValueAsBytes(state);
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
+  public void checkVersion(String expected, Object... state) {
+    // Old direct clients do not post a version. Current HTML forms always include one.
+    if (expected != null && !expected.equals(version(state)))
+      throw new EventRuleException("This form or its saved details changed. Open the latest page and review before saving.");
+  }
+
+  public void checkRequest(HttpServletRequest request, Object... state) {
+    if (request != null) checkVersion(request.getParameter("_version"), state);
+  }
+
+  /** Question IDs are the only link between stored answers and their labels in reports. */
+  public void protectAnswers(List<Field> before, List<Field> after, Collection<String> responses) {
+    if (before.equals(after)) return;
+    Map<String, Field> next = new HashMap<>();
+    for (Field field : after) next.put(field.id(), field);
+    Set<String> used = new HashSet<>();
+    for (String raw : responses) used.addAll(parseAnswers(raw).keySet());
+    for (Field original : before) {
+      if (!used.contains(original.id())) continue;
+      Field replacement = next.get(original.id());
+      if (replacement == null || replacement.type() != original.type()
+          || !replacement.label().equals(original.label())
+          || !replacement.options().containsAll(original.options())
+          || (original.allowOther() && !replacement.allowOther())
+          || !Objects.equals(original.condition(), replacement.condition())
+          || !Objects.equals(original.scaleConfig(), replacement.scaleConfig())) {
+        throw new EventRuleException("'" + original.label()
+            + "' has saved answers. Keep the original question and add a new one for different information.");
+      }
+    }
   }
 
   public Map<String, Answer> collectFromRequest(
@@ -86,8 +130,14 @@ public class FormService {
       long ownerId,
       Long teamId,
       Long activityId) {
-    if (schema == null || schema.isEmpty()) return Map.of();
     Map<String, Answer> existing = existingAnswers == null ? Map.of() : existingAnswers;
+    if (schema == null || schema.isEmpty()) {
+      if (!existing.isEmpty()) throw new EventRuleException("The form changed. Reload before saving.");
+      return Map.of();
+    }
+    if (request == null) throw new EventRuleException("Complete the registration or submission form first.");
+    if (!schema.stream().filter(f -> f.type().isInput()).map(Field::id).toList().containsAll(existing.keySet()))
+      throw new EventRuleException("The form no longer matches your saved answers. Contact the organiser.");
     MultipartHttpServletRequest multipart = request instanceof MultipartHttpServletRequest m ? m : null;
 
     // A combined registration can reuse the same question ID in the team and personal forms.
@@ -98,6 +148,12 @@ public class FormService {
     Map<String, Answer> candidate = new LinkedHashMap<>();
     for (Field field : schema) {
       if (!field.type().isInput()) continue;
+      String name = prefix + field.id();
+      String[] values = request.getParameterValues(name);
+      if ((field.type() != FieldType.CHECKBOXES && values != null && values.length > 1)
+          || (multipart != null && multipart.getFiles(name).size() > 1)) {
+        throw new EventRuleException("Submit one response for '" + field.label() + "'.");
+      }
       candidate.put(field.id(), extractRaw(field, request, multipart, existing.get(field.id()), prefix));
     }
 
@@ -172,18 +228,21 @@ public class FormService {
     if (field.type() == FieldType.FILE_UPLOAD) {
       String param = prefix + field.id();
       MultipartFile upload = multipart == null ? null : multipart.getFile(param);
-      if (upload != null && upload.isEmpty() && upload.getOriginalFilename() != null
-          && !upload.getOriginalFilename().isBlank()) {
-        throw new EventRuleException("The file for '" + label + "' is empty.");
-      }
+      FileService.rejectEmptySelection(upload, label);
       if (upload != null && !upload.isEmpty()) {
-        return files.saveUpload(upload, label, field.fileConfig(), scope, ownerId, teamId, activityId);
+        return files.saveUpload(upload, label, field.fileConfig(), scope, ownerId, teamId, activityId,
+            previous == null ? null : previous.fileToken());
       }
-      String keepToken = cleanText(request.getParameter(prefix + "keep_" + field.id()));
-      if (!keepToken.isEmpty() && previous != null && keepToken.equals(previous.fileToken())) {
-        files.validateExisting(keepToken, label, field.fileConfig());
+      String keep = request.getParameter(prefix + "keep_" + field.id());
+      String keepToken = cleanText(keep);
+      if (!keepToken.isEmpty()) {
+        if (previous == null || !keepToken.equals(previous.fileToken()))
+          throw new EventRuleException("The file for '" + label + "' changed. Reload before saving.");
+        files.validateExisting(keepToken, label, field.fileConfig(), scope, ownerId, teamId, activityId);
         return previous;
       }
+      if (keep == null && previous != null && previous.isFile())
+        throw new EventRuleException("Confirm whether to keep or remove the file for '" + label + "'.");
       if (field.required()) {
         throw new EventRuleException(label + " requires uploading a file (" + field.fileConfig().summaryLabel() + ").");
       }

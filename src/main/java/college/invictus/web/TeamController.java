@@ -201,8 +201,8 @@ public class TeamController {
   }
 
   @PostMapping("/teams/leave")
-  public ResponseEntity<Void> leave() {
-    people.leave(ws.require(Participant.class));
+  public ResponseEntity<Void> leave(@RequestParam(required = false) Long expectedTeam) {
+    people.leave(ws.require(Participant.class), expectedTeam);
     ws.flash("You left the team.");
     return Workspace.go("/teams");
   }

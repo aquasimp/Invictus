@@ -4,6 +4,7 @@ import college.invictus.data.FileStore;
 import college.invictus.data.FileStore.FileMeta;
 import college.invictus.data.FileStore.Scope;
 import college.invictus.data.FileStore.StoredFile;
+import college.invictus.data.StoredDataException;
 import college.invictus.domain.Admin;
 import college.invictus.domain.EventRuleException;
 import college.invictus.domain.FormSchema.Answer;
@@ -60,6 +61,7 @@ public class FileService {
   }
 
   private String asset(Admin admin, MultipartFile file, String old, boolean remove, String label, FileConfig config) {
+    rejectEmptySelection(file, label);
     if (file == null || file.isEmpty()) {
       if (!remove) return old;
       store.removeMedia(old);
@@ -78,6 +80,16 @@ public class FileService {
       long ownerId,
       Long teamId,
       Long activityId) {
+    return saveUpload(upload, label, config, scope, ownerId, teamId, activityId, null);
+  }
+
+  public static void rejectEmptySelection(MultipartFile file, String label) {
+    if (file != null && file.isEmpty() && file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
+      throw new EventRuleException("The file for '" + label + "' is empty.");
+  }
+
+  public Answer saveUpload(MultipartFile upload, String label, FileConfig config, Scope scope,
+      long ownerId, Long teamId, Long activityId, String previousToken) {
     if (upload == null || upload.isEmpty()) {
       throw new EventRuleException(label + " cannot be an empty file.");
     }
@@ -102,6 +114,8 @@ public class FileService {
     if (bytes.length == 0) {
       throw new EventRuleException(label + " cannot be an empty file.");
     }
+    if (bytes.length != upload.getSize())
+      throw new EventRuleException(label + " was not fully received. Select the file and try again.");
     if (bytes.length > maxBytes) {
       throw new EventRuleException(label + " must be at most " + config.maxSizeMb() + " MB.");
     }
@@ -112,27 +126,57 @@ public class FileService {
     String token = UUID.randomUUID().toString().replace("-", "");
     String contentType = MIME_TYPES.getOrDefault(ext, "application/octet-stream");
     String sha256 = sha256Hex(bytes);
+    // A retransmitted attachment has no keep token. Compare within the same answer, never globally.
+    if (previousToken != null) {
+      var previous = requireMeta(previousToken, scope, ownerId, teamId, activityId);
+      if (previous.ownerId() == ownerId && previous.originalName().equals(cleanName)
+          && previous.sizeBytes() == bytes.length && previous.sha256().equals(sha256)) {
+        verified(previousToken);
+        return Answer.file(previousToken, cleanName, bytes.length, ext);
+      }
+    }
     store.insert(token, scope, ownerId, teamId, activityId, cleanName, contentType,
         ext, bytes.length, sha256, clock.millis(), bytes);
     return Answer.file(token, cleanName, bytes.length, ext);
   }
 
-  public void validateExisting(String token, String label, FileConfig config) {
-    var file = meta(token).orElseThrow(() -> new EventRuleException("Please upload " + label + " again."));
+  public FileMeta requireMeta(String token, Scope scope, long ownerId, Long teamId, Long activityId) {
+    return meta(token).filter(f -> f.belongsTo(scope, ownerId, teamId, activityId))
+        .orElseThrow(() -> new StoredDataException("attachment reference"));
+  }
+
+  public void validateExisting(String token, String label, FileConfig config, Scope scope,
+      long ownerId, Long teamId, Long activityId) {
+    var file = requireMeta(token, scope, ownerId, teamId, activityId);
     if (!config.allowedExtensions().contains(file.ext()) || file.sizeBytes() > config.maxSizeMb() * 1024L * 1024L)
       throw new EventRuleException("Replace " + label + " to meet the current rules (" + config.summaryLabel() + ").");
+    verified(token);
+  }
+
+  public void removeReplaced(Map<String, Answer> before, Map<String, Answer> after,
+      Scope scope, long ownerId, Long teamId, Long activityId) {
+    // Only mutable responses. Project revisions retain their original evidence.
+    var retained = new HashSet<>(FormService.collectFileTokens(List.of(after)));
+    for (String token : FormService.collectFileTokens(List.of(before))) {
+      if (!retained.contains(token)) store.removeAnswer(requireMeta(token, scope, ownerId, teamId, activityId));
+    }
+  }
+
+  public StoredFile verified(String token) {
+    return load(token).orElseThrow(() -> new StoredDataException("attachment"));
   }
 
   public Optional<StoredFile> load(String token) {
-    return store.findFile(token);
+    return store.findFile(token).map(file -> {
+      if (file.data().length != file.meta().sizeBytes()
+          || !sha256Hex(file.data()).equals(file.meta().sha256()))
+        throw new StoredDataException("attachment contents");
+      return file;
+    });
   }
 
   public Optional<FileMeta> meta(String token) {
     return store.findMeta(token);
-  }
-
-  public List<StoredFile> loadAll(List<String> tokens) {
-    return store.findByTokens(tokens);
   }
 
   public void attachTeam(String token, long teamId) {

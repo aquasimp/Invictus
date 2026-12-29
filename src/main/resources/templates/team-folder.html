@@ -18,6 +18,7 @@
         <a th:if="${ownTeam or staffRoster != null}" class="btn secondary" th:href="@{/teams/{id}/intake(id=${folder.id})}">Intake &amp; Round 1 deck</a>
         <form th:if="${canLeave}" class="form" method="post" action="/teams/leave">
           <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="expectedTeam" th:value="${folder.id}">
           <button class="secondary">Leave team</button>
         </form>
       </div>

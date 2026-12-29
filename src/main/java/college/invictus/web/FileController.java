@@ -12,6 +12,7 @@ import college.invictus.domain.Judge;
 import college.invictus.domain.Organiser;
 import college.invictus.domain.Participant;
 import college.invictus.service.FileService;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -53,9 +54,8 @@ public class FileController {
   public ResponseEntity<byte[]> download(
       @PathVariable String token,
       @RequestParam(defaultValue = "0") String inline) {
-    var stored = files.load(token)
+    FileMeta meta = files.meta(token)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found."));
-    FileMeta meta = stored.meta();
     Account viewer = ws.viewer();
     if (!canAccess(viewer, meta)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this file.");
@@ -68,14 +68,13 @@ public class FileController {
         .contentType(MediaType.parseMediaType(meta.contentType()))
         .header(HttpHeaders.CONTENT_DISPOSITION, disposition + "; filename=\"" + safeName + "\"")
         .header("X-Content-Type-Options", "nosniff")
-        .body(stored.data());
+        .body(files.verified(token).data());
   }
 
   private boolean canAccess(Account viewer, FileMeta meta) {
     if (meta.scope() == Scope.HACKATHON_SUBMISSION && events.config().publicProjectDecks()) {
       boolean attachedToCurrent = projects.current().stream()
-          .anyMatch(p -> meta.token().equals(p.deckFileToken())
-              || p.answersJson().contains(meta.token()));
+          .anyMatch(p -> meta.token().equals(p.deckFileToken()) && Objects.equals(meta.teamId(), p.teamId()));
       if (attachedToCurrent) return true;
     }
 

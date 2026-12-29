@@ -55,6 +55,7 @@
         <div class="panel-head"><h2>Update team intake &amp; deck</h2></div>
         <form class="form" method="post" th:action="@{/teams/{id}/intake(id=${team.id})}" enctype="multipart/form-data">
           <input th:replace="~{fragments :: token}">
+          <input type="hidden" name="_version" th:value="${@formService.version(judged.slug, config, team)}">
           <div class="form-row" th:unless="${team.submitted}">
             <label class="field">Team name<input name="name" required maxlength="60" th:value="${team.name}"></label>
             <th:block th:replace="~{fragments :: trackField('track', ${team.track}, ${config})}"></th:block>

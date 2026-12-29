@@ -1,8 +1,15 @@
 package college.invictus.web;
 
+import college.invictus.data.StoredDataException;
 import college.invictus.domain.EventRuleException;
 import college.invictus.service.CampusEventService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -24,6 +31,23 @@ public class RuleAdvice {
     return explain(HttpStatus.UNPROCESSABLE_CONTENT, problem.getMessage());
   }
 
+  // These responses must still work when Workspace cannot read the database.
+  @ExceptionHandler(StoredDataException.class)
+  public ResponseEntity<String> invalidRecord(StoredDataException problem) {
+    logger.error("{}", problem.getMessage());
+    return ResponseEntity.internalServerError().contentType(MediaType.TEXT_PLAIN)
+        .body("A saved record could not be verified. Contact the event organiser before trying again.");
+  }
+
+  @ExceptionHandler({DataAccessException.class, TransactionException.class})
+  public ResponseEntity<String> databaseUnavailable(RuntimeException problem) {
+    logger.error("Database operation failed ({})", problem.getClass().getSimpleName());
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.TEXT_PLAIN)
+        .body("The database could not confirm this request. Check your workspace before trying again.");
+  }
+
+  private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(RuleAdvice.class);
+
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ModelAndView uploadTooLarge() {
     return explain(HttpStatus.UNPROCESSABLE_CONTENT,
@@ -41,6 +65,8 @@ public class RuleAdvice {
   }
 
   @ExceptionHandler({
+    MethodArgumentNotValidException.class,
+    MissingServletRequestPartException.class,
     MissingServletRequestParameterException.class,
     MethodArgumentTypeMismatchException.class
   })

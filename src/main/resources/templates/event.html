@@ -25,6 +25,7 @@
   </div>
   <form class="form" method="post" action="/organiser/event/config">
     <input th:replace="~{fragments :: token}">
+    <input type="hidden" name="_version" th:value="${@formService.version(event, config)}">
     <div class="form-row">
       <label class="field">Event name<input name="title" required maxlength="100" th:value="${event.title}"></label>
       <label class="field">Venue<input name="venue" maxlength="120" th:value="${event.venue}"></label>

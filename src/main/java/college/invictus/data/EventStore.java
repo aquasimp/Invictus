@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -173,12 +172,13 @@ public class EventStore {
   }
 
   private HackathonConfig mapConfig(ResultSet rs, int row) throws SQLException {
-    List<String> tracks = parseList(rs.getString("tracks_json"), STRING_LIST, List.of());
-    List<Field> regForm = parseList(rs.getString("registration_form_json"), FIELD_LIST, List.of());
-    List<Field> teamForm = parseList(rs.getString("team_form_json"), FIELD_LIST, List.of());
-    List<Field> subForm = parseList(rs.getString("submission_form_json"), FIELD_LIST, List.of());
-    List<RubricCriterion> rubric = parseList(rs.getString("rubric_json"), RUBRIC_LIST, defaultRubric());
-    if (rubric.size() != 3) rubric = defaultRubric();
+    List<String> tracks = List.copyOf(StoredJson.read(json, rs.getString("tracks_json"), STRING_LIST, "tracks"));
+    List<Field> regForm = form(rs, "registration_form_json");
+    List<Field> teamForm = form(rs, "team_form_json");
+    List<Field> subForm = form(rs, "submission_form_json");
+    List<RubricCriterion> rubric = List.copyOf(StoredJson.read(json, rs.getString("rubric_json"), RUBRIC_LIST, "rubric"));
+    if (rubric.isEmpty()) rubric = defaultRubric();
+    if (!validRubric(rubric)) throw new StoredDataException("judging rubric");
 
     String rawTypes = rs.getString("allowed_deck_types");
     List<String> deckTypes = rawTypes == null || rawTypes.isBlank()
@@ -195,8 +195,8 @@ public class EventStore {
         Math.clamp(rs.getInt("min_team_size"), 1, 6),
         Math.clamp(rs.getInt("max_team_size"), 2, 6),
         rs.getObject("team_limit", Integer.class), rs.getBoolean("require_woman"),
-        parseScreening(rs.getString("screening_mode")),
-        parseDeckPolicy(rs.getString("deck_policy")),
+        StoredJson.option(ScreeningMode.class, rs.getString("screening_mode")),
+        StoredJson.option(DeckPolicy.class, rs.getString("deck_policy")),
         deckTypes,
         Math.max(1, Math.min(25, rs.getInt("max_deck_mb"))),
         rs.getBoolean("require_repo_link"),
@@ -209,30 +209,17 @@ public class EventStore {
         rubric);
   }
 
-  private static ScreeningMode parseScreening(String raw) {
+  private List<Field> form(ResultSet rs, String column) throws SQLException {
     try {
-      return raw == null ? ScreeningMode.AUTO_ACCEPT : ScreeningMode.valueOf(raw);
-    } catch (IllegalArgumentException ex) {
-      return ScreeningMode.AUTO_ACCEPT;
+      return FormSchema.validateSchema(StoredJson.read(json, rs.getString(column), FIELD_LIST, column));
+    } catch (EventRuleException invalid) {
+      throw new StoredDataException(column);
     }
   }
 
-  private static DeckPolicy parseDeckPolicy(String raw) {
-    try {
-      return raw == null ? DeckPolicy.OPTIONAL : DeckPolicy.valueOf(raw);
-    } catch (IllegalArgumentException ex) {
-      return DeckPolicy.OPTIONAL;
-    }
-  }
-
-  private <T> List<T> parseList(String raw, TypeReference<List<T>> type, List<T> fallback) {
-    if (raw == null || raw.isBlank()) return fallback;
-    try {
-      List<T> value = json.readValue(raw, type);
-      return value == null ? fallback : List.copyOf(value);
-    } catch (JacksonException ex) {
-      return fallback;
-    }
+  public static boolean validRubric(List<RubricCriterion> rubric) {
+    return rubric.size() == 3 && rubric.stream().mapToInt(RubricCriterion::weight).sum() == 100
+        && rubric.stream().map(RubricCriterion::key).toList().containsAll(List.of("impact", "execution", "originality"));
   }
 
   public List<Bulletin> bulletins() {

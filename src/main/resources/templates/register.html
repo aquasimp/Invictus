@@ -1,6 +1,7 @@
 <th:block th:fragment="content">
   <form class="form auth-form" method="post" action="/register" enctype="multipart/form-data">
     <input th:replace="~{fragments :: token}">
+    <input type="hidden" name="_version" th:if="${next == null}" th:value="${@formService.version(judged.slug, config)}">
     <input th:if="${signup != null}" type="hidden" name="signup" th:value="${signup}">
     <input th:if="${next != null}" type="hidden" name="next" th:value="${next}">
     <div th:if="${next == null}">

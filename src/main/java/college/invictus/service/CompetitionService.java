@@ -90,6 +90,7 @@ public class CompetitionService {
     if (team == null) throw new EventRuleException("Join a team before submitting a project.");
 
     var config = events.config();
+    forms.checkRequest(request, events.event().slug(), config, team);
     int size = people.team(team).members();
     if (size < config.minTeamSize() || size > config.maxTeamSize())
       throw new EventRuleException("Your team must have " + config.minTeamSize() + "–" + config.maxTeamSize() + " members.");
@@ -114,14 +115,19 @@ public class CompetitionService {
     var latest = history.isEmpty() ? null : history.getFirst();
 
     String deckToken = null;
+    FileService.rejectEmptySelection(deckFile, "Pitch deck");
+    if (config.deckPolicy() == DeckPolicy.DISABLED && deckFile != null && !deckFile.isEmpty())
+      throw new EventRuleException("Deck uploads are disabled. Reload the submission form.");
     if (config.deckPolicy() != DeckPolicy.DISABLED) {
       if (deckFile != null && !deckFile.isEmpty()) {
         deckToken = files.saveUpload(
             deckFile, "Pitch deck", config.deckFileConfig(),
-            Scope.HACKATHON_SUBMISSION, actor.id(), team, null).fileToken();
-      } else if (keepDeckToken != null && !keepDeckToken.isBlank()
-          && latest != null && keepDeckToken.strip().equals(latest.deckFileToken())) {
-        files.validateExisting(latest.deckFileToken(), "Pitch deck", config.deckFileConfig());
+            Scope.HACKATHON_SUBMISSION, actor.id(), team, null, latest == null ? null : latest.deckFileToken()).fileToken();
+      } else if (keepDeckToken != null && !keepDeckToken.isBlank()) {
+        if (latest == null || !keepDeckToken.strip().equals(latest.deckFileToken()))
+          throw new EventRuleException("The deck changed. Reload the submission form.");
+        files.validateExisting(latest.deckFileToken(), "Pitch deck", config.deckFileConfig(),
+            Scope.HACKATHON_SUBMISSION, actor.id(), team, null);
         deckToken = latest.deckFileToken();
       } else if (config.deckPolicy() == DeckPolicy.REQUIRED) {
         throw new EventRuleException(
@@ -130,11 +136,9 @@ public class CompetitionService {
     }
 
     Map<String, Answer> existingAnswers = latest == null ? Map.of() : forms.parseAnswers(latest.answersJson());
-    Map<String, Answer> customAnswers = request != null && !config.submissionForm().isEmpty()
-        ? forms.collectFromRequest(
-            config.submissionForm(), request, existingAnswers,
-            Scope.HACKATHON_SUBMISSION, actor.id(), team, null)
-        : Map.of();
+    Map<String, Answer> customAnswers = forms.collectFromRequest(
+        config.submissionForm(), request, existingAnswers,
+        Scope.HACKATHON_SUBMISSION, actor.id(), team, null);
     String answersJson = forms.writeAnswers(customAnswers);
 
     if (current != expected) {
@@ -146,7 +150,7 @@ public class CompetitionService {
             && latest.repoLink().equals(cleanRepo)
             && latest.videoLink().equals(cleanVideo)
             && latest.techStack().equals(cleanTech)
-            && latest.answersJson().equals(answersJson)) {
+            && existingAnswers.equals(customAnswers)) {
           return latest;
         }
       }
@@ -193,10 +197,20 @@ public class CompetitionService {
 
   @Transactional
   public void review(Judge actor, long receipt, Scorecard score) {
+    review(actor, receipt, score, null);
+  }
+
+  @Transactional
+  public void review(Judge actor, long receipt, Scorecard score, String version) {
     gate.mutable();
     if (!Boolean.TRUE.equals(db.queryForObject("select enabled from account where id=?",
         Boolean.class, actor.id()))) throw new EventRuleException("This judging account is disabled.");
     var project = projects.project(receipt);
+    if (version != null) {
+      var previous = projects.reviews(receipt).stream().filter(r -> r.judgeId() == actor.id())
+          .map(ProjectStore.Review::score).findFirst().orElse(null);
+      forms.checkVersion(version, receipt, events.config().rubric(), previous);
+    }
     if (projects.history(project.teamId()).getFirst().id() != receipt)
       throw new EventRuleException(
           "This revision was superseded. Reopen the latest project from your queue.");
@@ -221,7 +235,13 @@ public class CompetitionService {
 
   @Transactional
   public void updateHackathonConfig(Organiser actor, ConfigUpdate cmd) {
-    gate.mutable();
+    updateHackathonConfig(actor, cmd, null);
+  }
+
+  @Transactional
+  public void updateHackathonConfig(Organiser actor, ConfigUpdate cmd, String version) {
+    var event = gate.mutable();
+    forms.checkVersion(version, event, events.config());
     String name = Rules.text(cmd.title(), "Event name", 100);
     String location = cmd.venue() == null || cmd.venue().isBlank() ? "" : Rules.text(cmd.venue(), "Venue", 120);
     String desc = cmd.description() == null || cmd.description().isBlank()
@@ -268,13 +288,10 @@ public class CompetitionService {
     String allowedTypes = String.join(",", fileConfig.allowedExtensions());
 
     List<RubricCriterion> rubric = cmd.rubric();
-    if (rubric == null || rubric.size() != 3) {
+    if (rubric == null) {
       rubric = EventStore.defaultRubric();
-    } else {
-      int sum = rubric.stream().mapToInt(RubricCriterion::weight).sum();
-      if (sum != 100) {
-        throw new EventRuleException("Judging rubric weights must total 100% (currently " + sum + "%).");
-      }
+    } else if (!EventStore.validRubric(rubric)) {
+      throw new EventRuleException("Use all three judging criteria with weights that total 100%.");
     }
 
     db.update("""
@@ -294,16 +311,26 @@ public class CompetitionService {
 
   @Transactional
   public void updateHackathonForm(Organiser actor, String target, String schemaJson) {
-    gate.mutable();
+    updateHackathonForm(actor, target, schemaJson, null);
+  }
+
+  @Transactional
+  public void updateHackathonForm(Organiser actor, String target, String schemaJson, String version) {
+    var event = gate.mutable();
     List<Field> parsed = forms.parseSchema(schemaJson);
     String serialized = forms.writeSchema(parsed);
-    String col = switch (target == null ? "" : target.strip().toLowerCase(Locale.ROOT)) {
-      case "registration" -> "registration_form_json";
-      case "team" -> "team_form_json";
-      case "submission" -> "submission_form_json";
+    var config = events.config();
+    record Stage(String column, List<Field> current, String responses) {}
+    var stage = switch (target == null ? "" : target.strip().toLowerCase(Locale.ROOT)) {
+      case "registration" -> new Stage("registration_form_json", config.registrationForm(),
+          "select hackathon_answers_json from account where hackathon_member");
+      case "team" -> new Stage("team_form_json", config.teamForm(), "select intake_answers_json from team");
+      case "submission" -> new Stage("submission_form_json", config.submissionForm(), "select answers_json from project");
       default -> throw new EventRuleException("Choose a valid hackathon form target.");
     };
-    db.update("update event_state set " + col + "=? where id=1", serialized);
+    forms.checkVersion(version, event.slug(), stage.column(), stage.current());
+    forms.protectAnswers(stage.current(), parsed, db.queryForList(stage.responses(), String.class));
+    db.update("update event_state set " + stage.column() + "=? where id=1", serialized);
   }
 
   @Transactional

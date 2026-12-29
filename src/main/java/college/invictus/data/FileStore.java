@@ -2,7 +2,7 @@ package college.invictus.data;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -30,7 +30,16 @@ public class FileStore {
       String ext,
       long sizeBytes,
       String sha256,
-      long createdAt) {}
+      long createdAt) {
+    /** Team attachments belong to the folder. Personal attachments follow the account. */
+    public boolean belongsTo(Scope expected, long owner, Long team, Long activity) {
+      return scope == expected && Objects.equals(activityId, activity) && switch (scope) {
+        case HACKATHON_TEAM, HACKATHON_SUBMISSION -> team != null && team.equals(teamId);
+        case HACKATHON_PARTICIPANT -> ownerId == owner;
+        default -> ownerId == owner && teamId == null;
+      };
+    }
+  }
 
   public record StoredFile(FileMeta meta, byte[] data) {}
 
@@ -81,25 +90,21 @@ public class FileStore {
         token.strip()).stream().findFirst();
   }
 
-  public List<StoredFile> findByTokens(List<String> tokens) {
-    if (tokens == null || tokens.isEmpty()) return List.of();
-    String placeholders = String.join(",", java.util.Collections.nCopies(tokens.size(), "?"));
-    return db.query("""
-        select id, token, scope, owner_id, team_id, activity_id, original_name,
-               content_type, ext, size_bytes, sha256, created_at, data
-        from uploaded_file where token in (%s) order by created_at, id
-        """.formatted(placeholders),
-        (r, row) -> new StoredFile(mapMeta(r, row), r.getBytes("data")),
-        tokens.toArray());
-  }
-
   public void removeMedia(String token) {
     if (token != null && !token.isBlank())
       db.update("delete from uploaded_file where token=? and scope='EVENT_MEDIA'", token);
   }
 
   public void attachTeam(String token, long teamId) {
-    db.update("update uploaded_file set team_id=? where token=?", teamId, token);
+    if (db.update("update uploaded_file set team_id=? where token=? and scope='HACKATHON_TEAM' and team_id is null",
+        teamId, token) != 1) throw new StoredDataException("team upload");
+  }
+
+  public void removeAnswer(FileMeta meta) {
+    if (db.update("""
+        delete from uploaded_file where id=? and token=?
+        and scope in ('HACKATHON_TEAM','HACKATHON_PARTICIPANT','CAMPUS_REGISTRATION')
+        """, meta.id(), meta.token()) != 1) throw new StoredDataException("form attachment");
   }
 
   private FileMeta mapMeta(ResultSet r, int row) throws SQLException {

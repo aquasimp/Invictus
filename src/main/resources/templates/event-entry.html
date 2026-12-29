@@ -80,6 +80,7 @@
     <form th:if="${myReg.status == 'APPROVED' and r.accepting(now) and (myReg.submittedAt == null or r.replaceable)}"
           class="form" method="post" enctype="multipart/form-data" th:action="|/events/${event.slug}/activities/${activity.id}/submit|">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
       <input th:if="${standalone}" name="returnTo" type="hidden" value="standalone">
       <label class="file-dropzone" data-file-dropzone data-required="true"
              th:attr="data-max-mb=${r.formats.maxSizeMb},data-allowed-ext=${#strings.listJoin(r.formats.allowedExtensions, ',')}">

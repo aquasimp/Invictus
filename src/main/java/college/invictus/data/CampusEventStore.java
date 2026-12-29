@@ -11,7 +11,6 @@ import java.util.Locale;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -108,11 +107,11 @@ public class CampusEventStore {
         r.getLong("starts_at"), r.getObject("ends_at", Long.class),
         r.getObject("opens_at", Long.class), r.getObject("closes_at", Long.class),
         r.getObject("capacity", Integer.class), r.getString("question"),
-        parseParticipation(r.getString("participation_mode")),
+        StoredJson.option(ParticipationMode.class, r.getString("participation_mode")),
         r.getInt("min_team_size"), r.getInt("max_team_size"),
-        r.getBoolean("allow_waitlist"), parseApproval(r.getString("approval_mode")),
+        r.getBoolean("allow_waitlist"), StoredJson.option(ApprovalMode.class, r.getString("approval_mode")),
         r.getBoolean("allow_edit"), fields, r.getString("rules_json") == null
-            ? ActivityRules.DEFAULT : json.readValue(r.getString("rules_json"), ActivityRules.class));
+            ? ActivityRules.DEFAULT : StoredJson.read(json, r.getString("rules_json"), new TypeReference<ActivityRules>() {}, "activity rules"));
     return new Activity(r.getLong("id"), details, r.getBoolean("registration_open"),
         r.getInt("registered"), r.getInt("checked_in"), r.getObject("joined_at", Long.class),
         r.getObject("checked_at", Long.class),
@@ -371,10 +370,12 @@ public class CampusEventStore {
   }
 
   public Optional<Long> findParticipantByPassCode(long activity, String passCode) {
-    return db.queryForList("""
+    var matches = db.queryForList("""
         select participant_id from campus_registration
         where activity_id=? and upper(pass_code)=upper(?)
-        """, Long.class, activity, passCode).stream().findFirst();
+        """, Long.class, activity, passCode);
+    if (matches.size() > 1) throw new StoredDataException("activity passes");
+    return matches.stream().findFirst();
   }
 
   public int issueCertificatesForActivity(
@@ -414,29 +415,7 @@ public class CampusEventStore {
   }
 
   private <T> List<T> parseList(String raw, TypeReference<List<T>> type) {
-    if (raw == null || raw.isBlank()) return List.of();
-    try {
-      List<T> val = json.readValue(raw, type);
-      return val == null ? List.of() : List.copyOf(val);
-    } catch (JacksonException ex) {
-      return List.of();
-    }
-  }
-
-  private static ParticipationMode parseParticipation(String raw) {
-    try {
-      return raw == null ? ParticipationMode.INDIVIDUAL : ParticipationMode.valueOf(raw);
-    } catch (IllegalArgumentException ex) {
-      return ParticipationMode.INDIVIDUAL;
-    }
-  }
-
-  private static ApprovalMode parseApproval(String raw) {
-    try {
-      return raw == null ? ApprovalMode.INSTANT : ApprovalMode.valueOf(raw);
-    } catch (IllegalArgumentException ex) {
-      return ApprovalMode.INSTANT;
-    }
+    return List.copyOf(StoredJson.read(json, raw, type, "activity questions or members"));
   }
 
   private static String nonNull(String value, String fallback) {

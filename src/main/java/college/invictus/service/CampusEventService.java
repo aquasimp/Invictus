@@ -90,6 +90,11 @@ public class CampusEventService {
 
   @Transactional
   public void submit(Participant actor, String slug, long activityId, MultipartFile file) {
+    submit(actor, slug, activityId, file, null);
+  }
+
+  @Transactional
+  public void submit(Participant actor, String slug, long activityId, MultipartFile file, String version) {
     var event = published(slug, true);
     var activity = activity(event, activityId, actor.id());
     var rules = activity.details().rules();
@@ -97,11 +102,13 @@ public class CampusEventService {
     if (!rules.accepting(now)) throw new EventRuleException("Submissions are closed.");
     var entry = store.registration(activity.id(), actor.id())
         .orElseThrow(() -> new EventRuleException("Register for this activity first."));
+    forms.checkVersion(version, activity.id(), activity.details(), entry);
     if (!"APPROVED".equals(entry.status())) throw new EventRuleException("Only approved participants can submit.");
     if (!rules.replaceable() && entry.submittedAt() != null)
       throw new EventRuleException("Submission already received. Replacements are disabled.");
     var upload = files.saveUpload(file, "Submission", rules.formats(), Scope.CAMPUS_SUBMISSION,
-        actor.id(), null, activityId);
+        actor.id(), null, activityId, entry.submissionToken());
+    if (upload.fileToken().equals(entry.submissionToken())) return;
     store.submit(activityId, actor.id(), upload.fileToken(), now);
     store.removeFile(entry.submissionToken());
   }
@@ -197,23 +204,33 @@ public class CampusEventService {
 
   @Transactional
   public void editActivity(Organiser actor, String slug, long activityId, ActivityDetails details) {
+    editActivity(actor, slug, activityId, details, null);
+  }
+
+  @Transactional
+  public void editActivity(Organiser actor, String slug, long activityId, ActivityDetails details, String version) {
     var event = owned(actor, slug, true);
     var activity = activity(event, activityId, null);
+    forms.checkVersion(version, activity.id(), activity.details());
     validateActivityDates(details, activity.details());
     withinEvent(event.details(), details);
     checkSize(event.details(), details);
     if (details.capacity() != null && details.capacity() < activity.registered()) {
       throw new EventRuleException("Capacity cannot be less than the number already registered.");
     }
-    if (activity.registered() > 0 && details.formFields().isEmpty()
-        && !activity.details().question().equals(details.question())) {
-      throw new EventRuleException("The registration question is fixed while participants are registered.");
-    }
     var previous = activity.details();
+    var entries = store.roster(activity.id());
+    if (!entries.isEmpty() && previous.rules().memberDetails() != details.rules().memberDetails())
+      throw new EventRuleException("Keep the team details format while registrations exist.");
+    if (entries.stream().anyMatch(r -> !r.answer().isBlank())
+        && (!previous.question().equals(details.question()) || !details.formFields().isEmpty()))
+      throw new EventRuleException("The registration question already has answers. Keep the original question.");
+    forms.protectAnswers(previous.formFields(), details.formFields(),
+        entries.stream().map(RosterEntry::answersJson).toList());
     if (previous.participationMode() != details.participationMode()
         || details.minTeamSize() > previous.minTeamSize() || details.maxTeamSize() < previous.maxTeamSize()
         || (!previous.rules().requireWoman() && details.rules().requireWoman())) {
-      for (var entry : store.roster(activity.id())) {
+      for (var entry : entries) {
         int count = entry.teamMembers().size() + 1;
         if (previous.participationMode() != details.participationMode()
             || count < details.minTeamSize() || count > details.maxTeamSize()
@@ -247,24 +264,28 @@ public class CampusEventService {
       HttpServletRequest request) {
     var event = published(slug, true);
     var activity = activity(event, activityId, actor.id());
-    if (activity.joinedAt() != null) return activity.registrationStatusValue();
+    var prior = activity.joinedAt() == null ? null : store.registration(activity.id(), actor.id()).orElseThrow();
+    forms.checkRequest(request, activity.id(), activity.details());
+    if (prior != null && question.isBlank() && answer.isBlank() && teamName.isBlank() && teamMembersText.isBlank()
+        && (request == null || request.getParameterMap().keySet().stream().noneMatch(k -> k.startsWith("cf_"))
+            && !(request instanceof org.springframework.web.multipart.MultipartHttpServletRequest m && !m.getFileMap().isEmpty()))) {
+      return prior.status();
+    }
     long now = clock.millis();
     var status = activity.registrationStatus(now);
-    if (status != RegistrationStatus.OPEN && status != RegistrationStatus.WAITLIST) {
+    if (prior == null && status != RegistrationStatus.OPEN && status != RegistrationStatus.WAITLIST) {
       throw new EventRuleException(status.label() + " for this activity.");
     }
 
     var details = activity.details();
     checkSize(event.details(), details);
     String legacyResponse = "";
-    String answersJson = "{}";
+    Map<String, Answer> answers = Map.of();
+    var existingAnswers = prior == null ? Map.<String, Answer>of() : forms.parseAnswers(prior.answersJson());
 
     if (!details.formFields().isEmpty()) {
-      Map<String, Answer> answers = request != null
-          ? forms.collectFromRequest(details.formFields(), request, Map.of(),
-              Scope.CAMPUS_REGISTRATION, actor.id(), null, activity.id())
-          : Map.of();
-      answersJson = forms.writeAnswers(answers);
+      answers = forms.collectFromRequest(details.formFields(), request, existingAnswers,
+          Scope.CAMPUS_REGISTRATION, actor.id(), null, activity.id());
     } else if (!details.question().isEmpty()) {
       if (!details.question().equals(question)) {
         throw new EventRuleException("The registration question changed. Reload the event page and try again.");
@@ -283,6 +304,14 @@ public class CampusEventService {
     var profiles = profiles(actor, activity, request);
     if (!profiles.isEmpty()) members = profiles.stream().skip(1).map(Member::name).toList();
 
+    if (prior != null) {
+      if (!prior.answer().equals(legacyResponse) || !prior.teamName().equals(cleanTeam)
+          || !prior.teamMembers().equals(members) || !prior.members().equals(profiles)
+          || !existingAnswers.equals(answers))
+        throw new EventRuleException("You already registered with different details. Review your saved response before editing.");
+      return prior.status();
+    }
+
     String entryStatus;
     if (status == RegistrationStatus.WAITLIST) {
       entryStatus = "WAITLISTED";
@@ -293,7 +322,7 @@ public class CampusEventService {
     }
 
     String passCode = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
-    store.register(activity.id(), actor.id(), now, legacyResponse, cleanTeam, members, entryStatus, passCode, answersJson);
+    store.register(activity.id(), actor.id(), now, legacyResponse, cleanTeam, members, entryStatus, passCode, forms.writeAnswers(answers));
     store.members(activity.id(), actor.id(), profiles);
     return entryStatus;
   }
@@ -318,6 +347,7 @@ public class CampusEventService {
     }
     var existing = store.registration(activity.id(), actor.id())
         .orElseThrow(() -> new EventRuleException("Registration not found."));
+    forms.checkRequest(request, activity.id(), activity.details(), existing);
     var details = activity.details();
     checkSize(event.details(), details);
     String legacyResponse = existing.answer();
@@ -329,6 +359,7 @@ public class CampusEventService {
           details.formFields(), request, prev,
           Scope.CAMPUS_REGISTRATION, actor.id(), null, activity.id());
       answersJson = forms.writeAnswers(updated);
+      files.removeReplaced(prev, updated, Scope.CAMPUS_REGISTRATION, actor.id(), null, activity.id());
     } else if (!details.question().isEmpty()) {
       if (!details.question().equals(question)) {
         throw new EventRuleException("The registration question changed. Reload the event page and try again.");
@@ -359,9 +390,15 @@ public class CampusEventService {
 
   @Transactional
   public void withdraw(Participant actor, String slug, long activityId) {
+    withdraw(actor, slug, activityId, null);
+  }
+
+  @Transactional
+  public void withdraw(Participant actor, String slug, long activityId, String version) {
     var event = published(slug, true);
     var activity = activity(event, activityId, actor.id());
     if (activity.joinedAt() == null) return;
+    forms.checkVersion(version, activity.id(), activity.details(), store.registration(activityId, actor.id()).orElseThrow());
     if (!activity.canWithdraw(clock.millis())) {
       throw new EventRuleException("Withdrawal is available before the activity starts and before check-in.");
     }
@@ -372,7 +409,9 @@ public class CampusEventService {
   public void attendance(Organiser actor, String slug, long activityId, long participant, boolean checked) {
     var event = owned(actor, slug, true);
     var activity = activity(event, activityId, null);
-    if (store.attendance(activity.id(), participant, checked ? clock.millis() : null) == 0) {
+    if (checked) {
+      checkIn(activity.id(), participant);
+    } else if (store.attendance(activity.id(), participant, null) == 0) {
       throw new NotFound("This participant is not registered for this activity.");
     }
   }
@@ -384,13 +423,18 @@ public class CampusEventService {
     String clean = CampusEvent.line(passCode, "Pass code", 20).toUpperCase(Locale.ROOT);
     long participantId = store.findParticipantByPassCode(activity.id(), clean)
         .orElseThrow(() -> new EventRuleException("No registration in this activity has pass code " + clean + "."));
-    var entry = store.registration(activity.id(), participantId)
-        .orElseThrow(() -> new EventRuleException("Registration unavailable."));
+    return checkIn(activity.id(), participantId);
+  }
+
+  private boolean checkIn(long activityId, long participantId) {
+    var entry = store.registration(activityId, participantId)
+        .orElseThrow(() -> new NotFound("This participant is not registered for this activity."));
     if (!"APPROVED".equals(entry.status())) {
       throw new EventRuleException("This registration is " + entry.status() + " and must be approved before check-in.");
     }
     if (entry.checkedAt() != null) return false;
-    store.attendance(activity.id(), participantId, clock.millis());
+    if (store.attendance(activityId, participantId, clock.millis()) != 1)
+      throw new NotFound("This participant is not registered for this activity.");
     return true;
   }
 
@@ -398,17 +442,11 @@ public class CampusEventService {
   public int bulkUpdateStatus(
       Organiser actor, String slug, long activityId, List<Long> participantIds, String status, String note) {
     var event = owned(actor, slug, true);
-    if (participantIds == null || participantIds.isEmpty()) {
-      throw new EventRuleException("Select at least one registration.");
+    var selected = PeopleService.selection(participantIds, "registration");
+    for (long pid : selected) {
+      updateStatusInternal(activity(event, activityId, null), pid, status, note);
     }
-    int updated = 0;
-    for (Long pid : participantIds) {
-      if (pid != null) {
-        updateStatusInternal(activity(event, activityId, null), pid, status, note);
-        updated++;
-      }
-    }
-    return updated;
+    return selected.size();
   }
 
   private void updateStatusInternal(Activity activity, long participantId, String status, String note) {
@@ -417,9 +455,11 @@ public class CampusEventService {
       throw new EventRuleException("Choose a valid registration status.");
     }
     String cleanNote = note == null || note.isBlank() ? "" : Rules.text(note, "Review note", 400);
+    var entry = store.registration(activity.id(), participantId)
+        .orElseThrow(() -> new NotFound("This participant is not registered for this activity."));
+    if (entry.checkedAt() != null && !"APPROVED".equals(norm))
+      throw new EventRuleException("Undo check-in before changing an approved registration.");
     if (("APPROVED".equals(norm) || "PENDING_REVIEW".equals(norm)) && activity.details().capacity() != null) {
-      var entry = store.registration(activity.id(), participantId)
-          .orElseThrow(() -> new NotFound("This participant is not registered for this activity."));
       boolean occupiesSeat = "APPROVED".equals(entry.status()) || "PENDING_REVIEW".equals(entry.status());
       if (!occupiesSeat && activity.registered() >= activity.details().capacity()) {
         throw new EventRuleException("Activity is at capacity. Increase capacity or waitlist another seat first.");
@@ -461,7 +501,7 @@ public class CampusEventService {
 
   @Transactional
   public String duplicateEvent(Organiser actor, String slug) {
-    var source = owned(actor, slug, false);
+    var source = owned(actor, slug, true);
     var d = source.details();
     long today = todayAtMidnight();
     long duration = d.endsAt() == null ? 0 : (d.endsAt() - d.startsAt());
@@ -520,8 +560,8 @@ public class CampusEventService {
     if (count + 1 < details.minTeamSize() || count + 1 > details.maxTeamSize())
       throw new EventRuleException("Team size including you must be between " + details.minTeamSize()
           + " and " + details.maxTeamSize() + ".");
-    if (count > 0 && (emails == null || emails.length != count || colleges == null || colleges.length != count
-        || (details.rules().requireWoman() && (genders == null || genders.length != count))))
+    if ((emails == null ? 0 : emails.length) != count || (colleges == null ? 0 : colleges.length) != count
+        || (details.rules().requireWoman() && (genders == null ? 0 : genders.length) != count))
       throw new EventRuleException("Complete each member's details.");
     for (int i = 0; i < count; i++)
       members.add(new Member(names[i], emails[i], colleges[i], details.rules().requireWoman() ? genders[i] : ""));

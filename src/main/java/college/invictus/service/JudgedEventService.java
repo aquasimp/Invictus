@@ -66,7 +66,7 @@ public class JudgedEventService {
         update account set team_id=null, checked_at=null, hackathon_member=false,
           hackathon_answers_json=default, hackathon_status=default, hackathon_note=default,
           hackathon_registered_at=null, female_member=false,
-          pass_code=substring(replace(cast(random_uuid() as varchar), '-', ''), 1, 20)
+          pass_code=upper(substring(replace(cast(random_uuid() as varchar), '-', ''), 1, 20))
         where role='PARTICIPANT' and hackathon_member
         """);
     db.update("delete from team");

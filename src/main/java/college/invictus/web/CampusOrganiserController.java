@@ -19,15 +19,15 @@ import org.springframework.web.multipart.MultipartFile;
 import college.invictus.export.CampusRosterCsv;
 import college.invictus.export.CertificatePdf;
 import college.invictus.service.CampusEventService;
-import college.invictus.service.FileService;
+import college.invictus.export.AttachmentExport;
+import college.invictus.export.ZipDownload;
+import jakarta.servlet.http.HttpServletResponse;
 import college.invictus.service.FormService;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.util.*;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -43,7 +43,7 @@ class CampusOrganiserController {
   private final CertificateStore certs;
   private final CertificatePdf pdf;
   private final FormService forms;
-  private final FileService files;
+  private final AttachmentExport attachments;
   private final Clock clock;
 
   CampusOrganiserController(
@@ -52,14 +52,14 @@ class CampusOrganiserController {
       CertificateStore certs,
       CertificatePdf pdf,
       FormService forms,
-      FileService files,
+      AttachmentExport attachments,
       Clock clock) {
     this.ws = ws;
     this.events = events;
     this.certs = certs;
     this.pdf = pdf;
     this.forms = forms;
-    this.files = files;
+    this.attachments = attachments;
     this.clock = clock;
   }
 
@@ -210,8 +210,9 @@ class CampusOrganiserController {
 
   @PostMapping("/{slug}/activities/{activity}/edit")
   ResponseEntity<Void> saveActivity(
-      @PathVariable String slug, @PathVariable long activity, @ModelAttribute ActivityForm form) {
-    events.editActivity(ws.require(Organiser.class), slug, activity, form.details(forms));
+      @PathVariable String slug, @PathVariable long activity, @ModelAttribute ActivityForm form,
+      @RequestParam(value = "_version", required = false) String version) {
+    events.editActivity(ws.require(Organiser.class), slug, activity, form.details(forms), version);
     ws.flash("Activity details saved.");
     return go(BASE + "/" + slug);
   }
@@ -277,45 +278,10 @@ class CampusOrganiserController {
   }
 
   @GetMapping("/{slug}/activities/{activity}/files.zip")
-  ResponseEntity<byte[]> filesZip(@PathVariable String slug, @PathVariable long activity) throws IOException {
-    var data = events.roster(ws.require(Organiser.class), slug, activity);
-    List<String> tokens = new ArrayList<>();
-    Map<String, String> prefixByToken = new LinkedHashMap<>();
-    for (var entry : data.entries()) {
-      var ans = forms.parseAnswers(entry.answersJson());
-      if (entry.submissionToken() != null) {
-        tokens.add(entry.submissionToken());
-        prefixByToken.put(entry.submissionToken(), "submission-" + entry.participantId() + "-");
-      }
-      for (var a : ans.values()) {
-        if (a != null && a.isFile() && !tokens.contains(a.fileToken())) {
-          tokens.add(a.fileToken());
-          String who = entry.teamName().isBlank() ? entry.name() : entry.teamName();
-          prefixByToken.put(a.fileToken(), who.replaceAll("[^a-zA-Z0-9._-]+", "_") + "-");
-        }
-      }
-    }
-    var stored = files.loadAll(tokens);
-    var out = new ByteArrayOutputStream();
-    Set<String> used = new HashSet<>();
-    try (var zip = new ZipOutputStream(out)) {
-      for (var f : stored) {
-        String base = prefixByToken.getOrDefault(f.meta().token(), "") + f.meta().originalName();
-        String name = base;
-        int n = 2;
-        while (!used.add(name)) {
-          name = (n++) + "-" + base;
-        }
-        zip.putNextEntry(new ZipEntry(name));
-        zip.write(f.data());
-        zip.closeEntry();
-      }
-    }
-    return ResponseEntity.ok()
-        .header(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"activity-" + data.activity().id() + "-files.zip\"")
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
-        .body(out.toByteArray());
+  void filesZip(@PathVariable String slug, @PathVariable long activity, HttpServletResponse response) throws IOException {
+    var actor = ws.require(Organiser.class);
+    ZipDownload.send(response, "activity-" + activity + "-files.zip",
+        zip -> attachments.campus(zip, actor, slug, activity));
   }
 
   @PostMapping("/{slug}/activities/{activity}/attendance")
@@ -374,21 +340,16 @@ class CampusOrganiserController {
   }
 
   @GetMapping("/{slug}/activities/{activity}/certificates.zip")
-  ResponseEntity<byte[]> certificatesZip(@PathVariable String slug, @PathVariable long activity) throws IOException {
+  void certificatesZip(@PathVariable String slug, @PathVariable long activity, HttpServletResponse response) throws IOException {
     events.manageActivity(ws.require(Organiser.class), slug, activity);
-    var out = new ByteArrayOutputStream();
-    try (var zip = new ZipOutputStream(out)) {
-      for (var c : certs.campusForActivity(activity)) {
+    var credentials = certs.campusForActivity(activity);
+    ZipDownload.send(response, "activity-" + activity + "-certificates.zip", zip -> {
+      for (var c : credentials) {
         zip.putNextEntry(new ZipEntry("Invictus-" + c.code() + ".pdf"));
         zip.write(pdf.render(c));
         zip.closeEntry();
       }
-    }
-    return ResponseEntity.ok()
-        .header(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"activity-" + activity + "-certificates.zip\"")
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
-        .body(out.toByteArray());
+    });
   }
 
   record EventForm(String title, String category, String description, String venue,

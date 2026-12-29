@@ -17,6 +17,7 @@
       <p class="section-space">Your first receipt fixes the team roster. Each new revision supersedes prior reviews and receives a fresh judge pass.</p>
       <form class="form" method="post" action="/submission" enctype="multipart/form-data">
         <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="_version" th:value="${@formService.version(judged.slug, config, teamIntake.id)}">
         <input type="hidden" name="expected" th:value="${latest?.revision ?: 0}">
         <label class="field">Project title<input name="title" required maxlength="100" th:value="${latest?.title}" placeholder="Give your project a concise title"></label>
         <label class="field">Project pitch<textarea name="pitch" required maxlength="1000" th:text="${latest?.pitch}" placeholder="Describe the problem, how your prototype works, and what you built during the sprint."></textarea></label>

@@ -23,6 +23,7 @@
     </div>
     <form class="form" method="post" action="/organiser/forms/registration">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(event.slug, 'registration_form_json', config.registrationForm)}">
       <input type="hidden" id="reg-schema-input" name="schemaJson" th:value="${regSchemaJson}">
       <div data-form-builder data-schema-input="#reg-schema-input"
            data-presets-input="#presets-json-store" data-default-preset="hackathon_registration"></div>
@@ -39,6 +40,7 @@
     </div>
     <form class="form" method="post" action="/organiser/forms/team">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(event.slug, 'team_form_json', config.teamForm)}">
       <input type="hidden" id="team-schema-input" name="schemaJson" th:value="${teamSchemaJson}">
       <div data-form-builder data-schema-input="#team-schema-input"
            data-presets-input="#presets-json-store" data-default-preset="hackathon_team"></div>
@@ -55,6 +57,7 @@
     </div>
     <form class="form" method="post" action="/organiser/forms/submission">
       <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(event.slug, 'submission_form_json', config.submissionForm)}">
       <input type="hidden" id="sub-schema-input" name="schemaJson" th:value="${subSchemaJson}">
       <div data-form-builder data-schema-input="#sub-schema-input"
            data-presets-input="#presets-json-store" data-default-preset="hackathon_submission"></div>
