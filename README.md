@@ -1,8 +1,16 @@
 # Invictus
 
-Invictus is a college event and hackathon management web app built with Java 21, Spring Boot 4.2.0, Thymeleaf, H2, and a small React/TypeScript bundle for interactive controls. Published campus events each get a single page for schedule and activity signups; the built-in Campus Hackathon adds team folders, revisioned project submissions, common-panel judging, QR check-in passes, PDF certificates, and downloadable email drafts.
+Run a campus event from registration to certificates. The built-in hackathon supports team signups, project revisions and judging. Other campus activities use individual registrations.
 
-It replaces the spreadsheet workarounds campus events usually hit: race conditions on the last team or activity slot, disputes over late edits, stale judge scores after a project revision, duplicate QR scans, and tie-breaking during award publication.
+[Set up the first admin](#set-up-the-first-admin) · [Workflow tests](src/test/java/college/invictus/EventWorkflowTest.java) · [Build results](https://github.com/aquasimp/Invictus/actions/workflows/verify.yml)
+
+## Three cases worth trying
+
+| What happens | What Invictus does | Evidence |
+| --- | --- | --- |
+| Two people try to claim the last team seat | The first successful join fills it. The other request cannot overbook. | [Concurrent join test](src/test/java/college/invictus/PrivateEventTest.java#L180) |
+| A team edits a scored submission | The first review stays with its revision. Every judge must score the replacement. | [Revision test](src/test/java/college/invictus/EventWorkflowTest.java#L100-L124) |
+| An organiser scans the same QR pass twice | The second scan returns a duplicate result and keeps the original check-in time. | [Check-in test](src/test/java/college/invictus/EventWorkflowTest.java#L90-L98) |
 
 ![Invictus public hackathon overview workspace](docs/overview.png)
 
