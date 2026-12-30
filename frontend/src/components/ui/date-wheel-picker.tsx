@@ -32,6 +32,7 @@ function WheelColumn({ label, options, index, onChange }: {
   label: string; options: (string | number)[]; index: number; onChange: (index: number) => void;
 }) {
   const column = useRef<HTMLDivElement>(null);
+  const lastScroll = useRef(-Infinity);
   const y = useMotionValue(-index * rowHeight);
   const reducedMotion = useReducedMotion();
   const lastIndex = options.length - 1;
@@ -55,12 +56,11 @@ function WheelColumn({ label, options, index, onChange }: {
   useEffect(() => {
     const element = column.current;
     if (!element) return;
-    let lastScroll = 0;
     function onWheel(event: WheelEvent) {
       if (event.ctrlKey || !event.deltaY) return;
       event.preventDefault();
-      if (event.timeStamp - lastScroll < 70) return;
-      lastScroll = event.timeStamp;
+      if (event.timeStamp - lastScroll.current < 70) return;
+      lastScroll.current = event.timeStamp;
       onChange(Math.min(lastIndex, Math.max(0, index + Math.sign(event.deltaY))));
     }
     element.addEventListener('wheel', onWheel, { passive: false });
@@ -78,7 +78,8 @@ function WheelColumn({ label, options, index, onChange }: {
   }
 
   function onDragEnd(_: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) {
-    snap(Math.round(-(y.get() + info.velocity.y * .08) / rowHeight));
+    const projected = Math.round(-(y.get() + info.velocity.y * .08) / rowHeight);
+    snap(Math.max(index - 8, Math.min(index + 8, projected)));
   }
 
   // Keep enough rows mounted around the selection to cover a full swipe.

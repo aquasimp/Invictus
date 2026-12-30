@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   Medal,
   Menu,
+  PanelLeft,
   Search,
   Settings2,
   ShieldCheck,
@@ -69,6 +70,8 @@ export function Navigation({ links }: { links: NavItem[] }) {
             {showGroup && <div className="navlabel">{item.group}</div>}
             <a
               href={item.href}
+              title={item.label}
+              aria-label={item.label}
               className={cn('nav', item.current && 'selected')}
               ref={item.current ? current : null}
               aria-current={item.current ? 'page' : undefined}
@@ -167,6 +170,21 @@ export function MenuTriggerIcon() {
   return <Menu size={20} aria-hidden />;
 }
 
+function RailToggle() {
+  const root = document.documentElement;
+  const [compact, setCompact] = useState(root.dataset.rail === 'compact');
+  const label = compact ? 'Expand sidebar' : 'Collapse sidebar';
+  return <button type="button" className="rail-toggle" title={label} aria-label={label}
+    aria-expanded={!compact} aria-controls="sidebar" onClick={() => {
+      const mode = compact ? 'full' : 'compact';
+      root.dataset.rail = mode;
+      setCompact(!compact);
+      try { localStorage.setItem('invictus-rail', mode); } catch { /* Session only. */ }
+    }}>
+    <PanelLeft size={18} aria-hidden />
+  </button>;
+}
+
 export function PageFinder({ links }: { links: NavItem[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -203,6 +221,7 @@ export function PageFinder({ links }: { links: NavItem[] }) {
 
   return (
     <>
+      <RailToggle />
       <button
         ref={trigger}
         className="find-trigger"

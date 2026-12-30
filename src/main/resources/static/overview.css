@@ -206,7 +206,6 @@
   .hero-home .hero-inner { grid-template-columns: minmax(0, 1fr) 26%; }
   .hero-home h1 { font-size: clamp(34px, 6vw, 44px); }
   .home-mark .glass-reveal { --reveal-size: 170px; }
-  .hero-aside .glass-reveal { display: none; }
 }
 @media (max-width: 580px) {
   .hero-home .hero-inner { display: block; padding-block: 26px; }

@@ -5,7 +5,13 @@
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let saved;
-  try { saved = localStorage.getItem(key); } catch {}
+  root.dataset.palette = "mono";
+  try {
+    const palette = localStorage.getItem("invictus-palette");
+    if (["pastel", "ocean", "sage"].includes(palette)) root.dataset.palette = palette;
+    saved = localStorage.getItem(key);
+    if (localStorage.getItem("invictus-rail") === "compact") root.dataset.rail = "compact";
+  } catch {}
   let choice = modes.includes(saved) ? saved : "system";
   let transitionTimer;
 

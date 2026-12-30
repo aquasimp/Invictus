@@ -1,4 +1,5 @@
 .auth {
+  --fallback-mark: url("/mark.svg");
   background:
     radial-gradient(ellipse at 10% 8%, var(--ambient), transparent 52%),
     radial-gradient(ellipse at 96% 87%, var(--ambient), transparent 55%),

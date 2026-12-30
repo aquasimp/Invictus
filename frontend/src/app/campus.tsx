@@ -1,6 +1,8 @@
+import { GlassReveal } from '@/components/ui/glass-reveal';
+
 // Original dusk panorama. Repeated details share SVG definitions across the skyline.
 export function Campus() {
-  return <svg aria-hidden="true" className="campus-art" viewBox="0 0 900 360" preserveAspectRatio="xMaxYMax slice">
+  return <><GlassReveal /><svg aria-hidden="true" className="campus-art" viewBox="0 0 900 360" preserveAspectRatio="xMaxYMax slice">
     <defs>
       <linearGradient id="dusk" x2="0" y2="1">
         <stop stopColor="#43379e"/><stop offset=".38" stopColor="#9367df"/>
@@ -69,5 +71,5 @@ export function Campus() {
     {[408,441,470,517,551,578,785,818,846,872,900].map((x,i)=><use key={x} href="#pine" fill="#201743" transform={'translate('+x+' '+(x>800?226-i*7:260+i%3*10)+') scale('+(x>800?2.6:1.1)+')'}/>)}
     <path fill="#151238" d="M0 329q186-54 452-9t448-42v82H0Z"/>
     <path fill="url(#shade)" d="M0 0h900v360H0z"/>
-  </svg>;
+  </svg></>;
 }

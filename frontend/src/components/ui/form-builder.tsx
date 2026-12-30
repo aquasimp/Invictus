@@ -299,11 +299,12 @@ export function FormBuilder({
   });
   const [previewMode, setPreviewMode] = useState(false);
   const [undo, setUndo] = useState<FormField[] | null>(null);
-  const original = useRef(JSON.stringify(fields));
+  const serialized = useMemo(() => JSON.stringify(fields), [fields]);
+  const original = useRef(serialized);
   const pendingFocus = useRef<string | null>(null);
   const shell = useRef<HTMLDivElement>(null);
-  const issue = schemaIssue(fields);
-  const dirty = JSON.stringify(fields) !== original.current;
+  const issue = useMemo(() => schemaIssue(fields), [fields]);
+  const dirty = serialized !== original.current;
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset || '');
   const [ioOpen, setIoOpen] = useState(false);
   const [ioText, setIoText] = useState('');
@@ -323,7 +324,7 @@ export function FormBuilder({
   }, [presetsJson]);
 
   useLayoutEffect(() => {
-    schemaInput.value = JSON.stringify(fields);
+    schemaInput.value = serialized;
     if (legacyQuestionSelector) {
       const legacyInput = document.querySelector<HTMLInputElement>(legacyQuestionSelector);
       if (legacyInput) legacyInput.disabled = fields.length > 0;
@@ -335,7 +336,7 @@ export function FormBuilder({
       input?.select();
       pendingFocus.current = null;
     }
-  }, [fields, schemaInput, legacyQuestionSelector]);
+  }, [fields, serialized, schemaInput, legacyQuestionSelector]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -1220,7 +1221,7 @@ export function FormBuilder({
           </div>
         </>
       ) : (
-        <FormPreview key={JSON.stringify(fields)} fields={fields} uid={uid} />
+        <FormPreview key={serialized} fields={fields} uid={uid} />
       )}
     </div>
   );

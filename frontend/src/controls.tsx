@@ -48,6 +48,16 @@ if (eventFilter) {
   });
 }
 
+const folders = document.querySelectorAll<HTMLElement>('[data-folder-members]');
+if (folders.length) {
+  void import('@/components/ui/team-folder').then(({ TeamFolder }) => {
+    for (const host of folders) {
+      createRoot(host).render(<TeamFolder host={host} members={Number(host.dataset.folderMembers)}
+        open={host.classList.contains('is-open')} />);
+    }
+  });
+}
+
 const roster = document.querySelector<HTMLElement>('[data-team-roster]');
 if (roster) {
   void import('@/components/ui/team-roster').then(({ TeamRoster }) => {

@@ -145,17 +145,58 @@ test('Form studio, registration, team intake and campus signups', { timeout: 120
 
   const teamId = new URL(student.url()).pathname.split('/')[2];
   const guest = await open(390);
+  await guest.goto('/teams');
+  const folder = guest.locator('.team-folder-link[href="/teams/' + teamId + '"]');
+  await folder.locator('.folder-document').first().waitFor();
+  await folder.focus();
+  await folder.locator('.folder-stack[data-expanded=true]').waitFor();
+  if (process.env.INVICTUS_SCREENSHOTS) {
+    await guest.waitForTimeout(500);
+    await guest.screenshot({ path: '../target/folder-focused.png' });
+  }
+  await fits(guest);
+  await folder.press('Enter');
+  await guest.locator('.team-folder-open .folder-stack[data-expanded=true]').waitFor();
+  await fits(guest);
+  await guest.goto('/');
+  await guest.locator('.cb-activity').waitFor();
+  assert.equal(await guest.locator('.cb-readout b').textContent(), '1');
+  if (process.env.INVICTUS_SCREENSHOTS) {
+    await guest.waitForTimeout(1100);
+    await guest.screenshot({ path: '../target/registered.png', fullPage: true });
+  }
+  await guest.getByRole('group', {name:'Activity type'}).getByText('Check-ins').click();
+  assert.equal(await guest.locator('.cb-readout b').textContent(), '0');
+  await guest.getByRole('group', {name:'Progress metric'}).getByText('Check-ins').click();
+  await guest.getByRole('heading', {name:'Attendance'}).waitFor();
+  await fits(guest);
   await guest.goto('/register?team=' + teamId);
   await guest.locator('input[name=inviteCode]:required').waitFor();
   assert.equal(await guest.locator('[name=team]').inputValue(), teamId);
   assert.ok(await guest.locator('[name=team_cf_Name]').isDisabled());
   await admin.goto('/organiser/events/new');
   await admin.locator('.date-wheel-trigger').first().click();
-  await admin.getByRole('spinbutton', { name: 'Year' }).press('ArrowDown');
+  const year = admin.getByRole('spinbutton', { name: 'Year' });
+  await year.press('ArrowDown');
+  const scrollYear = stamp => year.evaluate((el, stamp) => {
+    const event = new WheelEvent('wheel', { deltaY: 10, cancelable: true });
+    Object.defineProperty(event, 'timeStamp', { value: stamp });
+    el.dispatchEvent(event);
+  }, stamp);
+  await scrollYear(1000);
+  await admin.locator('[aria-label="Year"][aria-valuenow="2"]').waitFor();
+  await scrollYear(1010);
+  await admin.getByRole('spinbutton', { name: 'Month' }).focus();
+  assert.equal(await year.getAttribute('aria-valuenow'), '2');
   await admin.getByText('Set date and time', { exact: true }).click();
   assert.ok(await admin.locator('[name=startsAt]').inputValue());
   await admin.locator('.invictus-selector button').first().click();
+  await admin.getByText('Custom type', { exact: true }).first().click();
+  await admin.fill('#event-category', 'Design sprint');
+  await admin.locator('.invictus-selector button').first().click();
   await admin.getByText('Workshop', { exact: true }).first().click();
+  assert.equal(await admin.inputValue('#event-category'), 'Workshop');
+  assert.ok(await admin.locator('#event-category').isHidden());
   const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   await enter(admin, { title: 'Workshop Day', venue: 'Auditorium', description: 'Campus programme',
     startsAt: day + 'T10:00', endsAt: day + 'T09:00' });
@@ -348,6 +389,28 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   assert.deepEqual(await page.locator('.metric small').allTextContents(),
     ['Participants', 'Teams formed', 'Checked in', 'Projects submitted']);
   assert.equal(await page.locator('.navscroll a[href="/admin"]').count(), 0);
+  await page.locator('.cb-heat').waitFor();
+  assert.equal(await page.locator('.cb-heat button').count(), 42);
+  const palettes = page.getByRole('button', {name:'Colour palette'});
+  for (const choice of ['pastel','ocean','sage','mono']) {
+    await palettes.click();
+    await page.getByRole('menuitemradio', {name:choice}).click();
+    await page.locator('html[data-palette=' + choice + ']').waitFor();
+  }
+  await palettes.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  assert.equal(await palettes.getAttribute('aria-expanded'), 'false');
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await page.locator('html[data-rail=compact]').waitFor();
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  const bars = page.locator('.cb-bars button');
+  assert.equal(await bars.count(), 14);
+  await bars.last().press('ArrowLeft');
+  assert.equal(await bars.nth(12).getAttribute('aria-pressed'), 'true');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', {name:'Export CSV'}).click();
+  assert.match((await download).suggestedFilename(), /^invictus-activity-.*\.csv$/);
   await page.keyboard.press('Control+k');
   const search = page.getByRole('combobox', { name: 'Search pages' });
   await search.fill('admin');
@@ -355,9 +418,11 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   await search.fill('hackathon');
   await search.press('Enter');
   await page.waitForURL('**/hackathon');
+  await page.locator('.iv-hack-media .glass-reveal').waitFor();
   await page.locator('#countdown .countdown-cell').first().waitFor();
   assert.equal(await page.locator('#countdown .countdown-cell').count(), 4);
   await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator('.iv-hack-media .glass-reveal').waitFor();
   await page.locator('.menu').click();
   await page.locator('.navscroll a[href="/events"]').waitFor();
   await page.keyboard.press('Escape');
@@ -367,8 +432,20 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
     const response = await page.goto(path);
     assert.equal(response.status(), 200, path);
     await page.locator(path === '/login' ? '.password-toggle' : '.find-trigger').waitFor();
+    if (['/', '/events', '/login'].includes(path)) await page.locator('.glass-reveal').first().waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
   }
+  await page.locator('.agent-stage canvas').waitFor();
+  const states = page.locator('.auth-art figcaption button');
+  assert.equal(await states.count(), 12);
+  for (const option of await states.all()) {
+    await option.click();
+    assert.equal(await option.getAttribute('aria-pressed'), 'true');
+  }
+  await page.locator('[name=email]').focus();
+  await page.locator('[data-pose=reading]').waitFor();
+  await page.locator('#auth-password').focus();
+  await page.locator('[data-pose=asleep]').waitFor();
   await page.getByRole('button', { name: 'Show password' }).click();
   assert.equal(await page.locator('#auth-password').getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Hide password' }).click();
@@ -407,6 +484,38 @@ test('Confirm dialog, section index, live leaderboard view and dark theme', { ti
   assert.equal(await submitBtn.isDisabled(), false);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+
+  // Exercise actual role-specific navigation with fresh staff sessions.
+  for (const [role, heading, path] of [
+    ['Organiser', 'Organiser desk', '/organiser'], ['Judge', 'Judge queue', '/judge'],
+  ]) {
+    const staffEmail = role.toLowerCase() + '@example.org';
+    const form = page.locator('form[action="/admin/staff"]');
+    await form.locator('.invictus-selector button').first().waitFor();
+    if (role === 'Judge') {
+      await form.locator('.invictus-selector button').first().click();
+      await page.getByText('Judge', { exact: true }).filter({ visible: true }).first().click();
+    }
+    await form.locator('[name=name]').fill('Sample ' + role);
+    await form.locator('[name=email]').fill(staffEmail);
+    await form.locator('[name=password]').fill(password);
+    await Promise.all([page.waitForEvent('domcontentloaded'), form.getByText('Create staff account').click()]);
+    const staff = await browser.newPage({ baseURL, viewport: { width: 1100, height: 780 }, reducedMotion: 'reduce' });
+    staff.on('pageerror', e => errors.push(e.message));
+    staff.setDefaultTimeout(7000);
+    await staff.goto('/login');
+    await staff.fill('[name=email]', staffEmail);
+    await staff.fill('[name=password]', password);
+    await staff.click('.auth-submit');
+    await staff.getByRole('heading', { name: heading, exact: true }).waitFor();
+    await staff.locator('.navscroll a[href="/"]').click();
+    await staff.locator('.cb-activity').waitFor();
+    await staff.locator('.navscroll a[href="' + path + '"]').click();
+    await staff.getByRole('heading', { name: heading, exact: true }).waitFor();
+    await staff.setViewportSize({ width: 375, height: 780 });
+    assert.ok(await staff.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await staff.close();
+  }
 
   // Live React leaderboard renders without static /live.js and handles empty state cleanly.
   await page.goto('/leaderboard');

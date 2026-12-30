@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { MetricItem } from '@/app/types';
 import { cn } from '@/app/data';
+import { Count } from '@/components/ui/corbel-dashboard';
 
 const iconMap: Record<MetricItem['icon'], LucideIcon> = {
   participants: UsersRound,
@@ -31,7 +32,7 @@ export function MetricCard({ item, index = 0 }: { item: MetricItem; index?: numb
       </span>
       <div>
         <small>{item.label}</small>
-        <strong>{item.value}</strong>
+        <strong><Count value={item.value} format={n => Math.round(n).toLocaleString('en-IN')} duration={.8} delay={index * .05} /></strong>
       </div>
     </div>
   );

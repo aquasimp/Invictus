@@ -69,7 +69,16 @@ export interface HomeEvent {
   cover?: string | null;
 }
 
+export interface ActivityDay {
+  date: string;
+  registrations: number;
+  checkins: number;
+  submissions: number;
+}
+
 export interface HomeData {
+  activity?: ActivityDay[];
+  competition?: string;
   banner: HomeBanner | null;
   metrics: MetricItem[] | null;
   summary: string | null;

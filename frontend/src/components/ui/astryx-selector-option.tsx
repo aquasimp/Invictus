@@ -9,11 +9,12 @@ const noTeamOption = '__no_team__';
 
 export function AstryxSelector({ field }: { field: HTMLSelectElement | HTMLInputElement }) {
   const isCategory = field instanceof HTMLInputElement;
-  const options = Array.from(isCategory ? field.list?.options ?? [] : field.options, option => ({
+  // Custom entry detaches the native datalist. Keep the presets across renders.
+  const [options] = useState(() => Array.from(isCategory ? field.list?.options ?? [] : field.options, option => ({
     value: !isCategory && option.value === '' ? noTeamOption : option.value,
     label: option.label || option.value,
     description: option.dataset.description,
-  }));
+  })));
   const [value, setValue] = useState(() => {
     if (isCategory && field.value && !options.some(option => option.value === field.value)) return customOption;
     return field.value || (isCategory ? undefined : noTeamOption);

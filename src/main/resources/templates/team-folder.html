@@ -63,7 +63,7 @@
   </section>
 </th:block>
 
-<span th:fragment="illustration(count, open)" class="team-folder-illustration" th:classappend="${open ? 'is-open' : ''}" aria-hidden="true">
+<span th:fragment="illustration(count, open)" class="team-folder-illustration" th:classappend="${open ? 'is-open' : ''}" th:attr="data-folder-members=${count}" aria-hidden="true">
   <span class="team-folder-back"></span>
   <span class="team-folder-sheet" th:if="${count >= 4}"></span>
   <span class="team-folder-sheet" th:if="${count >= 3}"></span>

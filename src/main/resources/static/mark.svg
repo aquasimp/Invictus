@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <defs><linearGradient id="violet" x2=".8" y2="1"><stop stop-color="#9276ff"/><stop offset="1" stop-color="#5434e5"/></linearGradient></defs>
-  <rect width="40" height="40" rx="12" fill="url(#violet)"/>
-  <path fill="#fff" d="M7 10h7l8.7 20H16zM26 10h7l-9 19-3.5-8z"/>
-  <path fill="#d4cbff" d="M17.4 10h6.8l-3.5 7.5z"/>
+  <defs><linearGradient id="jade" x2=".7" y2="1"><stop stop-color="#70ffcf"/><stop offset="1" stop-color="#00bd85"/></linearGradient></defs>
+  <rect width="40" height="40" rx="11" fill="url(#jade)"/>
+  <path fill="#04261e" d="M5 9h8l10.5 22h-8zM27 9h8l-9.5 20-4-8.5z"/>
+  <path fill="#04261e" d="m20 6 4 4-4 4-4-4z"/>
 </svg>

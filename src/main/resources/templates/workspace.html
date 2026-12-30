@@ -11,6 +11,7 @@
   <link th:if="${template == 'teams' or template == 'team-folder'}" rel="stylesheet" href="/team-folders.css">
   <link th:if="${template == 'overview'}" rel="stylesheet" href="/overview.css">
   <link rel="stylesheet" href="/event-studio.css">
+  <link th:if="${template == 'home' or template == 'overview' or template == 'campus-events' or template == 'campus-event' or template == 'campus-organiser'}" rel="stylesheet" href="/glass-reveal.css">
   <th:block th:replace="~{fragments :: reactAssets}"></th:block>
   <th:block th:replace="~{page-loading :: assets}"></th:block>
 </head>
@@ -81,6 +82,7 @@
   <main id="main" data-loading-content th:attr="data-private-roster=${staffRoster != null or isAdmin and template == 'admin' ? 'true' : null}">
     <div class="pageheading" th:unless="${template == 'overview' or template == 'home'}">
       <div class="pageheading-copy">
+        <div th:if="${template == 'campus-events' or template == 'campus-event' or template == 'campus-organiser'}" data-heading-mark></div>
         <h1 th:text="${title}"></h1>
         <p th:if="${subtitle}" th:text="${subtitle}"></p>
       </div>

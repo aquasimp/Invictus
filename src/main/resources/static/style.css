@@ -1198,8 +1198,8 @@ input.pass-input { text-transform: uppercase; }
 @media (prefers-reduced-motion: no-preference) {
   :is(.workspace > main, .auth-content) { animation: reveal .24s ease-out; }
   :is([data-team-details], [data-condition-field], [data-other-wrap]):not([hidden]) { animation: reveal .2s ease-out; }
-  .nav:hover .icon { transform: translateX(2px); }
-  .nav .icon { transition: transform .18s ease; }
+  .nav:hover :is(.icon, .lucide) { transform: translateX(2px); }
+  .nav :is(.icon, .lucide) { transition: transform .18s ease; }
 }
 @media (max-width: 620px) {
   .section-head, .spread, .panel-head { flex-wrap: wrap; gap: 8px; }

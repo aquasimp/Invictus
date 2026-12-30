@@ -9,7 +9,8 @@ import {
   Users,
 } from 'lucide-react';
 import { EmptyState, MetricsGrid, StatusBadge } from '@/components/primitives';
-import { Campus } from './campus';
+import { GlassReveal } from '@/components/ui/glass-reveal';
+import { CorbelDashboard, ExportActivity, KeyFigures } from '@/components/ui/corbel-dashboard';
 import { cn, formatIstToday } from './data';
 import { Shortcuts } from './navigation';
 import type { HomeBanner, HomeData, NavItem } from './types';
@@ -51,13 +52,13 @@ export function Countdown({ deadline }: { deadline: number }) {
 
 function Banner({ banner }: { banner: HomeBanner }) {
   return (
-    <section className="dusk-banner">
+    <section className="event-spotlight">
       {banner.cover ? (
         <img className="custom-art" src={banner.cover} alt="" />
       ) : (
-        <Campus />
+        <div className="spotlight-mark"><GlassReveal /></div>
       )}
-      <div className="dusk-copy">
+      <div className="spotlight-copy">
         <span className="dusk-label" data-open={String(banner.open)}>
           {banner.status}
         </span>
@@ -85,19 +86,19 @@ function Banner({ banner }: { banner: HomeBanner }) {
             )}
           </div>
         )}
-        <div className="dusk-actions">
-          {banner.links.map((link, i) => (
-            <a
-              className="btn"
-              key={`${link.href}-${link.label}`}
-              href={link.href}
-              download={link.download || undefined}
-            >
-              {link.label}
-              {i === 0 && <ArrowRight size={17} aria-hidden />}
-            </a>
-          ))}
-        </div>
+      </div>
+      <div className="spotlight-actions">
+        {banner.links.map((link, i) => (
+          <a
+            className={cn('btn', 'btn-sm', i > 0 && 'secondary')}
+            key={`${link.href}-${link.label}`}
+            href={link.href}
+            download={link.download || undefined}
+          >
+            {link.label}
+            {i === 0 && <ArrowRight size={17} aria-hidden />}
+          </a>
+        ))}
       </div>
     </section>
   );
@@ -113,9 +114,25 @@ export function DashboardView({ data, links }: { data: HomeData; links: NavItem[
           <CalendarDays size={16} aria-hidden />
           {date}
         </span>
+        {!!data.activity?.length && <ExportActivity days={data.activity} />}
       </div>
-      {data.banner && <Banner banner={data.banner} />}
-      {data.metrics && data.metrics.length > 0 && <MetricsGrid items={data.metrics} />}
+      {data.banner && !data.metrics && <Banner banner={data.banner} />}
+      {data.banner && data.metrics && <div className="competition-bar">
+        <div className="spotlight-mark"><GlassReveal /></div>
+        <strong>{data.banner.title}</strong>
+        <small>{data.banner.status}</small>
+        {data.banner.links.map(link => <a key={link.href} className="btn secondary btn-sm" href={link.href}
+          download={link.download || undefined}>{link.label}</a>)}
+      </div>}
+      {data.competition && data.banner?.kind !== 'judged' && <h2 className="competition-name">{data.competition}</h2>}
+      {data.metrics && !!data.metrics.length && (data.activity
+        ? <KeyFigures metrics={data.metrics} days={data.activity} />
+        : <MetricsGrid items={data.metrics} />)}
+      {data.metrics && !!data.activity?.length && <CorbelDashboard days={data.activity} metrics={data.metrics} />}
+      {data.metrics && data.banner && <div className="competition-details">
+        {data.banner.cover && <img alt="" src={data.banner.cover} />}
+        {[data.banner.description, data.banner.date, data.banner.team, data.banner.venue].filter(Boolean).join(' · ')}
+      </div>}
       {(data.summary || data.tracks.length > 0) && (
         <section className="panel event-summary">
           <h2>About the hackathon</h2>
@@ -216,19 +233,6 @@ export function DashboardView({ data, links }: { data: HomeData; links: NavItem[
         </section>
         <Shortcuts links={links} />
       </div>
-    </>
-  );
-}
-
-export function AuthCover() {
-  return (
-    <>
-      <Campus />
-      <figcaption>
-        Invictus
-        <br />
-        <span>Event Manager</span>
-      </figcaption>
     </>
   );
 }

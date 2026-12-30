@@ -1,28 +1,28 @@
 /* Shared palette and component styles for Invictus workspace, server forms and React screens. */
 :root {
-  --bg: #f6f7fb;
+  --bg: #f4f6f5;
   --surface: #fff;
-  --surface-muted: #f2f3f9;
-  --ink: #181931;
-  --muted: #565c75;
-  --subtle: #666c85;
-  --line: #e4e6f0;
-  --edge: #c4c8dd;
+  --surface-muted: #eff2f1;
+  --ink: #121714;
+  --muted: #4b5551;
+  --subtle: #616b67;
+  --line: #dfe5e2;
+  --edge: #bcc8c2;
   --rim: #ffffffd6;
   --header-bg: #ffffffeb;
-  --action: #6046dc;
+  --action: #007b58;
   --action-sheen: #ffffff28;
-  --action-hover: #4b32c0;
+  --action-hover: #005b42;
   --on-action: #fff;
-  --tint: #eeebff;
-  --accent-ink: #5034c7;
-  --focus: #6b51e8;
-  --focus-ring: #775eee38;
-  --feature-bg: #f3f1ff;
-  --feature-glow: #e4e3ff;
-  --feature-shade: #e8e5ff;
-  --feature-inset: #6f62e30c;
-  --feature-edge: #8775e534;
+  --tint: #dff8ee;
+  --accent-ink: #006e4e;
+  --focus: #008c62;
+  --focus-ring: #009c7338;
+  --feature-bg: #f2f9f6;
+  --feature-glow: #d8f7eb;
+  --feature-shade: #e2f1eb;
+  --feature-inset: #0089670c;
+  --feature-edge: #3c917b34;
   --feature-glass: #ffffffd8;
   --shadow-xs: 0 1px 2px #2421460a;
   --shadow-sm: 0 2px 6px #2d2c520a, 0 1px 2px #2d2c5206;
@@ -47,30 +47,30 @@
   --sage-bg: #e6f2ec;
 }
 :root[data-theme=dark] {
-  --bg: #11111c;
-  --surface: #1b1c2c;
-  --surface-muted: #242538;
-  --ink: #f7f6ff;
-  --muted: #bcbed5;
-  --subtle: #9ea2bd;
-  --line: #2f3047;
-  --edge: #4e506a;
+  --bg: #060708;
+  --surface: #101113;
+  --surface-muted: #1a1c1e;
+  --ink: #f5f7f6;
+  --muted: #b9bfbd;
+  --subtle: #979f9c;
+  --line: #242629;
+  --edge: #3b4042;
   --rim: #ffffff14;
-  --header-bg: #1b1c2ceb;
-  --action: #b4a3ff;
+  --header-bg: #101113eb;
+  --action: #21dfaa;
   --action-sheen: #ffffff30;
-  --on-action: #1f144b;
-  --action-hover: #cdc1ff;
-  --tint: #312958;
-  --accent-ink: #c9bdff;
-  --focus: #b3a1ff;
-  --focus-ring: #aa94ff40;
-  --feature-bg: #24213c;
-  --feature-glow: #3b3268;
-  --feature-shade: #252244;
-  --feature-inset: #958be912;
-  --feature-edge: #9382f64d;
-  --feature-glass: #1d1c34cc;
+  --on-action: #03271e;
+  --action-hover: #53eac0;
+  --tint: #0b3329;
+  --accent-ink: #55e6ba;
+  --focus: #21dfaa;
+  --focus-ring: #21dfaa40;
+  --feature-bg: #101a19;
+  --feature-glow: #123c32;
+  --feature-shade: #0f1f1b;
+  --feature-inset: #65f0c212;
+  --feature-edge: #539f894d;
+  --feature-glass: #131a19ed;
   --shadow-xs: 0 1px 2px #00000038;
   --shadow-sm: 0 2px 6px #0000003a, inset 0 1px #ffffff08;
   --shadow-md: 0 16px 38px -14px #00000080;
@@ -328,6 +328,39 @@ aside#sidebar {
 .campus-art, .custom-art { position: absolute; right: 0; bottom: 0; width: 100%; height: 100%; z-index: -2; }
 .dusk-banner .campus-art { width: auto; max-width: 100%; mask-image: linear-gradient(90deg, transparent, black 46%); }
 .dusk-banner .custom-art { width: 46%; object-fit: contain; padding: 18px; }
+.pageheading-copy:has(> [data-heading-mark]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+[data-heading-mark] {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: clamp(58px, 6vw, 78px);
+  aspect-ratio: 1;
+}
+:is(.dusk-banner, .auth-art, .iv-hack-media) > .glass-reveal {
+  position: absolute;
+  --feature-edge: #ffffff48;
+  --feature-inset: #ffffff35;
+  --ambient: #b59eff66;
+  right: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(21%, 158px);
+}
+.iv-hack-media > .glass-reveal { width: 114px; left: 5%; right: auto; }
+.auth-art > .glass-reveal { width: min(30%, 160px); top: 45%; }
+@media (max-width: 830px) {
+  .auth-art > .glass-reveal { width: min(25%, 96px); top: 50%; right: 3%; }
+  .auth-art:has(.glass-reveal) figcaption { max-width: 72%; font-size: clamp(22px, 7vw, 29px); }
+}
+@media (min-width: 761px) and (max-width: 1020px), (min-width: 601px) and (max-width: 700px) {
+  .dusk-banner:has(.glass-reveal) .dusk-copy { padding-right: 27%; }
+}
+@media (max-width: 600px) {
+  .dusk-banner > .glass-reveal { width: 104px; top: auto; bottom: 15px; left: 5%; transform: none; }
+}
 .dusk-banner::after {
   content: "";
   position: absolute;

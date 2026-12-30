@@ -130,6 +130,10 @@ public class OverviewController {
     Map<String, Object> homePayload = new LinkedHashMap<>();
     homePayload.put("banner", banner);
     homePayload.put("metrics", metrics);
+    if (metrics != null) {
+      homePayload.put("activity", events.recentActivity(clock.instant()));
+      homePayload.put("competition", event.title());
+    }
     homePayload.put("summary", highlight && homepage.showFeature() && !config.description().isEmpty()
         ? config.description() : null);
     homePayload.put("tracks", highlight && homepage.showFeature() ? config.tracks() : List.of());

@@ -133,6 +133,33 @@ public class EventStore {
 
   public record Counts(int participants, int teams, int checked, int projects) {}
 
+  public record ActivityDay(String date, int registrations, int checkins, int submissions) {}
+
+  /** Daily totals only. Each team contributes its first submission, regardless of revisions. */
+  public List<ActivityDay> recentActivity(Instant now) {
+    var zone = college.invictus.domain.CampusEvent.EVENT_ZONE;
+    var start = now.atZone(zone).toLocalDate().minusDays(13);
+    var since = start.atStartOfDay(zone).toInstant().toEpochMilli();
+    int[][] totals = new int[14][3];
+    db.query("""
+        select floor((stamp - ?) / 86400000.0) as day_index, kind, count(*) as total
+        from (
+          select hackathon_registered_at as stamp, 0 as kind from account
+            where role='PARTICIPANT' and hackathon_member
+          union all select checked_at, 1 from account
+          union all select min(received_at), 2 from project group by team_id
+        ) activity where stamp between ? and ?
+        group by day_index, kind
+        """, rs -> {
+          totals[rs.getInt("day_index")][rs.getInt("kind")] = rs.getInt("total");
+        }, since, since, now.toEpochMilli());
+    var days = new ArrayList<ActivityDay>();
+    for (int i = 0; i < totals.length; i++) {
+      days.add(new ActivityDay(start.plusDays(i).toString(), totals[i][0], totals[i][1], totals[i][2]));
+    }
+    return days;
+  }
+
   private static final TypeReference<List<Field>> FIELD_LIST = new TypeReference<>() {};
   private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {};
   private static final TypeReference<List<RubricCriterion>> RUBRIC_LIST = new TypeReference<>() {};

@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Copy, Eye, EyeOff, Search, X } from 'lucide-react';
 import { MenuTriggerIcon, Navigation, PageFinder, setupDrawer } from './navigation';
-import { AuthCover, Countdown, DashboardView } from './dashboard';
+import { Countdown, DashboardView } from './dashboard';
 import { HackathonOverview } from './screens/hackathon';
 import { LeaderboardView } from './screens/leaderboard';
 import { enhanceAdminAccounts, enhanceDeleteZones } from './screens/admin';
 import { Campus } from './campus';
+import { GlassReveal } from '@/components/ui/glass-reveal';
 import { copyText, readPayload } from './data';
 import type { HackathonData, HomeData, LeaderboardData, ShellData } from './types';
 import './workspace.css';
+import './invictus.css';
+import './corbel.css';
+import { PalettePicker, DashboardTabs } from '@/components/ui/corbel-dashboard';
 
 function PasswordToggle({ field }: { field: HTMLInputElement }) {
   const [visible, setVisible] = useState(false);
@@ -226,6 +230,19 @@ export function startWorkspace() {
   const nav = document.querySelector<HTMLElement>('.navscroll');
   const finder = document.querySelector<HTMLElement>('[data-finder]');
   const links = shell?.nav ?? [];
+  const theme = document.querySelector('.theme-switch');
+  if (theme) {
+    const host = document.createElement('div');
+    host.className = 'palette-host';
+    theme.before(host);
+    createRoot(host).render(<PalettePicker />);
+  }
+  if (page === 'home' && finder) {
+    const top = document.createElement('div');
+    top.className = 'corbel-top';
+    finder.before(top);
+    createRoot(top).render(<DashboardTabs links={links} />);
+  }
 
   if (nav && links.length) {
     createRoot(nav).render(<Navigation links={links} />);
@@ -253,7 +270,11 @@ export function startWorkspace() {
   }
 
   const cover = document.querySelector<HTMLElement>('.auth-art');
-  if (cover) createRoot(cover).render(<AuthCover />);
+  if (cover) {
+    void import('@/components/ui/auth-cover').then(({ AuthCover }) => {
+      createRoot(cover).render(<AuthCover />);
+    });
+  }
 
   const password = document.querySelector<HTMLInputElement>('#auth-password');
   const toggle = document.querySelector<HTMLElement>('[data-password-toggle]');
@@ -266,6 +287,9 @@ export function startWorkspace() {
 
   const art = document.querySelector<HTMLElement>('[data-campus-art]');
   if (art && !hackHost) createRoot(art).render(<Campus />);
+
+  const headingMark = document.querySelector<HTMLElement>('[data-heading-mark]');
+  if (headingMark) createRoot(headingMark).render(<GlassReveal />);
 
   const meter = document.querySelector<HTMLElement>('.scorecard .score-meter');
   if (meter) {
