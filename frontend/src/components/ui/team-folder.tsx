@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { UserRound } from 'lucide-react';
 
@@ -18,11 +18,12 @@ export function TeamFolder({ host, members, open }: {
   const expanded = open || active;
   const count = Math.min(4, members);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = host.closest<HTMLElement>('.team-folder-link') ?? host;
     const enter = () => setActive(true);
-    const leave = () => {
-      setActive(false);
+    if (target.matches(':focus-within, :hover')) enter();
+    const leave = (event: Event) => {
+      setActive(event.type === 'blur' ? target.matches(':hover') : target.matches(':focus-within'));
       x.set(0);
       y.set(0);
     };

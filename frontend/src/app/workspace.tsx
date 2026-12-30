@@ -1,7 +1,8 @@
+import { MetricsGrid } from '@/components/primitives';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Copy, Eye, EyeOff, Search, X } from 'lucide-react';
-import { MenuTriggerIcon, Navigation, PageFinder, setupDrawer } from './navigation';
+import { MenuTriggerIcon, Navigation, PageFinder, PhoneDock, setupDrawer } from './navigation';
 import { Countdown, DashboardView } from './dashboard';
 import { HackathonOverview } from './screens/hackathon';
 import { LeaderboardView } from './screens/leaderboard';
@@ -237,11 +238,15 @@ export function startWorkspace() {
     theme.before(host);
     createRoot(host).render(<PalettePicker />);
   }
-  if (page === 'home' && finder) {
+  if (finder && links.length) {
+    document.body.classList.add('workspace-shell');
     const top = document.createElement('div');
     top.className = 'corbel-top';
     finder.before(top);
     createRoot(top).render(<DashboardTabs links={links} />);
+    const dock = document.createElement('div');
+    document.body.append(dock);
+    createRoot(dock).render(<PhoneDock links={links} />);
   }
 
   if (nav && links.length) {
@@ -257,6 +262,10 @@ export function startWorkspace() {
     createRoot(homeHost).render(<DashboardView data={homeData} links={links} />);
   }
 
+  const stats = document.querySelector<HTMLElement>('[data-event-metrics]');
+  const totals = readPayload<HackathonData['metrics']>('#metrics-payload');
+  if (stats && totals?.length) createRoot(stats).render(<MetricsGrid items={totals} />);
+
   const hackHost = document.querySelector<HTMLElement>('[data-hackathon-screen]');
   const hackData = readPayload<HackathonData>('#hackathon-payload');
   if (hackHost && hackData) {
@@ -269,12 +278,13 @@ export function startWorkspace() {
     createRoot(lbHost).render(<LeaderboardView initial={lbData} />);
   }
 
+  const ready = () => requestAnimationFrame(() => document.dispatchEvent(new Event('invictus:ready')));
   const cover = document.querySelector<HTMLElement>('.auth-art');
   if (cover) {
     void import('@/components/ui/auth-cover').then(({ AuthCover }) => {
       createRoot(cover).render(<AuthCover />);
-    });
-  }
+    }).then(ready, ready);
+  } else ready();
 
   const password = document.querySelector<HTMLInputElement>('#auth-password');
   const toggle = document.querySelector<HTMLElement>('[data-password-toggle]');

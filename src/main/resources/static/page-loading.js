@@ -3,7 +3,27 @@
   const skeleton = document.querySelector("[data-page-skeleton]");
   const status = document.querySelector("[data-loading-status]");
   const drawer = document.querySelector("#menutoggle");
+  if (!content || !skeleton || !status) return;
   let cancelLoading;
+
+  // Keep the real header and navigation available during the first React render.
+  if (!document.documentElement.dataset.reactShell && !content.contains(document.activeElement)) {
+    skeleton.dataset.layout = layoutFor(location.pathname);
+    skeleton.hidden = false;
+    content.setAttribute("aria-busy", "true");
+    status.textContent = "Loading page.";
+    const fallback = setTimeout(finish, 6500);
+    function finish() {
+      clearTimeout(fallback);
+      document.removeEventListener("invictus:ready", finish);
+      cancelLoading = undefined;
+      skeleton.hidden = true;
+      content.removeAttribute("aria-busy");
+      status.textContent = "";
+    }
+    cancelLoading = finish;
+    document.addEventListener("invictus:ready", finish);
+  }
 
   function layoutFor(pathname) {
     if (["/", "/hackathon", "/logout"].includes(pathname)) return "feature";
@@ -40,7 +60,7 @@
       content.inert = true;
       skeleton.hidden = false;
       status.textContent = "Loading page…";
-    }, 150);
+    }, 55);
 
     // Leave the current page usable if the browser never reports an interrupted navigation.
     const resetTimer = setTimeout(stop, 12000);
@@ -73,9 +93,9 @@
 
   if (window.navigation) {
     navigation.addEventListener("navigate", event => {
-      if (event.destination.sameDocument || event.downloadRequest !== null) return;
+      if (event.destination.sameDocument || event.downloadRequest != null) return;
       queueMicrotask(() => {
-        if (!event.defaultPrevented) queueLoading(new URL(event.destination.url), event.signal, event.formData !== null);
+        if (!event.defaultPrevented) queueLoading(new URL(event.destination.url), event.signal, event.formData != null);
       });
     });
     return;

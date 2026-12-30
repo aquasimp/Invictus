@@ -11,9 +11,9 @@
 .skeleton-container {
   max-width: calc(var(--workspace-content) + 2 * var(--workspace-gutter));
   margin-inline: auto;
-  padding-inline: var(--workspace-gutter);
+  padding: 22px var(--workspace-gutter);
 }
-.workspace > main[data-loading-content][inert], .auth-content[data-loading-content][inert] {
+.workspace > main[data-loading-content][aria-busy=true], .auth-content[data-loading-content][aria-busy=true] {
   visibility: hidden;
 }
 .auth-panel > .auth-content { grid-area: 1 / 1; }
@@ -79,10 +79,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .page-skeleton:not([hidden]) { animation: skeleton-enter .16s ease-out; }
+  @keyframes skeleton-enter { from { opacity: .35; } }
   .skeleton-bar {
-    background-image: linear-gradient(100deg, transparent 30%, var(--rim) 50%, transparent 70%);
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ink) 10%, transparent) 50%, transparent 70%);
     background-size: 240% 100%;
-    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+    animation: skeleton-shimmer 1.2s ease-in-out infinite;
   }
   @keyframes skeleton-shimmer {
     from { background-position: 100% 0; }

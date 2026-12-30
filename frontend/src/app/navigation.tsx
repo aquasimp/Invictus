@@ -15,10 +15,12 @@ import {
   LayoutDashboard,
   Medal,
   Menu,
+  Moon,
   PanelLeft,
   Search,
   Settings2,
   ShieldCheck,
+  Sun,
   Trophy,
   UsersRound,
   X,
@@ -30,6 +32,9 @@ import { cn } from './data';
 
 const iconByKey: Record<string, LucideIcon> = {
   home: House,
+  overview: House,
+  board: Medal,
+  notice: Bell,
   calendar: CalendarDays,
   settings: Settings2,
   check: CheckCheck,
@@ -53,6 +58,34 @@ const iconByKey: Record<string, LucideIcon> = {
 
 export function navIcon(iconKey: string): LucideIcon {
   return iconByKey[iconKey] ?? LayoutDashboard;
+}
+
+function ThemeButton() {
+  const root = document.documentElement;
+  const [dark, setDark] = useState(root.dataset.theme === 'dark');
+  useEffect(() => {
+    const sync = () => setDark(root.dataset.theme === 'dark');
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
+    return () => observer.disconnect();
+  }, [root]);
+  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  return <button className="dock-theme" type="button" title={label} aria-label={label}
+    onClick={() => document.getElementById(dark ? 'theme-light' : 'theme-dark')?.click()}>
+    {dark ? <Sun size={19} aria-hidden /> : <Moon size={19} aria-hidden />}
+  </button>;
+}
+
+export function PhoneDock({ links }: { links: NavItem[] }) {
+  return <nav className="phone-dock" aria-label="Quick navigation">
+    {links.filter(link => ['/', '/events', '/teams', '/announcements'].includes(link.href)).map(link => {
+      const Icon = navIcon(link.icon);
+      return <a key={link.href} href={link.href} aria-label={link.label} title={link.label}
+        aria-current={link.current ? 'page' : undefined}><Icon size={19} aria-hidden /></a>;
+    })}
+    <ThemeButton />
+  </nav>;
 }
 
 export function Navigation({ links }: { links: NavItem[] }) {
@@ -82,6 +115,7 @@ export function Navigation({ links }: { links: NavItem[] }) {
           </div>
         );
       })}
+      <div className="rail-theme"><ThemeButton /></div>
     </>
   );
 }

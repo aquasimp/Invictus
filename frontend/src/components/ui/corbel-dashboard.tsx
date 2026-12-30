@@ -312,30 +312,6 @@ function ProgressGauge({ metrics }: { metrics: MetricItem[] }) {
   </section>;
 }
 
-export function KeyFigures({ metrics, days }: { metrics: MetricItem[]; days: ActivityDay[] }) {
-  const actions = [['Browse teams','/teams'],['View teams','/teams'],['Event schedule','/schedule'],['View projects','/projects']];
-  return <div className="cb-figures">{metrics.map(({label,value}, i) => {
-    const data = days.slice(-7).map(d => i === 0 ? d.registrations : i === 2 ? d.checkins : d.submissions);
-    const max = Math.max(1,...data);
-    const ratio = i === 1 ? metrics[3].value / Math.max(1,value) : value / Math.max(1,metrics[0].value);
-    return <motion.article className={'metric cb-tile cb-' + ['sky','mint','lemon','coral'][i]} key={label}
-      whileHover={{y:-3}} transition={{duration:.3}}>
-      <small>{label}</small>
-      <div className="figure-row">
-        <strong><Count value={value} format={v => Math.round(v).toLocaleString('en-IN')} /></strong>
-        {i === 1 || i === 2 ? <svg viewBox="0 0 44 44" aria-hidden>
-          <circle cx="22" cy="22" r="18" strokeOpacity=".18" />
-          <circle cx="22" cy="22" r="18" strokeDasharray={ratio*113.1 + ' 114'} transform="rotate(-90 22 22)" />
-        </svg> : <div className="mini-bars" aria-hidden>{data.map((n,j) =>
-          <i key={j} style={{height: Math.max(9,n/max*100)+'%',opacity: n ? 1 : .25}} />)}</div>}
-      </div>
-      <div className="figure-note">{i === 1 ? metrics[3].value + ' submitted' : i === 2 ? Math.round(ratio*100) + '% attendance' :
-        data.reduce((a,b)=>a+b,0) + ' in the last 7 days'}</div>
-      <a href={actions[i][1]}>{actions[i][0]} ↗</a>
-    </motion.article>;
-  })}</div>;
-}
-
 function ActivityBreakdown({ days }: { days: ActivityDay[] }) {
   const totals = series.map(s => days.reduce((sum, day) => sum + day[s.id], 0));
   const count = totals.reduce((a,b) => a+b, 0);

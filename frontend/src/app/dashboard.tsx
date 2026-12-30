@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { EmptyState, MetricsGrid, StatusBadge } from '@/components/primitives';
 import { GlassReveal } from '@/components/ui/glass-reveal';
-import { CorbelDashboard, ExportActivity, KeyFigures } from '@/components/ui/corbel-dashboard';
+import { CorbelDashboard, ExportActivity } from '@/components/ui/corbel-dashboard';
 import { cn, formatIstToday } from './data';
 import { Shortcuts } from './navigation';
 import type { HomeBanner, HomeData, NavItem } from './types';
@@ -125,9 +125,7 @@ export function DashboardView({ data, links }: { data: HomeData; links: NavItem[
           download={link.download || undefined}>{link.label}</a>)}
       </div>}
       {data.competition && data.banner?.kind !== 'judged' && <h2 className="competition-name">{data.competition}</h2>}
-      {data.metrics && !!data.metrics.length && (data.activity
-        ? <KeyFigures metrics={data.metrics} days={data.activity} />
-        : <MetricsGrid items={data.metrics} />)}
+      {data.metrics && !!data.metrics.length && <MetricsGrid items={data.metrics} days={data.activity} />}
       {data.metrics && !!data.activity?.length && <CorbelDashboard days={data.activity} metrics={data.metrics} />}
       {data.metrics && data.banner && <div className="competition-details">
         {data.banner.cover && <img alt="" src={data.banner.cover} />}

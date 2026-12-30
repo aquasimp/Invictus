@@ -384,11 +384,31 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', e => { if (/Content Security Policy/.test(e.text())) errors.push(e.text()); });
   page.setDefaultTimeout(7000);
-  await page.goto('/');
+  // Hold the JS bundle to verify that loading is visible even on a cold visit.
+  for (const [width, path, layout] of [[360, '/events', 'cards'], [1280, '/', 'feature']]) {
+    await page.setViewportSize({ width, height: 840 });
+    let release;
+    const shell = new Promise(resolve => { release = resolve; });
+    await page.route('**/invictus-ui/controls.js', async route => {
+      await shell;
+      await route.continue();
+    }, { times: 1 });
+    await page.goto(path, { waitUntil: 'commit' });
+    try {
+      await page.locator('[data-page-skeleton][data-layout=' + layout + '] .skeleton-bar:visible').first().waitFor();
+      assert.equal(await page.locator('[data-loading-content]').getAttribute('aria-busy'), 'true');
+    } finally { release(); }
+    await page.locator('[data-page-skeleton]').waitFor({ state: 'hidden' });
+    await page.locator('.find-trigger').waitFor();
+  }
   await page.getByRole('heading', { name: 'Overview' }).waitFor();
   assert.deepEqual(await page.locator('.metric small').allTextContents(),
     ['Participants', 'Teams formed', 'Checked in', 'Projects submitted']);
   assert.equal(await page.locator('.navscroll a[href="/admin"]').count(), 0);
+  const kpiTargets = { participants: '/teams', teams: '/teams', checked: '/schedule', projects: '/projects' };
+  for (const [key, href] of Object.entries(kpiTargets)) {
+    assert.equal(await page.locator('[data-metric=' + key + '] a').getAttribute('href'), href);
+  }
   await page.locator('.cb-heat').waitFor();
   assert.equal(await page.locator('.cb-heat button').count(), 42);
   const palettes = page.getByRole('button', {name:'Colour palette'});
@@ -401,6 +421,8 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
   assert.equal(await palettes.getAttribute('aria-expanded'), 'false');
+  await page.locator('#sidebar .dock-theme').click();
+  await page.locator('html[data-theme=dark]').waitFor();
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await page.locator('html[data-rail=compact]').waitFor();
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
@@ -423,6 +445,9 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   assert.equal(await page.locator('#countdown .countdown-cell').count(), 4);
   await page.setViewportSize({ width: 360, height: 780 });
   await page.locator('.iv-hack-media .glass-reveal').waitFor();
+  await page.locator('.phone-dock .dock-theme').click();
+  const chosen = await page.locator('html').getAttribute('data-theme');
+  assert.equal(await page.locator('.theme-switch input:checked').getAttribute('value'), chosen);
   await page.locator('.menu').click();
   await page.locator('.navscroll a[href="/events"]').waitFor();
   await page.keyboard.press('Escape');
@@ -433,19 +458,26 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
     assert.equal(response.status(), 200, path);
     await page.locator(path === '/login' ? '.password-toggle' : '.find-trigger').waitFor();
     if (['/', '/events', '/login'].includes(path)) await page.locator('.glass-reveal').first().waitFor();
+    if (path !== '/login') await page.locator('.phone-dock').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), chosen);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
   }
   await page.locator('.agent-stage canvas').waitFor();
-  const states = page.locator('.auth-art figcaption button');
+  assert.equal(await page.locator('.auth-art figcaption button:visible').count(), 4);
+  await page.locator('.pose-more').click();
+  const states = page.locator('.auth-art figcaption button[aria-pressed]');
   assert.equal(await states.count(), 12);
   for (const option of await states.all()) {
     await option.click();
     assert.equal(await option.getAttribute('aria-pressed'), 'true');
   }
+  await page.setViewportSize({ width: 360, height: 400 });
   await page.locator('[name=email]').focus();
-  await page.locator('[data-pose=reading]').waitFor();
+  await page.locator('[data-pose=reading]').waitFor({ state: 'attached' });
   await page.locator('#auth-password').focus();
-  await page.locator('[data-pose=asleep]').waitFor();
+  await page.locator('[data-pose=asleep]').waitFor({ state: 'attached' });
+  assert.ok(await page.locator('.agent-stage canvas').evaluate(el => el.getBoundingClientRect().bottom > 0));
+  await page.locator('.show-poses').waitFor();
   await page.getByRole('button', { name: 'Show password' }).click();
   assert.equal(await page.locator('#auth-password').getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Hide password' }).click();

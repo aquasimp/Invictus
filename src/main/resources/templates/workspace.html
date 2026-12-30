@@ -12,8 +12,8 @@
   <link th:if="${template == 'overview'}" rel="stylesheet" href="/overview.css">
   <link rel="stylesheet" href="/event-studio.css">
   <link th:if="${template == 'home' or template == 'overview' or template == 'campus-events' or template == 'campus-event' or template == 'campus-organiser'}" rel="stylesheet" href="/glass-reveal.css">
-  <th:block th:replace="~{fragments :: reactAssets}"></th:block>
   <th:block th:replace="~{page-loading :: assets}"></th:block>
+  <th:block th:replace="~{fragments :: reactAssets}"></th:block>
 </head>
 <body th:data-page="${template}">
 <input type="hidden" id="shell-payload" th:value="${shellPayload}">
