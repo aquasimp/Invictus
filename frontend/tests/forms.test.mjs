@@ -394,12 +394,19 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
       await route.continue();
     }, { times: 1 });
     await page.goto(path, { waitUntil: 'commit' });
+    const headerBounds = () => page.locator('.workspace > header').evaluate(el => {
+      const { left, height } = el.getBoundingClientRect();
+      return { left, height };
+    });
+    let initialBounds;
     try {
+      initialBounds = await headerBounds();
       await page.locator('[data-page-skeleton][data-layout=' + layout + '] .skeleton-bar:visible').first().waitFor();
       assert.equal(await page.locator('[data-loading-content]').getAttribute('aria-busy'), 'true');
     } finally { release(); }
     await page.locator('[data-page-skeleton]').waitFor({ state: 'hidden' });
     await page.locator('.find-trigger').waitFor();
+    assert.deepEqual(await headerBounds(), initialBounds, 'Workspace must stay in place when React mounts');
   }
   await page.getByRole('heading', { name: 'Overview' }).waitFor();
   assert.deepEqual(await page.locator('.metric small').allTextContents(),

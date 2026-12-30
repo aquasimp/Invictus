@@ -231,18 +231,10 @@ export function startWorkspace() {
   const nav = document.querySelector<HTMLElement>('.navscroll');
   const finder = document.querySelector<HTMLElement>('[data-finder]');
   const links = shell?.nav ?? [];
-  const theme = document.querySelector('.theme-switch');
-  if (theme) {
-    const host = document.createElement('div');
-    host.className = 'palette-host';
-    theme.before(host);
-    createRoot(host).render(<PalettePicker />);
-  }
-  if (finder && links.length) {
-    document.body.classList.add('workspace-shell');
-    const top = document.createElement('div');
-    top.className = 'corbel-top';
-    finder.before(top);
+  const palette = document.querySelector<HTMLElement>('.palette-host');
+  if (palette) createRoot(palette).render(<PalettePicker />);
+  const top = document.querySelector<HTMLElement>('.corbel-top');
+  if (top && links.length) {
     createRoot(top).render(<DashboardTabs links={links} />);
     const dock = document.createElement('div');
     document.body.append(dock);
@@ -278,13 +270,12 @@ export function startWorkspace() {
     createRoot(lbHost).render(<LeaderboardView initial={lbData} />);
   }
 
-  const ready = () => requestAnimationFrame(() => document.dispatchEvent(new Event('invictus:ready')));
   const cover = document.querySelector<HTMLElement>('.auth-art');
   if (cover) {
     void import('@/components/ui/auth-cover').then(({ AuthCover }) => {
       createRoot(cover).render(<AuthCover />);
-    }).then(ready, ready);
-  } else ready();
+    });
+  }
 
   const password = document.querySelector<HTMLInputElement>('#auth-password');
   const toggle = document.querySelector<HTMLElement>('[data-password-toggle]');

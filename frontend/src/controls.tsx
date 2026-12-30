@@ -1,10 +1,13 @@
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import './controls.css';
 import { readPayload } from './app/data';
 import type { CampusEventItem } from './app/types';
 import { startWorkspace } from './app/workspace';
 
-startWorkspace();
+// Commit the navigation and primary view together before revealing the page.
+flushSync(startWorkspace);
+document.dispatchEvent(new Event('invictus:ready'));
 
 function mountPoint(parent: HTMLElement, after?: HTMLElement) {
   const host = document.createElement('div');

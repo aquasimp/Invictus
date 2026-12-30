@@ -494,11 +494,6 @@ main {
 button:hover, .btn:hover { background: var(--action-hover); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :where(.btn, .hero-action, .hero-ghost, button:not(.password-toggle,.drawer-close)):hover:not(:disabled) {
-    translate: 0 -1px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   :where(.btn, .hero-action, .hero-ghost, button:not(.password-toggle,.drawer-close)):active:not(:disabled) {
     translate: 0 1px;
@@ -548,12 +543,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
 }
-.card-hover { transition: border-color .2s, box-shadow .2s, transform .2s; }
+.card-hover { transition: border-color .2s, box-shadow .2s; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
 .card-hover:hover {
   border-color: var(--edge);
   box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
 }
 }
 .card-highlight {
@@ -1129,6 +1123,7 @@ details[open] > .form, .flash { animation: reveal .18s ease-out; }
 .checkbox-tile input { width: auto; min-height: auto; margin: 0; }
 
 [hidden] { display: none !important; }
+:root[data-mounting] .theme-switch[hidden] { display: block !important; visibility: hidden; }
 html { scroll-padding-block: 88px 24px; }
 .navscroll { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .nav.selected { box-shadow: inset 3px 0 var(--action); }
@@ -1196,7 +1191,6 @@ input.pass-input { text-transform: uppercase; }
 }
 @keyframes submitting { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.workspace > main, .auth-content) { animation: reveal .24s ease-out; }
   :is([data-team-details], [data-condition-field], [data-other-wrap]):not([hidden]) { animation: reveal .2s ease-out; }
   .nav:hover :is(.icon, .lucide) { transform: translateX(2px); }
   .nav :is(.icon, .lucide) { transition: transform .18s ease; }

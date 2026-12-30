@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="|${title} · Invictus Event Manager|">Invictus Event Manager</title>
+  <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/appearance.js"></script>
   <script defer src="/dynamic-forms.js"></script>
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
@@ -18,6 +19,7 @@
 <header class="auth-header">
   <a th:replace="~{fragments :: brand}"></a>
   <div class="auth-header-actions">
+    <div class="palette-host"></div>
     <fieldset th:replace="~{fragments :: appearance}"></fieldset>
     <a class="auth-back" th:href="${next ?: '/'}" th:aria-label="${next == null ? 'Home' : 'Campus events'}">
       <span th:text="${next == null ? 'Home' : 'Campus events'}"></span><svg th:replace="~{fragments :: icon('up')}"></svg>

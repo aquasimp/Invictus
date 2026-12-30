@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${template == 'home' ? title : title + ' · Invictus Event Manager'}">Invictus Event Manager</title>
+  <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/appearance.js"></script>
   <script defer src="/dynamic-forms.js"></script>
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
@@ -15,7 +16,7 @@
   <th:block th:replace="~{page-loading :: assets}"></th:block>
   <th:block th:replace="~{fragments :: reactAssets}"></th:block>
 </head>
-<body th:data-page="${template}">
+<body class="workspace-shell" th:data-page="${template}">
 <input type="hidden" id="shell-payload" th:value="${shellPayload}">
 <a class="skip" href="#main">Skip to content</a>
 <input type="checkbox" id="menutoggle" class="menutoggle" aria-label="Toggle navigation" aria-controls="sidebar">
@@ -70,8 +71,10 @@
 <div class="workspace">
   <header>
     <label class="menu" for="menutoggle" aria-label="Open navigation"><svg th:replace="~{fragments :: icon('menu')}"></svg></label>
+    <div class="corbel-top"></div>
     <div data-finder></div>
     <a class="notice-link" th:if="${judged.active()}" href="/announcements" aria-label="Announcements"><svg th:replace="~{fragments :: icon('notice')}"></svg></a>
+    <div class="palette-host"></div>
     <fieldset th:replace="~{fragments :: appearance}"></fieldset>
     <a th:if="${viewer == null}" class="btn btn-sm" th:href="${next == null} ? @{/login} : @{/login(next=${next})}">Sign in <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
     <form th:if="${viewer != null}" method="post" action="/logout">

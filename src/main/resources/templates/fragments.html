@@ -291,7 +291,7 @@
   <span class="glass-reveal__lens"></span>
   <span class="glass-reveal__mark"></span>
 </div>
-<a th:fragment="nav(path, symbol, label)" class="nav" th:classappend="${section == label ? 'selected' : ''}" th:attr="aria-current=${section == label ? 'page' : null}" th:href="${path}">
+<a th:fragment="nav(path, symbol, label)" th:aria-label="${label}" class="nav" th:classappend="${section == label ? 'selected' : ''}" th:attr="aria-current=${section == label ? 'page' : null}" th:href="${path}">
   <svg th:replace="~{fragments :: icon(${symbol})}"></svg><span th:text="${label}"></span>
 </a>
 <input th:fragment="token" type="hidden" name="_csrf" th:value="${csrf}">

@@ -349,8 +349,8 @@ body.workspace-shell,body.auth {
  .figure-label {min-height:34px}
 }
 @media(prefers-reduced-motion:no-preference) {
- .cb-figures .cb-tile {transition:transform .24s ease,box-shadow .24s ease}
- .cb-figures .cb-tile:is(:hover,:focus-within) {transform:translateY(-3px);box-shadow:var(--cb-shadow-lift)}
+ .cb-figures .cb-tile {transition:box-shadow .18s ease}
+ .cb-figures .cb-tile:is(:hover,:focus-within) {box-shadow:var(--cb-shadow-lift)}
 }
 @media(max-width:760px) {
  .workspace-shell .workspace {--workspace-gutter:12px}
@@ -375,4 +375,17 @@ body.workspace-shell,body.auth {
  .workspace-shell .theme-options label {min-width:28px}
  .workspace-shell .workspace>header .btn-sm {padding-inline:7px}
  .workspace-shell .cb-figures .metric.cb-tile {padding:11px}
+}
+
+/* Keep header controls in place while their React roots mount. */
+.palette-host {min-width:36px}
+body.workspace-shell [data-finder]:empty {width:36px}
+@media(min-width:761px) {
+ body.workspace-shell [data-finder]:empty {width:74px}
+}
+@media(min-width:1231px) {
+ body.workspace-shell .workspace>header {min-height:70px}
+}
+:root[data-mounting] .workspace:has([data-dashboard],[data-hackathon-screen],[data-leaderboard-screen]) > :is(main,footer) {
+ visibility:hidden;
 }

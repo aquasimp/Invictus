@@ -5,6 +5,14 @@
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let saved;
+  // Prevent a flash of the fallback dashboard before React replaces it.
+  root.dataset.mounting = '';
+  const reveal = () => delete root.dataset.mounting;
+  const fallback = setTimeout(reveal, 6500);
+  document.addEventListener('invictus:ready', () => {
+    clearTimeout(fallback);
+    reveal();
+  }, {once: true});
   root.dataset.palette = "mono";
   try {
     const palette = localStorage.getItem("invictus-palette");

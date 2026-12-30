@@ -91,9 +91,10 @@ const IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 
 export function Count({ value, format, duration = 1.2, delay = 0, className }: { value: number; format: (n: number) => string; duration?: number; delay?: number; className?: string }) {
   const reduce = useReducedMotion();
-  const mv = useMotionValue(0);
+  const mv = useMotionValue(value);
   const text = useTransform(mv, (v) => format(v));
   useEffect(() => {
+    if (mv.get() === value) return;
     if (reduce) { mv.set(value); return; }
     const c = animate(mv, value, { duration, delay, ease: [0.33, 1, 0.68, 1] });
     return () => c.stop();
@@ -167,19 +168,18 @@ const TICK_LINES = Array.from({ length: TICKS }, (_, i) => {
 function Gauge({ score, caption }: { score: number; caption: string }) {
   const id = useId().replace(/:/g, "");
   const reduce = useReducedMotion();
-  const v = useMotionValue(0);
-  const first = useRef(true);
+  const v = useMotionValue(score);
   useEffect(() => {
+    if (v.get() === score) return;
     if (reduce) { v.set(score); return; }
-    const c = animate(v, score, { duration: 1.7, delay: first.current ? 0.45 : 0, ease: IN_OUT });
-    first.current = false;
+    const c = animate(v, score, { duration: .45, ease: IN_OUT });
     return () => c.stop();
   }, [score, reduce, v]);
   const len = useTransform(v, (x) => x / 100);
   const kx = useTransform(v, (x) => 120 + 90 * Math.cos(Math.PI - (x / 100) * Math.PI));
   const ky = useTransform(v, (x) => 125 - 90 * Math.sin(Math.PI - (x / 100) * Math.PI));
   const txt = useTransform(v, (x) => String(Math.round(x)));
-  const [lit, setLit] = useState(-1);
+  const [lit, setLit] = useState(() => score > 0.5 ? Math.round((score / 100) * (TICKS - 1)) : -1);
   useMotionValueEvent(v, "change", (x) => {
     const n = x > 0.5 ? Math.round((x / 100) * (TICKS - 1)) : -1;
     setLit((p) => (p === n ? p : n));
@@ -285,8 +285,8 @@ function ActivityChart({ days }: { days: ActivityDay[] }) {
           aria-pressed={i === pinned}
           onPointerEnter={() => setShown(i)} onFocus={() => setShown(i)} onBlur={() => setShown(pinned)}
           onClick={() => pin(i)} onKeyDown={e => onKey(i, e)}>
-          <motion.i initial={{ height: 0 }} animate={{ height: values[i] * 100 / max + '%' }}
-            transition={{ duration: .65, delay: i * .018, ease: EXPO }} />
+          <motion.i initial={false} animate={{ height: values[i] * 100 / max + '%' }}
+            transition={{ duration: .32, ease: EXPO }} />
           <span>{day.date.slice(-2)}</span>
         </button>)}
       </div>

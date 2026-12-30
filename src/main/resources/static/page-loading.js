@@ -8,12 +8,16 @@
 
   // Keep the real header and navigation available during the first React render.
   if (!document.documentElement.dataset.reactShell && !content.contains(document.activeElement)) {
-    skeleton.dataset.layout = layoutFor(location.pathname);
-    skeleton.hidden = false;
-    content.setAttribute("aria-busy", "true");
-    status.textContent = "Loading page.";
+    const showTimer = setTimeout(() => {
+      if (content.contains(document.activeElement)) return;
+      skeleton.dataset.layout = layoutFor(location.pathname);
+      skeleton.hidden = false;
+      content.setAttribute("aria-busy", "true");
+      status.textContent = "Loading page.";
+    }, 160);
     const fallback = setTimeout(finish, 6500);
     function finish() {
+      clearTimeout(showTimer);
       clearTimeout(fallback);
       document.removeEventListener("invictus:ready", finish);
       cancelLoading = undefined;
@@ -60,7 +64,7 @@
       content.inert = true;
       skeleton.hidden = false;
       status.textContent = "Loading page…";
-    }, 55);
+    }, 180);
 
     // Leave the current page usable if the browser never reports an interrupted navigation.
     const resetTimer = setTimeout(stop, 12000);
