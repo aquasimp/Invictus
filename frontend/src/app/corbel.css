@@ -252,7 +252,12 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
 
 /* The same theme preference drives the desktop rail, mobile dock and header. */
 .phone-dock,.pose-more,.show-poses {display:none}
-.rail-theme {position:sticky;bottom:0;margin-top:6px;padding-top:6px;border-top:1px solid #ffffff35;background:var(--cb-dock)}
+/* Anchor the theme button to the rail, outside the scrolling links. */
+@media(min-width:761px) {
+ body.workspace-shell #sidebar .navscroll {margin-bottom:48px;scroll-padding-block:4px}
+ .rail-theme {position:absolute;inset:auto 7px 7px;display:grid;place-items:center}
+ .rail-theme .dock-theme:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+}
 .phone-dock a,button.dock-theme {
  display:grid;place-items:center;background:transparent;color:inherit;border:none;border-radius:50%;
  width:40px;height:40px;min-height:0;padding:0;box-shadow:none;
