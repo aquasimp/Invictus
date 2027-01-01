@@ -464,27 +464,41 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
     const response = await page.goto(path);
     assert.equal(response.status(), 200, path);
     await page.locator(path === '/login' ? '.password-toggle' : '.find-trigger').waitFor();
-    if (['/', '/events', '/login'].includes(path)) await page.locator('.glass-reveal').first().waitFor();
+    if (['/', '/events'].includes(path)) await page.locator('.glass-reveal').first().waitFor();
     if (path !== '/login') await page.locator('.phone-dock').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'), chosen);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
   }
   await page.locator('.agent-stage canvas').waitFor();
-  assert.equal(await page.locator('.auth-art figcaption button:visible').count(), 4);
-  await page.locator('.pose-more').click();
-  const states = page.locator('.auth-art figcaption button[aria-pressed]');
+  assert.equal(await page.locator('.auth-art .glass-reveal').count(), 0);
+  assert.equal(await page.locator('.auth-art button:visible').count(), 0);
+  await page.setViewportSize({ width: 1366, height: 800 });
+  const poses = page.getByRole('button', { name: 'Poses', exact: true });
+  await poses.waitFor();
+  assert.equal(await page.locator('.auth-art button:visible').count(), 1);
+  await poses.click();
+  const states = page.locator('.auth-art figcaption button[aria-pressed]:visible');
   assert.equal(await states.count(), 12);
-  for (const option of await states.all()) {
+  await page.keyboard.press('Escape');
+  assert.equal(await poses.getAttribute('aria-expanded'), 'false');
+  for (let i = 0; i < 12; i++) {
+    await poses.click();
+    const option = states.nth(i);
+    const label = await option.textContent();
     await option.click();
-    assert.equal(await option.getAttribute('aria-pressed'), 'true');
+    assert.equal(await poses.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('[data-pose]').getAttribute('data-pose'), label.toLowerCase());
   }
+  await poses.click();
+  await page.locator('[name=email]').focus();
+  assert.equal(await poses.getAttribute('aria-expanded'), 'false');
   await page.setViewportSize({ width: 360, height: 400 });
   await page.locator('[name=email]').focus();
   await page.locator('[data-pose=reading]').waitFor({ state: 'attached' });
   await page.locator('#auth-password').focus();
   await page.locator('[data-pose=asleep]').waitFor({ state: 'attached' });
   assert.ok(await page.locator('.agent-stage canvas').evaluate(el => el.getBoundingClientRect().bottom > 0));
-  await page.locator('.show-poses').waitFor();
+  assert.equal(await page.locator('.auth-art button:visible').count(), 0);
   await page.getByRole('button', { name: 'Show password' }).click();
   assert.equal(await page.locator('#auth-password').getAttribute('type'), 'text');
   await page.getByRole('button', { name: 'Hide password' }).click();

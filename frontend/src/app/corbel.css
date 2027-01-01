@@ -144,23 +144,40 @@ body,body.auth {background:radial-gradient(ellipse at top left,var(--cb-mesh-a),
  .theme-options label:hover .icon {transform:rotate(15deg) scale(1.08)}
 }
 .auth .auth-art,.auth .agent-stage {background:black}
-.auth .agent-stage {inset:0 0 110px}
-.auth .auth-art figcaption[data-pose] {max-width:none;pointer-events:auto;left:50%;transform:translateX(-50%);bottom:16px;display:grid;grid-template-columns:repeat(6,1fr);width:min(96%,540px);border:1px solid #ffffff22;padding:6px;gap:3px;background:#ffffff0d;border-radius:16px;align-items:stretch}
-.auth .auth-art figcaption button {background:transparent;color:#ffffffa8;font:500 12px/1.2 var(--font-sans);padding:6px 2px;min-height:34px;border-radius:10px;box-shadow:none}
-.auth .auth-art figcaption button:is(:hover,[aria-pressed=true]) {color:white;background:#ffffff25}
-.auth .auth-art figcaption button:focus-visible {outline-color:white}
-.agent-mark {position:absolute;top:12px;left:12px;width:42px;pointer-events:none;filter:grayscale(1)}
+/* Hide the legacy cover while the particle canvas loads. */
+.auth .auth-art > :is(.auth-art-visual,figcaption:not([data-pose])) {display:none}
+:root[data-theme="light"] .auth .auth-art {background:white}
+/* Boost faint particles before inversion so the white background stays white. */
+:root[data-theme="light"] .auth .agent-stage {filter:grayscale(1) brightness(1.35) invert(1)}
+.auth .agent-stage {inset:0 0 56px}
+.auth .auth-art figcaption[data-pose] {
+ left:50%;transform:translateX(-50%);bottom:20px;justify-content:center;
+ width:min(calc(100% - 28px),440px);max-width:none;letter-spacing:normal;
+}
+.auth .auth-art figcaption button {
+ pointer-events:auto;background:transparent;color:var(--cb-text);font:550 14px/1.2 var(--font-sans);
+ min-height:38px;border:none;border-radius:10px;box-shadow:none;padding:6px 2px;
+}
+.auth .auth-art .pose-toggle {
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ padding:0 18px;border:1px solid var(--cb-line);border-radius:24px;background:var(--cb-well);
+}
+.auth .auth-art #pose-options:not([hidden]) {
+ pointer-events:auto;position:absolute;bottom:calc(100% + 10px);width:100%;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:7px;
+ border-radius:18px;border:1px solid var(--cb-line);background:var(--cb-float);box-shadow:var(--cb-shadow-pop);
+}
+.auth .auth-art figcaption button:hover {background:var(--cb-line-2)}
+.auth .auth-art figcaption button:is([aria-pressed=true],[aria-expanded=true]) {color:var(--cb-on-pill);background:var(--cb-pill)}
+.auth .auth-art figcaption button:focus-visible {outline:2px solid var(--cb-text);outline-offset:1px}
 .auth .auth-submit {background:var(--action);box-shadow:none}
 .auth .auth-submit:hover {background:var(--action-hover)}
-@media(max-width:1100px) {
- .auth .auth-art figcaption[data-pose] {grid-template-columns:repeat(4,1fr)}
- .auth .agent-stage {bottom:134px}
+@media(max-width:940px) {
+ .auth .auth-art #pose-options:not([hidden]) {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:830px) {
- .auth .auth-art {min-height:clamp(168px,27svh,236px)}
- .auth .agent-stage {inset:0 0 110px}
- .auth .auth-art figcaption[data-pose] {bottom:7px;padding:4px}
- .auth .auth-art figcaption button {min-height:29px;font-size:11px}
+ .auth .auth-grid {--auth-cover-height:clamp(100px,18svh,152px)}
+ .auth .auth-art {min-height:var(--auth-cover-height);position:sticky;top:4px;z-index:3;align-self:start}
  .auth-header .brand {font-size:18px}
  .auth-header-actions {gap:4px}
 }
@@ -251,7 +268,7 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
 }
 
 /* The same theme preference drives the desktop rail, mobile dock and header. */
-.phone-dock,.pose-more,.show-poses {display:none}
+.phone-dock {display:none}
 /* Anchor the theme button to the rail, outside the scrolling links. */
 @media(min-width:761px) {
  body.workspace-shell #sidebar .navscroll {margin-bottom:48px;scroll-padding-block:4px}
@@ -282,29 +299,22 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
  .workspace-shell .theme-options label {min-width:31px;padding:0}
  .workspace-shell .workspace>header .btn-sm {padding-inline:10px}
 }
+/* Phones and touch tablets use the field-driven animation alone. */
+@media(max-width:830px), (pointer:coarse) and (hover:none) {
+ .auth .auth-art figcaption[data-pose] {display:none}
+ .auth .agent-stage {inset:0}
+}
 @media(max-width:830px) {
  .auth .auth-grid {padding:6px}
- .auth .auth-art .show-poses {
-  display:block;position:absolute;right:10px;top:50%;transform:translateY(-50%);
-  color:#fff;background:#ffffff1a;border:1px solid #ffffff20;border-radius:30px;font-size:12px;min-height:36px;padding:0 12px;
- }
- .auth .auth-art .pose-more {display:block;color:white;background:#ffffff17}
- .auth .auth-art figcaption[data-expanded=false] .pose-extra {display:none}
- .auth .auth-art figcaption[data-pose] button {min-height:36px;font-size:12px}
- .auth .agent-stage {inset:0 0 51px}
- .auth .auth-art:has([data-expanded=true]) {min-height:320px}
- .auth .auth-art:has([data-expanded=true]) .agent-stage {bottom:170px}
- .auth .auth-art figcaption[data-expanded=true] .pose-more {grid-column:1/-1}
  .auth .auth-panel {padding:18px 14px 14px}
  .auth .auth-heading {margin-bottom:14px}
  .auth .auth-heading p {font-size:14px;margin-top:6px}
  .auth .auth-form {gap:12px}
- .auth .auth-panel input {scroll-margin-block:118px 24px}
- .auth-grid:has(.show-poses) .auth-art {
-  min-height:clamp(84px,15svh,124px);position:sticky;top:4px;z-index:3;align-self:start;
- }
- .auth-grid:has(.show-poses) .agent-stage {inset:0}
- .auth-grid:has(.show-poses) figcaption[data-pose] {display:none}
+ .auth .auth-panel input {scroll-margin-block:calc(var(--auth-cover-height) + 12px) 24px}
+}
+@media(max-width:600px) {
+ .auth .auth-grid {--auth-cover-height:clamp(104px,20svh,168px)}
+ .auth .agent-stage {inset:-4% 0}
 }
 
 /* Shared layout, type and surfaces for server-rendered and React screens. */

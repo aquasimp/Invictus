@@ -124,8 +124,7 @@ aside#sidebar { padding-inline: 12px; }
 .auth .agent-stage { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, #0b2c23, #030706 70%); }
 .agent-stage canvas { display: block; mask-image: linear-gradient(black 75%, transparent 98%); }
 .agent-stage canvas[data-unavailable] {
-  background: var(--fallback-mark) center / min(40%, 168px) auto no-repeat,
-    radial-gradient(#50d2a644 1px, transparent 1px) center / 12px 12px;
+  background: radial-gradient(#ffffff50 1.5px, transparent 1.5px) center / 12px 12px;
 }
 .auth .auth-art figcaption {
   position: absolute; left: 5%; bottom: 4%; display: flex; align-items: center; gap: 6px;

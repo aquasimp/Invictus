@@ -1246,11 +1246,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
 
-  // FINE GRAIN. The figure is meant to read as dust, not as dots, so there
-  // are a great many particles and each is about a pixel. Fewer on small
-  // screens: the figure is drawn smaller there, so the same count would only
-  // pile grains on top of each other.
-  const surface = window.innerWidth < 640 ? 30000 : 70000;
+  // Leave space between larger dots, especially on a phone-sized canvas.
+  const surface = window.innerWidth < 640 ? 20000 : 48000;
   const eyes = 2400;
   const rings = 18000;
   // Per arm: the tube, then the hand. The hand needs enough grains to draw a
@@ -1466,7 +1463,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     const { width, height, cx, cy, unit } = frame;
     gl.uniform2f(uCenter, (cx / width) * 2 - 1, 1 - (cy / height) * 2);
     gl.uniform2f(uScale, (unit * 2) / width, (unit * 2) / height);
-    gl.uniform1f(uSize, Math.max(1, unit * 0.0052) * dpr);
+    gl.uniform1f(uSize, Math.max(1.38, unit * 0.0074) * dpr);
     gl.uniform1f(uPx, 1 / unit);
     gl.uniform1f(uDpr, dpr);
     // Drawn small, the same grains land on far fewer pixels and pile up into
