@@ -1,0 +1,145 @@
+<th:block th:fragment="content"
+          th:with="status=${activity.registrationStatus(now)}">
+  <a class="iv-back-link" th:href="@{/events/{slug}(slug=${event.slug})}">
+    <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    <span>All activities for <span th:text="${event.details.title}"></span></span>
+  </a>
+
+  <section class="panel section-space campus-card">
+    <th:block th:replace="~{event-entry :: media}"></th:block>
+    <div class="spread">
+      <div class="actions">
+        <span class="pill" th:text="${event.details.category}"></span>
+        <span class="pill" th:classappend="${status.name() == 'OPEN' ? 'pill-good' : (status.name() == 'WAITLIST' ? 'pill-accent' : '')}"
+              th:text="${status.label()}"></span>
+      </div>
+      <span class="muted" th:text="${event.details.venue}"></span>
+    </div>
+
+    <p class="prose section-space" th:text="${activity.details.description}"></p>
+
+    <dl class="campus-meta">
+      <div>
+        <dt>Timing</dt>
+        <dd>
+          <span th:text="|${time.formatMillis(activity.details.startsAt, 'dd MMM yyyy · HH:mm')} IST|"></span>
+          <span th:if="${activity.details.endsAt != null}"
+                th:text="| – ${time.formatMillis(activity.details.endsAt, 'dd MMM yyyy · HH:mm')} IST|"></span>
+        </dd>
+      </div>
+      <div th:if="${!activity.details.venue.isEmpty()}">
+        <dt>Location</dt>
+        <dd th:text="${activity.details.venue}"></dd>
+      </div>
+      <div>
+        <dt>Registration deadline</dt>
+        <dd th:text="|${time.formatMillis(activity.details.deadline(), 'dd MMM yyyy · HH:mm')} IST|"></dd>
+      </div>
+      <div>
+        <dt>Participation</dt>
+        <dd th:text="${activity.details.isTeamActivity() ? 'Team · ' + activity.details.minTeamSize + '–' + activity.details.maxTeamSize + ' members' : 'Individual'}"></dd>
+      </div>
+      <div>
+        <dt th:text="${activity.details.isTeamActivity() ? 'Teams' : 'Seats'}"></dt>
+        <dd th:text="${activity.details.capacity != null ? activity.registered + ' / ' + activity.details.capacity + ' active' + (activity.details.allowWaitlist ? ' (waitlist enabled)' : '') : activity.registered + ' active'}"></dd>
+      </div>
+    </dl>
+    <th:block th:replace="~{event-entry :: requirements}"></th:block>
+  </section>
+
+  <section class="panel section-space" th:if="${viewer == null}">
+    <h2>Sign in to register</h2>
+    <p class="muted">
+      <a class="btn" th:href="@{/login(next=|/events/${event.slug}/activities/${activity.id}|)}">Sign in</a>
+      <a class="btn secondary" th:href="@{/register(next=|/events/${event.slug}/activities/${activity.id}|)}">Create account</a>
+    </p>
+  </section>
+
+  <section class="panel section-space" th:if="${viewer != null}">
+    <th:block th:if="${activity.joinedAt != null}">
+      <div class="actions">
+        <span th:replace="~{fragments :: screeningBadge(${activity.registrationStatusValue})}"></span>
+        <span class="pill" th:classappend="${activity.checkedAt != null ? 'pill-good' : ''}"
+              th:text="${activity.checkedAt != null ? 'Checked in' : 'Not checked in yet'}"></span>
+        <span class="pill pill-mono" th:if="${!activity.passCode.isEmpty()}" th:text="|Pass: ${activity.passCode}|"></span>
+        <span class="pill" th:if="${!activity.teamName.isEmpty()}" th:text="|Team: ${activity.teamName}|"></span>
+        <span class="pill pill-good" th:if="${myReg != null and !myReg.awardLabel.isEmpty()}" th:text="${myReg.awardLabel}"></span>
+      </div>
+
+      <div class="actions section-space" th:if="${!activity.passCode.isEmpty()}">
+        <img th:src="@{/events/{slug}/activities/{id}/pass.png(slug=${event.slug},id=${activity.id})}"
+             alt="Activity check-in QR pass" width="120" height="120"
+             class="pass-image">
+        <div class="stack pass-info">
+          <strong>Entry QR Pass</strong>
+          <span class="muted">Present this pass at the desk for quick check-in.</span>
+          <div class="actions" th:if="${myReg != null and !myReg.certificateCode.isEmpty()}">
+            <a class="btn btn-sm" th:href="@{/certificates/{code}.pdf(code=${myReg.certificateCode})}">Download certificate PDF</a>
+            <a class="textlink" th:href="@{/verify(code=${myReg.certificateCode})}">Verify credential</a>
+          </div>
+        </div>
+      </div>
+
+      <p class="muted section-space" th:if="${myReg != null and !myReg.reviewNote.isEmpty()}"
+         th:text="|Organiser note: ${myReg.reviewNote}|"></p>
+
+      <div th:if="${!activity.details.formFields.isEmpty() and myAns != null}" class="section-space">
+        <dl th:replace="~{fragments :: answerDetails(${activity.details.formFields}, ${myAns})}"></dl>
+      </div>
+      <p class="section-space" th:if="${activity.details.formFields.isEmpty() and myReg != null and !myReg.answer.isEmpty()}">
+        <strong th:text="|${activity.details.question}: |"></strong>
+        <span th:text="${myReg.answer}"></span>
+      </p>
+
+      <th:block th:replace="~{event-entry :: submission(true)}"></th:block>
+      <form th:if="${activity.canEditResponse(now)}" class="form section-space" method="post"
+            enctype="multipart/form-data"
+            th:action="@{/events/{slug}/activities/{id}/edit-response(slug=${event.slug},id=${activity.id})}">
+        <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
+        <input type="hidden" name="returnTo" value="standalone">
+        <h3>Update response</h3>
+        <th:block th:replace="~{event-entry :: team}"></th:block>
+        <div th:if="${!activity.details.formFields.isEmpty()}"
+             th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, ${myAns})}"></div>
+        <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">
+          <input type="hidden" name="question" th:value="${activity.details.question}">
+          <label for="standalone-edit-ans" th:text="${activity.details.question}"></label>
+          <input id="standalone-edit-ans" name="answer" maxlength="240" required th:value="${myReg?.answer}">
+        </div>
+        <div class="actions">
+          <button type="submit">Save changes</button>
+        </div>
+      </form>
+
+      <form th:if="${activity.canWithdraw(now)}" class="form section-space" method="post"
+            th:action="@{/events/{slug}/activities/{id}/withdraw(slug=${event.slug},id=${activity.id})}">
+        <input th:replace="~{fragments :: token}">
+        <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details, myReg)}">
+        <input type="hidden" name="returnTo" value="standalone">
+        <button class="secondary btn-sm" type="submit">Withdraw registration</button>
+      </form>
+    </th:block>
+
+    <form th:if="${activity.canJoin(now) and viewer.roleLabel() == 'Participant'}" class="form" method="post"
+          enctype="multipart/form-data"
+          th:action="@{/events/{slug}/activities/{id}/join(slug=${event.slug},id=${activity.id})}">
+      <input th:replace="~{fragments :: token}">
+      <input type="hidden" name="_version" th:value="${@formService.version(activity.id, activity.details)}">
+      <input type="hidden" name="returnTo" value="standalone">
+      <h2>Registration form</h2>
+      <th:block th:replace="~{event-entry :: team}"></th:block>
+      <div th:if="${!activity.details.formFields.isEmpty()}"
+           th:replace="~{fragments :: dynamicFields(${activity.details.formFields}, null)}"></div>
+      <div class="field" th:if="${activity.details.formFields.isEmpty() and !activity.details.question.isEmpty()}">
+        <input type="hidden" name="question" th:value="${activity.details.question}">
+        <label for="standalone-join-ans" th:text="${activity.details.question}"></label>
+        <input id="standalone-join-ans" name="answer" maxlength="240" required>
+      </div>
+      <div class="actions">
+        <button type="submit"
+                th:text="${status.name() == 'WAITLIST' ? 'Join waitlist' : (activity.details.approvalMode.name() == 'ORGANISER_REVIEW' ? 'Submit for screening' : 'Submit registration')}"></button>
+      </div>
+    </form>
+  </section>
+</th:block>

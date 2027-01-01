@@ -1,18 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#694826"/>
-      <stop offset="100%" stop-color="#2f2117"/>
-    </linearGradient>
-    <linearGradient id="bars" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fff2d9"/>
-      <stop offset="100%" stop-color="#c69960"/>
-    </linearGradient>
-  </defs>
-  <rect width="40" height="40" rx="10" fill="url(#bg)"/>
-  <g fill="url(#bars)" transform="skewX(-14)">
-    <rect x="11" y="13" width="4.5" height="14" rx="1.5" opacity=".7"/>
-    <rect x="19" y="9" width="4.5" height="22" rx="1.5"/>
-    <rect x="27" y="11" width="4.5" height="18" rx="1.5" fill="#dfb884"/>
-  </g>
+  <defs><linearGradient id="jade" x2=".7" y2="1"><stop stop-color="#70ffcf"/><stop offset="1" stop-color="#00bd85"/></linearGradient></defs>
+  <rect width="40" height="40" rx="11" fill="url(#jade)"/>
+  <path fill="#04261e" d="M5 9h8l10.5 22h-8zM27 9h8l-9.5 20-4-8.5z"/>
+  <path fill="#04261e" d="m20 6 4 4-4 4-4-4z"/>
 </svg>

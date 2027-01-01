@@ -1,8 +1,30 @@
 <th:block th:fragment="content">
-  <section class="panel">
-    <div class="panel-head"><h2>Campus events</h2><a href="/organiser/events">Manage events <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></div>
-    <p>Create a fest, tournament or hackathon and manage all its activities under one registration link.</p>
-  </section>
+  <div class="iv-admin-shortcuts">
+    <a class="iv-shortcut-card" href="/organiser/events">
+      <span class="iv-shortcut-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('calendar')}"></svg></span>
+      <div>
+        <strong>Campus events</strong>
+        <small>Create and manage fests, sports &amp; workshops</small>
+      </div>
+      <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    </a>
+    <a class="iv-shortcut-card" href="/organiser/forms">
+      <span class="iv-shortcut-icon is-mint" aria-hidden="true"><svg th:replace="~{fragments :: icon('projects')}"></svg></span>
+      <div>
+        <strong>Form studio</strong>
+        <small>Custom questions, logic &amp; uploads</small>
+      </div>
+      <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    </a>
+    <a class="iv-shortcut-card" href="/organiser/responses">
+      <span class="iv-shortcut-icon is-blue" aria-hidden="true"><svg th:replace="~{fragments :: icon('board')}"></svg></span>
+      <div>
+        <strong>Responses &amp; screening</strong>
+        <small>Decks, CSV exports &amp; approvals</small>
+      </div>
+      <svg th:replace="~{fragments :: icon('arrow')}"></svg>
+    </a>
+  </div>
   <div th:replace="~{fragments :: eventCounts}"></div>
 
   <section class="panel">
@@ -30,9 +52,11 @@
 
       <section class="panel">
         <div class="panel-head"><h2>Event operations</h2></div>
-        <a class="rowlink" href="/organiser/event"><span>Announcements &amp; deadline</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-        <a class="rowlink" href="/organiser/results"><span>Review coverage &amp; publication</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
-        <a class="rowlink" href="/certificates"><span>Certificate register</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink iv-op-link" href="/organiser/event"><span>Settings, announcements &amp; deadline</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink iv-op-link" href="/organiser/forms"><span>Form studio (custom questions &amp; PPT/PDF)</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink iv-op-link" href="/organiser/responses"><span>Form responses, decks &amp; screening</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink iv-op-link" href="/organiser/results"><span>Review coverage &amp; publication</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+        <a class="rowlink iv-op-link" href="/certificates"><span>Certificate register</span><svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
       </section>
   </div>
 

@@ -2,7 +2,7 @@
   <section class="panel">
     <div class="panel-head">
       <h2>Organiser feed</h2>
-      <span class="pill" th:text="|${notices.size()} updates|"></span>
+      <span class="pill" th:text="${notices.size() == 1 ? '1 update' : notices.size() + ' updates'}"></span>
     </div>
     <th:block th:replace="~{fragments :: notices}"></th:block>
   </section>

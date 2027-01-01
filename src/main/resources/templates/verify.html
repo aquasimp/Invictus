@@ -1,22 +1,29 @@
-<section th:fragment="content" class="panel narrow centered" th:classappend="${credential != null ? 'verify-card' : ''}">
+<section th:fragment="content" class="panel narrow centered" th:classappend="${credential != null ? 'verify-card' : 'iv-verify-missing'}">
   <th:block th:if="${credential != null}">
     <span class="verify-seal"><svg th:replace="~{fragments :: icon('shield')}"></svg> Verified</span>
-    <h2 class="section-space" th:text="${credential.holder}"></h2>
-    <p th:text="${credential.eventTitle}"></p>
-    <p th:text="|${credential.team} · ${credential.project}|"></p>
-    <div class="actions section-space">
-      <span class="pill pill-accent" th:text="|Final rank #${credential.rank}|"></span>
-      <span class="pill" th:text="|Issued ${time.format(credential.issued, 'dd MMM yyyy')}|"></span>
-      <span class="pill pill-mono" th:text="${credential.code}"></span>
-    </div>
+    <h2 class="section-space iv-verify-holder" th:text="${credential.holder}"></h2>
+    <p class="iv-verify-event" th:text="${credential.eventTitle}"></p>
+    <p class="muted" th:text="${credential.team.isEmpty() ? credential.project : credential.team + ' · ' + credential.project}"></p>
+    <dl class="campus-meta section-space">
+      <div><dt>Credential code</dt><dd class="mono" th:text="${credential.code}"></dd></div>
+      <div><dt>Issued date</dt><dd th:text="${time.format(credential.issued, 'dd MMM yyyy')}"></dd></div>
+      <div th:if="${credential.rank > 0}"><dt>Final standing</dt><dd th:text="|Rank #${credential.rank}|"></dd></div>
+      <div th:if="${!credential.awardTitle.isEmpty()}"><dt>Recognition</dt><dd th:text="${credential.awardTitle}"></dd></div>
+    </dl>
   </th:block>
   <th:block th:if="${credential == null}">
-    <h2>No matching certificate</h2>
-    <p>Check the reference code on your PDF and try again.</p>
-    <form class="form" method="get" action="/verify">
-      <label class="field">Certificate reference<input required name="code" maxlength="40" placeholder="Enter credential reference"></label>
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon is-warn" aria-hidden="true"><svg th:replace="~{fragments :: icon('alert')}"></svg></div>
+      <strong>No matching certificate</strong>
+      <p>Check the credential code printed on your PDF certificate and try again.</p>
+    </div>
+    <form class="form section-space" method="get" action="/verify">
+      <label class="field">Certificate reference<input required name="code" maxlength="40" placeholder="e.g. CAM-XXXX or INV-XXXX"></label>
       <button>Verify certificate</button>
     </form>
   </th:block>
-  <p class="section-space"><a class="textlink" href="/certificates">Back to certificates <svg th:replace="~{fragments :: icon('arrow')}"></svg></a></p>
+  <div class="actions section-space">
+    <a class="btn secondary btn-sm" href="/certificates">Back to certificates <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+    <a class="textlink" href="/">Home</a>
+  </div>
 </section>

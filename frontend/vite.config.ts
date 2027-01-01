@@ -14,7 +14,7 @@ export default defineConfig({
       input: { controls: 'src/controls.tsx' },
       output: {
         entryFileNames: 'controls.js',
-        assetFileNames: asset => asset.names.includes('controls.css') ? 'controls.css' : '[name]-[hash][extname]',
+        assetFileNames: asset => asset.names.includes('controls.css') ? 'controls.css' : 'assets/[name]-[hash][extname]',
       },
       onwarn(warning, warn) {
         if (warning.code !== 'MODULE_LEVEL_DIRECTIVE' || !warning.message.includes('"use client"')) warn(warning);

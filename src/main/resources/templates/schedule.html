@@ -1,21 +1,43 @@
 <div th:fragment="content" class="columns">
-  <section class="panel">
-    <div class="panel-head">
-      <h2>Milestones</h2>
-      <span class="pill" th:classappend="${event.published != null ? 'pill-good' : (open ? 'pill-accent' : 'pill-warn')}" th:text="${event.published != null ? 'Published' : (open ? 'Sprint live' : 'Judging')}"></span>
-    </div>
-    <div th:replace="~{fragments :: timeline}"></div>
-  </section>
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Milestones</h2>
+        <span class="pill" th:classappend="${event.published != null ? 'pill-good' : (open ? 'pill-accent' : 'pill-warn')}" th:text="${event.published != null ? 'Published' : (open ? 'Sprint live' : 'Judging')}"></span>
+      </div>
+      <div th:replace="~{fragments :: timeline}"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Event agenda &amp; sessions</h2>
+        <span class="pill" th:text="|${scheduleItems.size()} sessions|"></span>
+      </div>
+      <p class="empty" th:if="${scheduleItems.isEmpty()}">Detailed session timings will appear here when published by the organising desk.</p>
+      <article class="notice" th:each="item : ${scheduleItems}">
+        <div class="notice-meta">
+          <span class="tag" th:text="${item.kind}"></span>
+          <time th:text="|${time.format(item.startsAt, 'dd MMM · HH:mm')}${item.endsAt != null ? ' – ' + time.format(item.endsAt, 'HH:mm') : ''} IST|"></time>
+        </div>
+        <h3 th:text="${item.title}"></h3>
+        <small th:if="${!item.location.isEmpty()}" th:text="${item.location}"></small>
+        <p class="prose section-space" th:if="${!item.description.isEmpty()}" th:text="${item.description}"></p>
+      </article>
+    </section>
+  </div>
+
   <section class="panel">
     <div class="panel-head"><h2>Event logistics</h2></div>
-    <dl class="rubric">
+    <dl class="rubric" th:with="imp=${config.criterion('impact')},exe=${config.criterion('execution')},ori=${config.criterion('originality')}">
       <dt th:unless="${event.venue.isBlank()}">Venue</dt>
       <dd th:unless="${event.venue.isBlank()}" th:text="${event.venue}"></dd>
       <dt>Check-in</dt><dd>Show your participant QR pass at the event check-in desk.</dd>
       <dt>Submission cutoff</dt>
       <dd th:text="|${time.format(event.deadline, 'dd MMM yyyy · HH:mm:ss')} IST|"></dd>
+      <dt>Team size &amp; deck policy</dt>
+      <dd th:text="|${config.minTeamSize}–${config.maxTeamSize} members · ${config.deckPolicy.label()}|"></dd>
       <dt>Judging rubric</dt>
-      <dd>Common panel scoring across Impact (40%), Execution (40%), and Originality (20%).</dd>
+      <dd th:text="|Common panel scoring across ${imp.label} (${imp.weight}%), ${exe.label} (${exe.weight}%), and ${ori.label} (${ori.weight}%).|"></dd>
     </dl>
     <div class="actions">
       <a class="btn secondary btn-sm" href="/announcements">Announcements</a>

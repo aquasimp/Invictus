@@ -1,38 +1,29 @@
 # Invictus Event Manager
 
-**Run a college hackathon from registration to verified certificates.**
+**Campus events and hackathons, from registration to verified certificates.**
 
-Invictus gives participants a place to form teams and submit projects, judges a queue of current revisions, and organisers a way to check attendance and publish results. Campus clubs can also run individual signups for workshops, competitions and cultural events.
+Invictus gives each campus event a shareable page with a schedule and activity signups. For a judged hackathon, teams can submit revisions, judges can review the current work, and organisers can check scoring coverage before publishing results.
 
-[Quick start](#quick-start) · [Event workflow](#event-workflow) · [Architecture](#architecture) · [Tests](#tests-and-checks) · [Build status](https://github.com/aquasimp/Invictus/actions/workflows/verify.yml)
+[Quick start](#quick-start) · [Event workflow](#event-workflow) · [Architecture](#architecture) · [Build and test](#build-and-test) · [Configuration](#configuration) · [Build status](https://github.com/aquasimp/Invictus/actions/workflows/verify.yml)
 
 ## Interface preview
 
-![Invictus dashboard in the Pastel palette showing the activity chart and submission gauge](https://raw.githubusercontent.com/aquasimp/Invictus/50296dca826c192936c970ad3331f7adc20f006b/docs/dashboard.jpg)
-
-The [React redesign](https://github.com/aquasimp/Invictus/tree/50296dca826c192936c970ad3331f7adc20f006b) adds interactive charts, a 14-day activity export, animated team folders and four colour palettes. The dashboard above shows an empty event before the first signup.
+![Invictus dashboard with the Pastel palette, activity chart and submission gauge](docs/dashboard.jpg)
 
 <details>
-<summary>View the redesigned sign-in screen</summary>
+<summary>View the sign-in screen</summary>
 
-![Invictus sign-in in dark mode with the particle figure and its 12 controls](https://raw.githubusercontent.com/aquasimp/Invictus/50296dca826c192936c970ad3331f7adc20f006b/docs/sign-in.jpg)
+![Invictus sign-in in dark mode with the particle figure and its Poses button](docs/sign-in.jpg)
 
-The figure responds to focus and looks down when the password field is active. The animation uses focus events without reading credentials.
+The figure reacts to field focus without reading credentials. On desktop, **Poses** opens a choice of 12 animations. Phones and touch tablets use automatic reactions.
 
 </details>
 
 ## Quick start
 
-Choose the version you want to run. Both builds use Node.js 24 with npm and the included Maven wrapper.
+Install **JDK 25** and **Node.js 24** with npm. Use the included Maven wrapper from the repository root. Maven builds React and packages it with Spring Boot in a single executable JAR.
 
-| Version | Java | What you get |
-| --- | --- | --- |
-| [Main](https://github.com/aquasimp/Invictus/tree/main) | JDK 21 | [Current workspace](docs/overview.png), team registration, judging and certificates |
-| [React redesign](https://github.com/aquasimp/Invictus/tree/50296dca826c192936c970ad3331f7adc20f006b) | JDK 25 | The interface pictured above, form studio and social sign-in options |
-
-To try the redesign from a fresh clone, run `git switch codex/event-forms-and-registration` before starting the app. For the default version, stay on `main`.
-
-On first startup against a database without an admin account, supply an unused email and a password between 12 characters and 72 UTF-8 bytes.
+For the first run, choose an unused admin email and a password of at least 12 characters and at most 72 UTF-8 bytes.
 
 **Windows PowerShell**
 
@@ -46,21 +37,27 @@ $env:INVICTUS_ADMIN_PASSWORD = [pscredential]::new($env:INVICTUS_ADMIN_EMAIL, $s
 **macOS or Linux with Bash**
 
 ```bash
-export INVICTUS_ADMIN_EMAIL="admin@example.edu"
-read -s INVICTUS_ADMIN_PASSWORD && export INVICTUS_ADMIN_PASSWORD
+read -rp "Admin email: " INVICTUS_ADMIN_EMAIL
+read -rsp "Admin password: " INVICTUS_ADMIN_PASSWORD
+echo
+export INVICTUS_ADMIN_EMAIL INVICTUS_ADMIN_PASSWORD
 ./mvnw spring-boot:run
 ```
 
-Open [localhost:8080](http://localhost:8080), sign in with that admin email, and create organiser and judge accounts from **Administration**. Use a fresh `INVICTUS_DB` path when starting a clean rehearsal or event.
+Open [localhost:8080](http://localhost:8080) and sign in. In **Administration**, create organiser and judge accounts. Bootstrap credentials apply only when the database has no admin. Changing those variables later will not reset an existing account.
 
 ## Event workflow
 
-| Role | Responsibilities |
-| --- | --- |
-| Admin | Create staff accounts, manage access and configure the event. |
-| Organiser | Set deadlines, check QR passes, monitor review coverage and publish results. |
-| Participant | Register, join a team, submit a project and download a certificate. |
-| Judge | Review each current submission and score impact, execution and originality. |
+| Role | First action | Where it leads |
+| --- | --- | --- |
+| Admin | Create staff accounts and configure homepage visibility | A published event page with a link to share |
+| Organiser | Set deadlines, team rules, forms and scoring criteria | Registration, QR check-in, review coverage and publication |
+| Participant | Register and create or join a team | A submission receipt, revision history and a downloadable certificate |
+| Judge | Open the review queue | Weighted scores and written feedback on current submissions |
+
+The dashboard shows 14 calendar days of activity in IST. Each team contributes its first submission once. Revisions do not inflate the chart. Export the daily totals as CSV or select a day to inspect its count.
+
+Use the palette button to choose **Mono**, **Pastel**, **Ocean** or **Sage**. The system, light and dark settings work independently. Both preferences persist in the browser.
 
 ### What happens when plans change?
 
@@ -72,80 +69,40 @@ Open [localhost:8080](http://localhost:8080), sign in with that admin email, and
 
 ## Architecture
 
-Spring Boot 4.2 serves the application and enforces event rules. Thymeleaf renders the pages, and React 19 adds interactive controls written in TypeScript. Maven runs the Vite build and bundles the frontend into a single executable JAR.
+| Layer | Responsibility |
+| --- | --- |
+| [Java domain](src/main/java/college/invictus/domain) | Account roles, competition rules and ranking policies |
+| [Spring services](src/main/java/college/invictus/service) | Registration, team management, submissions and judging |
+| [Web layer](src/main/java/college/invictus/web) | Routing, session checks and authorised data for Thymeleaf and React |
+| [React 19 frontend](frontend/src) | TypeScript components, dashboards, form controls and WebGL interactions |
+| [Data and exports](src/main/java/college/invictus/data) | H2 persistence, with [PDF and CSV generation](src/main/java/college/invictus/export) |
 
-- **Registration** uses database locks to protect the last available seat. The server checks deadlines after acquiring the lock. Times are displayed in IST.
-- **Judging** weights impact at 40%, execution at 40% and originality at 20%. Each score belongs to a specific project revision.
-- **Publication** requires every panel judge to score every current revision. Ties are resolved by mean impact, then mean execution. Teams still tied share the same rank.
-- **Certificates** can be verified by reference and exported as PDFs or downloadable email drafts.
-
-<details>
-<summary>Java class diagram</summary>
-
-```mermaid
-classDiagram
-    class Account {
-        <<abstract>>
-        -long id
-        -String name
-        -String email
-        +deskPath() String
-    }
-    Account <|-- Organiser
-    Organiser <|-- Admin
-    Account <|-- Participant
-    Account <|-- Judge
-    class RankingPolicy {
-        <<interface>>
-        +rank(entries) List
-    }
-    RankingPolicy <|.. CommonPanelRanking
-    PublicationService --> RankingPolicy
-    PublicationService --> EventGate
-    CompetitionService --> EventGate
-    CompetitionService ..> Scorecard
-    Scorecard ..> EventRuleException
-    RuleAdvice ..> EventRuleException
-    CertificateEmail --> CertificatePdf
-```
-
-</details>
+See the [class diagram and OOP examples](docs/java-design.md) for the relationship between roles, policies and services.
 
 ## Configuration
 
-See [`.env.example`](.env.example) for the available settings.
+Use [`.env.example`](.env.example) as a reference when setting environment variables. The default port is `8080`. Set `INVICTUS_DB` to a separate database path for rehearsals and `INVICTUS_SECURE_COOKIES=true` when serving over HTTPS.
 
-| Variable | Default / Purpose |
-| --- | --- |
-| `PORT` | `8080` |
-| `INVICTUS_DB` | `jdbc:h2:file:./data/invictus` (single file-backed database holding all events) |
-| `INVICTUS_DB_PASSWORD` | Optional H2 password (empty by default) |
-| `INVICTUS_ADMIN_EMAIL` | First admin user ID created when no admin exists |
-| `INVICTUS_ADMIN_PASSWORD` | First admin password (12+ chars, max 72 UTF-8 bytes) |
-| `INVICTUS_SECURE_COOKIES` | `false` for local HTTP; set `true` behind HTTPS |
+See [configuration and tests](docs/reference.md#configuration-and-tests) for the full settings and [participant sign-in](docs/reference.md#participant-sign-in-with-google-github-and-x) for optional OAuth providers.
 
-## Tests and checks
+## Build and test
 
-Build and test the full app (runs `frontend/` build plus unit, concurrency, and HTTP workflow tests):
+| Task | Windows PowerShell | macOS or Linux |
+| --- | --- | --- |
+| Build and run Java tests | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
+| Launch the packaged app | `java -jar target/invictus-1.0.0.jar` | `java -jar target/invictus-1.0.0.jar` |
 
-```bash
-./mvnw clean verify        # Windows: .\mvnw.cmd clean verify
-```
+After packaging, run the [Playwright scenarios](docs/reference.md#browser-regression-tests) in Chromium and WebKit. They use disposable H2 databases and cover all four roles, file uploads, responsive navigation, palette selection and the 12 particle states.
 
-To check only the React controls:
+## Deployment
 
-```bash
-cd frontend
-npm ci --no-audit --no-fund
-npm run build
-```
+The JAR runs on Java 25 without Node.js. The default H2 database lives under `./data`. Use a single Java instance with persistent storage for a live event. A static frontend host alone cannot run sign-in, uploads or judging.
 
-Key test classes live under `src/test/java/college/invictus/`: `domain/RankingTest` (tie-breaking and shared ranks), `EventWorkflowTest` (cutoffs, revisions, publication, certificates), `PrivateEventTest` (concurrent team joins), `CampusEventsTest`, and `WebFlowTest` (end-to-end HTTP flow). The packaged JAR is `target/invictus-1.0.0.jar`.
+- [Environment variables and OAuth](docs/reference.md#configuration-and-tests)
+- [Disposable local preview](docs/reference.md#local-preview-with-disposable-data)
+- [Zoho Catalyst development deployment](docs/reference.md#deploy-a-development-demo-to-zoho-catalyst)
+- [Dashboard and Particle Agent credits](docs/reference.md#dashboard-and-interactions)
 
-## Deployment notes
+## License
 
-- Single-node, file-backed H2 database (`./data/invictus`). It is not configured for multi-instance deployment or external RDBMS pooling.
-- No SMTP delivery: email export produces downloadable `.eml` drafts rather than sending mail.
-- No self-service password reset or email verification. Admins reset staff and user passwords directly from **Manage access**.
-- Campus event activities use individual registrations (even when asking a short-answer team name). Full team rosters, judging, and certificates apply only to the built-in Campus Hackathon.
-- Licensed under [Apache-2.0](LICENSE) (`frontend/public/ASTRYX-LICENSE.txt` covers the bundled Astryx assets).
+Invictus uses the [Apache 2.0 license](LICENSE). The bundled Astryx assets have a [separate license](frontend/public/ASTRYX-LICENSE.txt).

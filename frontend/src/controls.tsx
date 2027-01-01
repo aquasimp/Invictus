@@ -1,5 +1,13 @@
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import './controls.css';
+import { readPayload } from './app/data';
+import type { CampusEventItem } from './app/types';
+import { startWorkspace } from './app/workspace';
+
+// Commit the navigation and primary view together before revealing the page.
+flushSync(startWorkspace);
+document.dispatchEvent(new Event('invictus:ready'));
 
 function mountPoint(parent: HTMLElement, after?: HTMLElement) {
   const host = document.createElement('div');
@@ -35,31 +43,22 @@ if (teammateFields.length) {
   });
 }
 
-for (const section of document.querySelectorAll<HTMLElement>('[data-team-registration]')) {
-  const teammates = section.querySelector<HTMLSelectElement>('[name=teammates]')!;
-  const team = section.querySelector<HTMLSelectElement>('[name=team]');
-  const newTeam = section.querySelector<HTMLElement>('[data-new-team]')!;
-  const details = section.querySelector<HTMLElement>('[data-team-details]')!;
-  const fields = details.querySelectorAll<HTMLInputElement>('input');
-  function syncTeamFields() {
-    newTeam.hidden = !!team?.value;
-    details.hidden = Number(teammates.value) === 0;
-    for (const field of fields) field.required = !newTeam.hidden && !details.hidden;
-  }
-  section.addEventListener('input', syncTeamFields);
-  section.addEventListener('change', syncTeamFields);
-  syncTeamFields();
-}
-
 const eventFilter = document.querySelector<HTMLElement>('[data-event-filter]');
 if (eventFilter) {
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-event-category]')];
-  const categories = [...new Set(cards.map(card => card.dataset.eventCategory!))].sort((a, b) => a.localeCompare(b));
-  if (categories.length > 1) {
-    void import('@/components/ui/event-filter').then(({ EventFilter }) => {
-      createRoot(eventFilter).render(<EventFilter cards={cards} categories={categories} />);
-    });
-  }
+  void import('@/components/ui/event-filter').then(({ EventFilter, readEvents }) => {
+    const events = readPayload<CampusEventItem[]>('#events-payload') ?? readEvents(eventFilter);
+    createRoot(eventFilter).render(<EventFilter events={events} />);
+  });
+}
+
+const folders = document.querySelectorAll<HTMLElement>('[data-folder-members]');
+if (folders.length) {
+  void import('@/components/ui/team-folder').then(({ TeamFolder }) => {
+    for (const host of folders) {
+      createRoot(host).render(<TeamFolder host={host} members={Number(host.dataset.folderMembers)}
+        open={host.classList.contains('is-open')} />);
+    }
+  });
 }
 
 const roster = document.querySelector<HTMLElement>('[data-team-roster]');
@@ -67,5 +66,27 @@ if (roster) {
   void import('@/components/ui/team-roster').then(({ TeamRoster }) => {
     createRoot(roster).render(<TeamRoster members={Number(roster.dataset.members)}
       capacity={Number(roster.dataset.capacity)} canShare={roster.dataset.share === 'true'} />);
+  });
+}
+
+const formBuilders = document.querySelectorAll<HTMLElement>('[data-form-builder]');
+if (formBuilders.length) {
+  void import('@/components/ui/form-builder').then(({ FormBuilder }) => {
+    for (const host of formBuilders) {
+      const schemaSelector = host.dataset.schemaInput!;
+      const schemaInput = document.querySelector<HTMLInputElement>(schemaSelector);
+      const presetsSelector = host.dataset.presetsInput;
+      const presetsInput = presetsSelector ? document.querySelector<HTMLInputElement>(presetsSelector) : null;
+      if (schemaInput) {
+        createRoot(host).render(
+          <FormBuilder
+            schemaInput={schemaInput}
+            presetsJson={presetsInput?.value ?? '{}'}
+            defaultPreset={host.dataset.defaultPreset}
+            legacyQuestionSelector={host.dataset.legacyQuestion}
+          />,
+        );
+      }
+    }
   });
 }

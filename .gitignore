@@ -1,5 +1,7 @@
 /target/
 /frontend/node_modules/
 /data/
+/Invictus.git/
+/Invictus.zip
 *.log
 /.vscode/

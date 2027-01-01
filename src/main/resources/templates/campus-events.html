@@ -1,26 +1,32 @@
 <th:block th:fragment="content">
-  <div class="actions section-space campus-actions">
-    <a class="btn" th:if="${viewer == null}" th:href="@{/register(next='/events')}">Create an account</a>
-    <a class="btn" th:if="${canOrganise}" href="/organiser/events">Manage campus events</a>
-    <a class="btn secondary" th:if="${viewer != null and viewer.roleLabel() == 'Participant'}" href="/participant/events">My registrations</a>
-  </div>
+  <input type="hidden" id="events-payload" th:value="${eventsPayload}">
   <section class="panel section-space" th:if="${events.isEmpty()}">
-    <h2>No campus events yet</h2>
-    <p>Published events will appear here.</p>
+    <div class="iv-empty iv-empty-compact">
+      <div class="iv-empty-icon" aria-hidden="true"><svg th:replace="~{fragments :: icon('calendar')}"></svg></div>
+      <strong>No campus events yet</strong>
+      <p>Published festivals, tournaments, hackathons and workshops will appear here.</p>
+      <div class="iv-empty-action" th:if="${canOrganise}">
+        <a class="btn secondary btn-sm" href="/organiser/events/new">Create your first event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
+    </div>
   </section>
-  <div data-event-filter th:unless="${events.isEmpty()}"></div>
-  <div class="grid section-space" th:unless="${events.isEmpty()}">
-    <article class="card card-hover campus-card" th:each="event : ${events}" th:attr="data-event-category=${event.details.category}">
-      <span class="pill pill-accent" th:text="${event.details.category}"></span>
-      <h2 th:text="${event.details.title}"></h2>
-      <p class="campus-meta">
-        <svg th:replace="~{fragments :: icon('calendar')}"></svg>
-        <span th:text="${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')}"></span>
-      </p>
-      <p class="campus-meta">
-        <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
-      </p>
-      <a class="textlink" th:href="@{/events/{slug}(slug=${event.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+  <div data-event-filter th:unless="${events.isEmpty()}">
+    <article class="card card-hover campus-card iv-event-card" th:each="event : ${events}" th:attr="data-event-category=${event.details.category}">
+      <div class="iv-event-cover-wrap" th:if="${!event.banner.isEmpty()}">
+        <img class="event-cover" th:src="|/files/${event.banner}?inline=1|" alt="" loading="lazy">
+      </div>
+      <div class="iv-event-card-body">
+        <span class="pill pill-accent" th:text="${event.details.category}"></span>
+        <h2 th:text="${event.details.title}"></h2>
+        <p class="campus-meta">
+          <svg th:replace="~{fragments :: icon('calendar')}"></svg>
+          <span th:text="${time.formatMillis(event.details.startsAt, 'dd MMM yyyy · HH:mm')}"></span>
+        </p>
+        <p class="campus-meta">
+          <svg th:replace="~{fragments :: icon('pin')}"></svg><span th:text="${event.details.venue}"></span>
+        </p>
+        <a class="textlink iv-event-link" th:href="@{/events/{slug}(slug=${event.slug})}">View event <svg th:replace="~{fragments :: icon('arrow')}"></svg></a>
+      </div>
     </article>
   </div>
 </th:block>

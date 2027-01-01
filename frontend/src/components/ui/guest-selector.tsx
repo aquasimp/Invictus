@@ -5,7 +5,8 @@ import { Minus, Plus, UserRound, UsersRound } from 'lucide-react';
 export function TeammateSelector({ field }: { field: HTMLSelectElement }) {
   const [teammates, setTeammates] = useState(Number(field.value));
   const reducedMotion = useReducedMotion();
-  const min = Number(field.options[0].value);
+  const places = Array.from(field.options, option => Number(option.value));
+  const min = places[0];
   const max = Number(field.options[field.options.length - 1].value);
 
   useLayoutEffect(() => {
@@ -45,10 +46,10 @@ export function TeammateSelector({ field }: { field: HTMLSelectElement }) {
       </div>
       <div className="teammate-stepper">
         <button className="ui-icon-button" type="button" aria-label="Remove a teammate place"
-          disabled={teammates === min} onClick={() => changeCount(teammates - 1)}><Minus size={16} aria-hidden /></button>
+          disabled={teammates === min} onClick={() => changeCount(places[places.indexOf(teammates) - 1])}><Minus size={16} aria-hidden /></button>
         <output aria-label="Teammate places">{teammates}</output>
         <button className="ui-icon-button" type="button" aria-label="Add a teammate place"
-          disabled={teammates === max} onClick={() => changeCount(teammates + 1)}><Plus size={16} aria-hidden /></button>
+          disabled={teammates === max} onClick={() => changeCount(places[places.indexOf(teammates) + 1])}><Plus size={16} aria-hidden /></button>
       </div>
     </div>
   </div>;

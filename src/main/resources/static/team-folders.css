@@ -23,20 +23,20 @@
 }
 
 .team-folder-link, .team-folder-open {
-  --folder-hue: #ab7c50;
-  --folder-shade: #715342;
-  --folder-glint: #f0dbba;
-  --folder-glass: #fbf5e9ae;
-  --folder-paper: #fffaf0;
+  --folder-hue: #7360d4;
+  --folder-shade: #423295;
+  --folder-glint: #d8d0ff;
+  --folder-glass: #f4f2ffbf;
+  --folder-paper: #ffffff;
 }
 
-.folder-tone-1 { --folder-hue: #a87a80; --folder-shade: #674550; --folder-glint: #f6d4c7; }
-.folder-tone-2 { --folder-hue: #809176; --folder-shade: #465b51; --folder-glint: #dde0b9; }
-.folder-tone-3 { --folder-hue: #798d9d; --folder-shade: #485564; --folder-glint: #d5dce2; }
+.folder-tone-1 { --folder-hue: #4f7ec9; --folder-shade: #2d4e89; --folder-glint: #cfe3ff; }
+.folder-tone-2 { --folder-hue: #3c8c78; --folder-shade: #20574a; --folder-glint: #c4f0e3; }
+.folder-tone-3 { --folder-hue: #946cb8; --folder-shade: #543772; --folder-glint: #e8d3ff; }
 
 :root[data-theme=dark] :is(.team-folder-link, .team-folder-open) {
-  --folder-glass: #292725ad;
-  --folder-paper: #363333;
+  --folder-glass: #222138b8;
+  --folder-paper: #2d2c44;
 }
 
 .team-folder-link {

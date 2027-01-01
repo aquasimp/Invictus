@@ -13,14 +13,38 @@ public class ProjectStore {
       long id,
       long teamId,
       String team,
+      String track,
       int revision,
       String title,
       String pitch,
       String link,
+      String deckFileToken,
+      String deckFileName,
+      Long deckFileSize,
+      String repoLink,
+      String videoLink,
+      String techStack,
+      String answersJson,
       Instant received,
       String author) {
     public String receipt() {
       return "INV-" + teamId + "-R" + revision;
+    }
+
+    public boolean hasDeck() {
+      return deckFileToken != null && !deckFileToken.isBlank();
+    }
+
+    public String deckSizeLabel() {
+      return deckFileSize == null ? "" : FormSchema.humanBytes(deckFileSize);
+    }
+
+    public List<String> techList() {
+      if (techStack == null || techStack.isBlank()) return List.of();
+      return Arrays.stream(techStack.split(","))
+          .map(String::strip)
+          .filter(s -> !s.isEmpty())
+          .toList();
     }
   }
 
@@ -34,8 +58,12 @@ public class ProjectStore {
 
   private static final String PROJECTS =
       """
-      select p.*,t.name team,a.display_name author from project p join team t on p.team_id=t.id
+      select p.*, t.name team, t.track, a.display_name author,
+             uf.original_name deck_name, uf.size_bytes deck_size
+      from project p
+      join team t on p.team_id=t.id
       join account a on p.author_id=a.id
+      left join uploaded_file uf on uf.token=p.deck_file_token
       """;
 
   private Project map(ResultSet r, int row) throws SQLException {
@@ -43,10 +71,18 @@ public class ProjectStore {
         r.getLong("id"),
         r.getLong("team_id"),
         r.getString("team"),
+        r.getString("track"),
         r.getInt("revision"),
         r.getString("title"),
         r.getString("pitch"),
         r.getString("link"),
+        r.getString("deck_file_token"),
+        r.getString("deck_name"),
+        r.getObject("deck_size", Long.class),
+        r.getString("repo_link"),
+        r.getString("video_link"),
+        r.getString("tech_stack"),
+        r.getString("answers_json"),
         Instant.ofEpochMilli(r.getLong("received_at")),
         r.getString("author"));
   }

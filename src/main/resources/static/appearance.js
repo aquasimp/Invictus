@@ -5,9 +5,23 @@
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let saved;
-  try { saved = localStorage.getItem(key); } catch {}
+  // Prevent a flash of the fallback dashboard before React replaces it.
+  root.dataset.mounting = '';
+  const reveal = () => delete root.dataset.mounting;
+  const fallback = setTimeout(reveal, 6500);
+  document.addEventListener('invictus:ready', () => {
+    clearTimeout(fallback);
+    reveal();
+  }, {once: true});
+  root.dataset.palette = "mono";
+  try {
+    const palette = localStorage.getItem("invictus-palette");
+    if (["pastel", "ocean", "sage"].includes(palette)) root.dataset.palette = palette;
+    saved = localStorage.getItem(key);
+    if (localStorage.getItem("invictus-rail") === "compact") root.dataset.rail = "compact";
+  } catch {}
   let choice = modes.includes(saved) ? saved : "system";
-  let activeTransition;
+  let transitionTimer;
 
   function resolvedTheme() {
     if (choice !== "system") return choice;
@@ -16,32 +30,30 @@
 
   function applyTheme(animate = false) {
     if (root.dataset.theme === resolvedTheme()) return;
-    activeTransition?.skipTransition();
+    clearTimeout(transitionTimer);
 
-    // The snapshot may finish after another click, so use the latest choice.
-    const update = () => { root.dataset.theme = resolvedTheme(); };
-    if (!animate || reducedMotion.matches || document.hidden || !document.startViewTransition) {
-      update();
+    if (!animate || reducedMotion.matches || document.hidden) {
+      root.classList.remove("changing-theme");
+      root.dataset.theme = resolvedTheme();
       return;
     }
 
+    // Use CSS color transitions instead of View Transitions to avoid WebKit
+    // snapshot crashes on mobile viewports while keeping reduced-motion instant.
     root.classList.add("changing-theme");
-    const transition = document.startViewTransition(update);
-    // A faster follow-up click can cancel the snapshot before it is ready.
-    transition.ready.catch(() => {});
-    activeTransition = transition;
-    const cleanup = () => {
-      if (activeTransition !== transition) return;
-      activeTransition = undefined;
+    root.dataset.theme = resolvedTheme();
+    transitionTimer = window.setTimeout(() => {
       root.classList.remove("changing-theme");
-    };
-    transition.finished.then(cleanup, cleanup);
+    }, 260);
   }
 
   applyTheme();
   systemTheme.addEventListener("change", () => applyTheme(true));
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) activeTransition?.skipTransition();
+    if (reducedMotion.matches) {
+      clearTimeout(transitionTimer);
+      root.classList.remove("changing-theme");
+    }
   });
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -62,7 +74,7 @@
       try { localStorage.setItem(key, choice); } catch {}
     });
     window.addEventListener("storage", event => {
-      if (event.key === key) select(modes.includes(event.newValue) ? event.newValue : "system");
+      if (event.key === key || event.key === null) select(modes.includes(event.newValue) ? event.newValue : "system");
     });
   });
 })();

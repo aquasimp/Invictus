@@ -29,11 +29,18 @@ public class CertificateEmail {
   public byte[] draft(Credential credential) {
     try (var out = new ByteArrayOutputStream()) {
       var note = new MimeBodyPart();
+      String summaryLine = credential.isCampus()
+          ? "Activity: " + credential.project() + " (" + credential.awardTitle() + ")"
+              + (credential.team().isBlank() ? "." : " with " + credential.team() + ".")
+          : "Your team, " + credential.team() + ", placed #" + credential.rank()
+              + " with " + credential.project()
+              + (credential.awardTitle() == null || credential.awardTitle().isBlank()
+                  ? "." : " (" + credential.awardTitle() + ").");
       note.setText(
           """
           Hello %s,
 
-          Your certificate for %s is attached. Your team, %s, placed #%d with %s.
+          Your certificate for %s is attached. %s
           Verification reference: %s
 
           Invictus organising desk
@@ -41,9 +48,7 @@ public class CertificateEmail {
               .formatted(
                   credential.holder(),
                   credential.eventTitle(),
-                  credential.team(),
-                  credential.rank(),
-                  credential.project(),
+                  summaryLine,
                   credential.code()),
           "UTF-8");
       var attachment = new MimeBodyPart();
