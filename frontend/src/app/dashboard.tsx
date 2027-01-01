@@ -13,6 +13,8 @@ import { GlassReveal } from '@/components/ui/glass-reveal';
 import { CorbelDashboard, ExportActivity } from '@/components/ui/corbel-dashboard';
 import { cn, formatIstToday } from './data';
 import { Shortcuts } from './navigation';
+import { Portal } from './explore/art';
+import './explore/hero.css';
 import type { HomeBanner, HomeData, NavItem } from './types';
 
 export function Countdown({ deadline }: { deadline: number }) {
@@ -108,6 +110,7 @@ export function DashboardView({ data, links }: { data: HomeData; links: NavItem[
   const date = formatIstToday();
   return (
     <>
+      <Portal />
       <div className="home-heading">
         <h1>Overview</h1>
         <span>

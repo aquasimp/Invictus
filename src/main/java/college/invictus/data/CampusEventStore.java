@@ -205,7 +205,7 @@ public class CampusEventStore {
     if (prefix.isEmpty()) prefix = "event";
     if (Set.of("demo", "new", "events", "login", "logout", "register", "admin", "organiser", "participant", "judge",
         "hackathon", "schedule", "announcements", "teams", "projects", "leaderboard", "certificates",
-        "verify", "submission", "error", "account", "files", "oauth2", "api").contains(prefix)) prefix += "-event";
+        "verify", "submission", "error", "account", "files", "oauth2", "api", "explore").contains(prefix)) prefix += "-event";
     String slug = prefix;
     for (int n = 2; linkTaken(slug); n++) slug = prefix + "-" + n;
     return slug;

@@ -2,7 +2,7 @@
 // https://21st.dev/@codeandchill/components/corbel-sales-dashboard
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { MotionConfig, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'framer-motion';
-import { Check, Download, Palette } from 'lucide-react';
+import { Check, ChevronDown, Download, Palette } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import type { ActivityDay, MetricItem, NavItem } from '@/app/types';
 
@@ -16,10 +16,31 @@ const palettes = [
 export function PalettePicker() {
   const root = document.documentElement;
   const [choice, choose] = useState(root.dataset.palette ?? 'mono');
+  const saved = useRef(choice);
+  const active = palettes.find(([key]) => key === choice) ?? palettes[0];
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const restore = () => {
+      let value = saved.current;
+      try { value = localStorage.getItem('invictus-palette') ?? 'mono'; } catch { /* Session only */ }
+      if (!palettes.some(([key]) => key === value)) value = 'mono';
+      root.dataset.palette = saved.current = value;
+      choose(value);
+      setOpen(false);
+    };
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === 'invictus-palette') restore();
+    };
+    window.addEventListener('storage',sync);
+    window.addEventListener('pageshow',restore);
+    return () => {
+      window.removeEventListener('storage',sync);
+      window.removeEventListener('pageshow',restore);
+    };
+  },[root]);
   useEffect(() => {
     if (!open) return;
     const menu = popup.current!;
@@ -37,33 +58,45 @@ export function PalettePicker() {
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     return () => {
+      root.dataset.palette = saved.current;
       window.removeEventListener('resize', position);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
     };
-  }, [open]);
+  }, [open,root]);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   return <>
-    <button type="button" className="palette-choice" ref={trigger} title="Colour palette"
+    <button type="button" className="palette-choice" ref={trigger} title={'Colour palette · '+active[1]}
       aria-label="Colour palette" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => setOpen(!open)} onKeyDown={e => {
         if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); }
       }}>
       <Palette size={17} aria-hidden />
+      <span className="palette-current" aria-hidden>
+        <span className="palette-chips">{active.slice(2).map(color => <i key={color} style={{background:color}} />)}</span>
+        {active[1]}<ChevronDown size={14} />
+      </span>
     </button>
     {open && createPortal(<div id={id} ref={popup} role="menu" aria-label="Colour palette" className="palette-menu"
+      onPointerLeave={() => { root.dataset.palette = saved.current; }}
       onKeyDown={e => {
         const items = Array.from(e.currentTarget.querySelectorAll('button'));
         const i = items.indexOf(document.activeElement as HTMLButtonElement);
         if (e.key === 'Escape') return close();
         const n = ({ArrowDown:i+1, ArrowUp:i-1, Home:0, End:items.length-1} as Record<string,number>)[e.key];
-        if (n !== undefined) { e.preventDefault(); items[(n+items.length)%items.length].focus(); }
+        if (n !== undefined) {
+          e.preventDefault();
+          const next = (n+items.length)%items.length;
+          items[next].focus();
+          root.dataset.palette = palettes[next][0];
+        }
       }}>
       <strong>Colour palette</strong>
       {palettes.map(([key,name,...colors]) => <button type="button" role="menuitemradio" key={key}
+        onPointerEnter={e => { if (e.pointerType === 'mouse') root.dataset.palette = key; }}
         aria-checked={choice===key} tabIndex={-1} onClick={() => {
           choose(key);
-          root.dataset.palette = key;
+          root.dataset.palette = saved.current = key;
           try { localStorage.setItem('invictus-palette',key); } catch { /* Session only */ }
           close();
         }}>
@@ -78,7 +111,7 @@ export function DashboardTabs({ links }: { links: NavItem[] }) {
   return <>
     <a className="brand" href="/"><img className="brandmark" src="/mark.svg" alt="" />Invictus</a>
     <nav aria-label="Primary" className="corbel-tabs">
-      {links.filter(item => ['/', '/events', '/teams', '/projects', '/leaderboard'].includes(item.href))
+      {links.filter(item => ['/', '/explore', '/events', '/teams', '/leaderboard'].includes(item.href))
         .map(item => <a href={item.href} key={item.href} aria-current={item.current ? 'page' : undefined}>
           {item.href === '/' ? 'Dashboard' : item.href === '/events' ? 'Events' : item.label}
         </a>)}

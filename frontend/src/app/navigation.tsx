@@ -8,6 +8,11 @@ import {
   ChevronRight,
   ClipboardList,
   Clock3,
+  Compass,
+  GraduationCap,
+  UserRoundSearch,
+  Bookmark,
+  Inbox,
   FileBadge,
   Flag,
   FolderKanban,
@@ -32,6 +37,11 @@ import { cn } from './data';
 
 const iconByKey: Record<string, LucideIcon> = {
   home: House,
+  compass: Compass,
+  learn: GraduationCap,
+  people: UserRoundSearch,
+  saved: Bookmark,
+  inbox: Inbox,
   overview: House,
   board: Medal,
   notice: Bell,
@@ -62,7 +72,9 @@ export function navIcon(iconKey: string): LucideIcon {
 
 function ThemeButton() {
   const root = document.documentElement;
+  const trigger = useRef<HTMLButtonElement>(null);
   const [dark, setDark] = useState(root.dataset.theme === 'dark');
+  const press = useRef<number | null>(null);
   useEffect(() => {
     const sync = () => setDark(root.dataset.theme === 'dark');
     const observer = new MutationObserver(sync);
@@ -70,16 +82,36 @@ function ThemeButton() {
     sync();
     return () => observer.disconnect();
   }, [root]);
+  function options() {
+    const menu = document.getElementById('dock-appearance');
+    if (!menu || menu.matches(':popover-open')) return;
+    const anchor = trigger.current!.getBoundingClientRect();
+    menu.style.setProperty('--anchor-y', anchor.top + anchor.height / 2 + 'px');
+    menu.showPopover();
+    menu.querySelector<HTMLInputElement>('input:checked')?.focus({preventScroll:true});
+  }
   const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
-  return <button className="dock-theme" type="button" title={label} aria-label={label}
-    onClick={() => document.getElementById(dark ? 'theme-light' : 'theme-dark')?.click()}>
+  return <button ref={trigger} className="dock-theme" type="button" aria-label={label}
+    title={label + ' · Hold for System, Light or Dark'}
+    aria-description="Hold or press the up arrow for System, Light or Dark" aria-controls="dock-appearance"
+    onPointerDown={e => { press.current = e.timeStamp; }}
+    onPointerCancel={() => { press.current = null; }}
+    onContextMenu={e => { e.preventDefault(); options(); }}
+    onKeyDown={e => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); options(); }
+    }}
+    onClick={e => {
+      // Open after release so native popover dismissal cannot swallow a long press.
+      if (e.detail && press.current !== null && e.timeStamp - press.current >= 450) return options();
+      document.getElementById(dark ? 'theme-light' : 'theme-dark')?.click();
+    }}>
     {dark ? <Sun size={19} aria-hidden /> : <Moon size={19} aria-hidden />}
   </button>;
 }
 
 export function PhoneDock({ links }: { links: NavItem[] }) {
   return <nav className="phone-dock" aria-label="Quick navigation">
-    {links.filter(link => ['/', '/events', '/teams', '/announcements'].includes(link.href)).map(link => {
+    {links.filter(link => ['/', '/explore', '/events', '/teams', '/announcements'].includes(link.href)).map(link => {
       const Icon = navIcon(link.icon);
       return <a key={link.href} href={link.href} aria-label={link.label} title={link.label}
         aria-current={link.current ? 'page' : undefined}><Icon size={19} aria-hidden /></a>;

@@ -126,6 +126,16 @@ body,body.auth {background:radial-gradient(ellipse at top left,var(--cb-mesh-a),
 .palette-choice {position:relative;display:flex;align-items:center;justify-content:center;border-radius:30px;background:var(--cb-glass);width:36px;height:36px}
 .palette-choice {min-height:36px;padding:0;color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px #00000009}
 .palette-choice:is(:hover,[aria-expanded=true]) {background:var(--cb-pill);color:var(--cb-on-pill)}
+.palette-current {display:none}
+.palette-choice::after {content:"";position:absolute;bottom:1px;right:0;width:10px;height:10px;border-radius:50%;border:2px solid var(--cb-float);background:var(--cb-primary)}
+:root[data-palette="pastel"] .palette-choice::after {background:var(--cb-coral)}
+@media(min-width:761px) {
+ .workspace-shell .palette-choice {width:135px}
+ .workspace-shell .palette-choice>svg,.workspace-shell .palette-choice::after {display:none}
+ .workspace-shell .palette-current {display:flex;align-items:center;gap:8px;font:560 13px/1 var(--font-sans)}
+ .palette-chips {display:flex;padding-left:5px}
+ .palette-chips i {width:14px;height:14px;margin-left:-5px;border-radius:50%;border:1.5px solid var(--cb-float);box-shadow:0 0 0 1px #0001}
+}
 .palette-menu {position:fixed;z-index:9999;width:min(252px,calc(100vw - 20px));max-height:calc(100svh - 88px);overflow:auto;padding:7px;background:var(--cb-float);color:var(--ink);border-radius:20px;box-shadow:var(--cb-shadow-pop);border:1px solid var(--line);transform-origin:top right}
 .palette-menu strong {display:block;padding:9px 12px 10px;font-size:13px;color:var(--muted)}
 .palette-menu button {color:inherit;background:none;box-shadow:none;border:0;display:flex;width:100%;padding:11px;gap:12px;justify-content:start;border-radius:13px;font-size:14px;font-weight:540}
@@ -205,8 +215,8 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
 }
 @media(max-width:1230px) { .corbel-tabs {display:none} }
 @media(max-width:760px) {
- .corbel-top {display:none}
- body.workspace-shell [data-finder] {margin-right:auto}
+ .corbel-top .brand {font-size:18px;padding-inline:2px;gap:6px}
+ .corbel-top .brandmark {width:25px;height:25px;border-radius:8px}
  body.workspace-shell .workspace>header {gap:4px;padding-inline:7px}
 }
 .home-heading {margin-bottom:10px}
@@ -267,13 +277,24 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
  .mix-body {gap:4%}
 }
 
-/* The same theme preference drives the desktop rail, mobile dock and header. */
+/* One theme control in the navigation, with the native three-way picker on hold. */
 .phone-dock {display:none}
+#dock-appearance {
+  position:fixed;inset:clamp(12px,calc(var(--anchor-y, 80vh) - 31px),calc(100dvh - 80px)) auto auto 82px;
+  margin:0;width:min(270px,calc(100vw - 24px));padding:6px;border-radius:40px;
+  background:var(--cb-float);color:var(--cb-text);border:1px solid var(--edge);box-shadow:var(--cb-shadow-pop);
+}
+#dock-appearance .theme-options label {min-height:40px;width:auto;padding:0 5px}
+#dock-appearance .theme-options label span {position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+#dock-appearance .theme-options input:checked + label {color:var(--cb-on-pill)}
+button.dock-theme {touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+button.dock-theme:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
 /* Anchor the theme button to the rail, outside the scrolling links. */
 @media(min-width:761px) {
  body.workspace-shell #sidebar .navscroll {margin-bottom:48px;scroll-padding-block:4px}
  .rail-theme {position:absolute;inset:auto 7px 7px;display:grid;place-items:center}
- .rail-theme .dock-theme:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+ [data-rail=compact] .phone-dock {display:block;position:fixed;bottom:18px;left:16px;z-index:12;background:var(--cb-dock);color:var(--cb-on-dock);border:1px solid var(--line);border-radius:50%;backdrop-filter:blur(22px)}
+ [data-rail=compact] .phone-dock a {display:none}
 }
 .phone-dock a,button.dock-theme {
  display:grid;place-items:center;background:transparent;color:inherit;border:none;border-radius:50%;
@@ -289,10 +310,11 @@ body.workspace-shell .find-trigger :is(span,kbd) {display:none}
  .phone-dock {
   position:fixed;z-index:12;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:4px;padding:6px;border-radius:40px;background:var(--cb-dock);
-  color:var(--cb-on-dock);box-shadow:0 8px 26px #0003;border:1px solid var(--line);
+  color:var(--cb-on-dock);box-shadow:0 8px 26px #0003;border:1px solid var(--line);backdrop-filter:blur(22px);
  }
  .phone-dock a,.phone-dock .dock-theme {width:44px;height:44px}
- body.drawer-open .phone-dock,body:has(:is(input,textarea,[contenteditable=true]):focus) .phone-dock {display:none}
+ body.drawer-open .phone-dock,body:has(:is(input:not([type=radio]),textarea,[contenteditable=true]):focus) .phone-dock {display:none}
+ #dock-appearance {inset:auto 0 calc(82px + env(safe-area-inset-bottom));margin-inline:auto}
  .workspace-shell .workspace {padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  .workspace-shell .workspace>main {padding-bottom:26px}
  html:has(.phone-dock) {scroll-padding-bottom:90px}
@@ -386,6 +408,7 @@ body.workspace-shell,body.auth {
 .workspace-shell .panel-head h2 {min-width:0}
 .workspace-shell .navscroll {scroll-padding-block:8px 56px}
 @media(max-width:350px) {
+ .corbel-top .brandmark {display:none}
  .workspace-shell .workspace>header {gap:2px;padding-inline:4px}
  .workspace-shell .theme-options label {min-width:28px}
  .workspace-shell .workspace>header .btn-sm {padding-inline:7px}
@@ -396,6 +419,7 @@ body.workspace-shell,body.auth {
 .palette-host {min-width:36px}
 body.workspace-shell [data-finder]:empty {width:36px}
 @media(min-width:761px) {
+ .workspace-shell .palette-host {min-width:135px}
  body.workspace-shell [data-finder]:empty {width:74px}
 }
 @media(min-width:1231px) {

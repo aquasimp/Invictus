@@ -1,12 +1,18 @@
-# Invictus Event Manager
+# Invictus
 
-**Campus events and hackathons, from registration to verified certificates.**
+**Campus events, competitions and early careers in one workspace.**
 
-Invictus gives each campus event a shareable page with a schedule and activity signups. For a judged hackathon, teams can submit revisions, judges can review the current work, and organisers can check scoring coverage before publishing results.
+Open **Explore** to find jobs and internships, compare skill requirements, book mentoring, build a team or submit a project. Organisers can publish opportunities, design timed assessments, invite candidates and review applications. The event workspace handles registration, QR check-in, judging, results and certificates.
 
-[Quick start](#quick-start) · [Event workflow](#event-workflow) · [Architecture](#architecture) · [Build and test](#build-and-test) · [Configuration](#configuration) · [Build status](https://github.com/aquasimp/Invictus/actions/workflows/verify.yml)
+[Quick start](#quick-start) · [Explore guide](docs/explore.md) · [Event workflow](#event-workflow) · [Architecture](#architecture) · [Build and test](#build-and-test) · [Configuration](#configuration) · [Build status](https://github.com/aquasimp/Invictus/actions/workflows/verify.yml)
 
 ## Interface preview
+
+![Invictus Explore with sample opportunities in the disposable preview](docs/explore.png)
+
+After packaging, run `npm --prefix frontend run preview:explore` from the repository root for a local, disposable demo. The process prints its address and temporary logins. Sample opportunities, people and project data live only in the demo's memory. The demo includes local checkout, refund, Slack and recruiting webhook simulators.
+
+See the [hiring platform guide](docs/platform.md) to start the local AI interviewer, run JavaScript challenges, review consent-based assessments and connect Stripe or an enterprise receiver.
 
 ![Invictus dashboard with the Pastel palette, activity chart and submission gauge](docs/dashboard.jpg)
 
@@ -44,7 +50,7 @@ export INVICTUS_ADMIN_EMAIL INVICTUS_ADMIN_PASSWORD
 ./mvnw spring-boot:run
 ```
 
-Open [localhost:8080](http://localhost:8080) and sign in. In **Administration**, create organiser and judge accounts. Bootstrap credentials apply only when the database has no admin. Changing those variables later will not reset an existing account.
+Open [Explore](http://localhost:8080/explore) and sign in. Open **Host studio** to create a listing. In **Administration**, create organiser and judge accounts. Bootstrap credentials apply only when the database has no admin. Changing those variables later will not reset an existing account.
 
 ## Event workflow
 
@@ -57,7 +63,9 @@ Open [localhost:8080](http://localhost:8080) and sign in. In **Administration**,
 
 The dashboard shows 14 calendar days of activity in IST. Each team contributes its first submission once. Revisions do not inflate the chart. Export the daily totals as CSV or select a day to inspect its count.
 
-Use the palette button to choose **Mono**, **Pastel**, **Ocean** or **Sage**. The system, light and dark settings work independently. Both preferences persist in the browser.
+Use the palette button to preview **Mono**, **Pastel**, **Ocean** or **Sage** with the pointer or arrow keys. Select one to save it, or press Escape to cancel. The artwork, cards and practice screens follow your selection.
+
+Tap the sun or moon at the bottom of the navigation to switch between light and dark. Hold and release, right-click or press ↑ on that button for **System**, **Light** and **Dark**. Sign-in and registration keep these choices in the header. Both preferences persist independently in the browser.
 
 ### What happens when plans change?
 
@@ -96,7 +104,7 @@ After packaging, run the [Playwright scenarios](docs/reference.md#browser-regres
 
 ## Deployment
 
-The JAR runs on Java 25 without Node.js. The default H2 database lives under `./data`. Use a single Java instance with persistent storage for a live event. A static frontend host alone cannot run sign-in, uploads or judging.
+The JAR runs on Java 25. Code lab also needs Node.js 24 at runtime. The default H2 database lives under `./data`. Use a single Java instance with persistent storage for a live event. A static frontend host alone cannot run sign-in, uploads or judging.
 
 - [Environment variables and OAuth](docs/reference.md#configuration-and-tests)
 - [Disposable local preview](docs/reference.md#local-preview-with-disposable-data)

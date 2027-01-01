@@ -6,6 +6,8 @@
 </th:block>
 <th:block th:fragment="reactAssets">
   <link rel="stylesheet" href="/invictus-ui/controls.css">
+  <link th:if="${template == 'admin' or template == 'campus-event-form' or (openTeams != null and !openTeams.isEmpty())}"
+        rel="stylesheet" href="/invictus-ui/selector.css">
   <script type="module" src="/invictus-ui/controls.js"></script>
 </th:block>
 <div th:fragment="dateField(id, label, value, required, preserve, help)" class="field">

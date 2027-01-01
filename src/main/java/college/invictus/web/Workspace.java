@@ -74,6 +74,8 @@ public class Workspace {
   }
 
   static String campusDestination(String path) {
+    if (path != null && path.matches("/explore(?:/(?:learn|people|activity|studio|inbox|profile|showcase|code|interview|integrations|(?:item|person|chat|studio|code|interview)/[a-z0-9-]{1,100}))?"))
+      return path;
     return path != null && CAMPUS_PATH.matcher(path).matches() ? path : null;
   }
 
@@ -116,7 +118,15 @@ public class Workspace {
       boolean judgedActive, Account actor, boolean canOrganise, boolean isAdmin,
       boolean hasTeam, String csrf, String path) {
     List<Map<String, Object>> nav = new ArrayList<>();
-    addNav(nav, "/", "Home", "Campus", "home", section, path);
+    addNav(nav, "/", "Home", "Invictus", "home", section, path);
+    addNav(nav, "/explore", "Explore", "Invictus", "compass", section, path);
+    addNav(nav, "/explore/learn", "Learn & practice", "Invictus", "learn", section, path);
+    addNav(nav, "/explore/people", "Find teammates", "Invictus", "people", section, path);
+    if (canOrganise) addNav(nav, "/explore/studio", "Host studio", "Invictus", "desk", section, path);
+    if (actor != null) {
+      addNav(nav, "/explore/activity", "My activity", "Invictus", "saved", section, path);
+      addNav(nav, "/explore/inbox", "Inbox", "Invictus", "inbox", section, path);
+    }
     addNav(nav, "/events", "Campus events", "Campus", "calendar", section, path);
     if (canOrganise) {
       addNav(nav, "/organiser/events", "Manage campus events", "Campus", "settings", section, path);

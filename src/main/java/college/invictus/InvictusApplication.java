@@ -10,6 +10,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class InvictusApplication {
   public static void main(String[] args) {
     SpringApplication.run(InvictusApplication.class, args);

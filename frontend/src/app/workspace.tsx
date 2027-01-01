@@ -15,6 +15,7 @@ import './workspace.css';
 import './invictus.css';
 import './corbel.css';
 import { PalettePicker, DashboardTabs } from '@/components/ui/corbel-dashboard';
+import type { Board } from './explore/model';
 
 function PasswordToggle({ field }: { field: HTMLInputElement }) {
   const [visible, setVisible] = useState(false);
@@ -228,6 +229,13 @@ export function startWorkspace() {
   }
 
   const shell = readPayload<ShellData>('#shell-payload');
+  const explore = document.querySelector<HTMLElement>('[data-explore]');
+  const board = readPayload<Board>('#explore-payload');
+  if (explore && board && shell) {
+    void import('./explore/Explore').then(({ Explore }) => {
+      createRoot(explore).render(<Explore data={board} shell={shell}/>);
+    });
+  }
   const nav = document.querySelector<HTMLElement>('.navscroll');
   const finder = document.querySelector<HTMLElement>('[data-finder]');
   const links = shell?.nav ?? [];

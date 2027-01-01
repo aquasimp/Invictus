@@ -80,6 +80,7 @@ public class AccountController {
     if (next == null && !events.event().active()) next = "/events";
     var page = ws.authPage("register", "Join Invictus", next == null
             ? "Create a participant account to get your check-in pass."
+            : next.startsWith("/explore") ? "Save opportunities, build your profile and apply."
             : "Create one account to register for campus activities.")
         .addObject("next", next)
         .addObject("providers", providers.options());
@@ -140,6 +141,7 @@ public class AccountController {
           : service.registerSocial(profile.identity(), name, skills, college, selection, request);
       ws.signIn(account, 0);
       ws.flash(destination == null ? "Registration complete. Your check-in pass is ready."
+          : destination.startsWith("/explore") ? "Account created. Welcome to Invictus."
           : "Account created. Choose an activity to register.");
       return go(destination == null ? account.deskPath() : destination);
     } catch (EventRuleException problem) {

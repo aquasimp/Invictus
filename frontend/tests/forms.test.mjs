@@ -102,7 +102,7 @@ test('Form studio, registration, team intake and campus signups', { timeout: 120
   await submit(admin, 'form[action$="/team"] > button');
   const student = await open(360);
   await student.goto('/');
-  await student.locator('label[for=theme-light]').click();
+  await student.locator('.phone-dock .dock-theme').click();
   await student.waitForSelector('html[data-theme=light]');
   await student.goto('/register');
   assert.equal(await student.locator('html').getAttribute('data-theme'), 'light');
@@ -419,6 +419,8 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   await page.locator('.cb-heat').waitFor();
   assert.equal(await page.locator('.cb-heat button').count(), 42);
   const palettes = page.getByRole('button', {name:'Colour palette'});
+  assert.equal(await page.locator('.workspace > header .theme-switch').count(), 0);
+  assert.equal(await page.locator('.dock-theme:visible').count(), 1);
   for (const choice of ['pastel','ocean','sage','mono']) {
     await palettes.click();
     await page.getByRole('menuitemradio', {name:choice}).click();
@@ -426,12 +428,19 @@ test('Workspace navigation, dashboard metrics, countdown and password visibility
   }
   await palettes.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
+  await page.locator('html[data-palette=pastel]').waitFor();
   await page.keyboard.press('Escape');
+  await page.locator('html[data-palette=mono]').waitFor();
   assert.equal(await palettes.getAttribute('aria-expanded'), 'false');
+  await page.locator('#sidebar .dock-theme').press('ArrowUp');
+  await page.locator('#dock-appearance:popover-open').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#dock-appearance').waitFor({ state: 'hidden' });
   await page.locator('#sidebar .dock-theme').click();
   await page.locator('html[data-theme=dark]').waitFor();
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await page.locator('html[data-rail=compact]').waitFor();
+  assert.equal(await page.locator('.dock-theme:visible').count(), 1);
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   const bars = page.locator('.cb-bars button');
   assert.equal(await bars.count(), 14);

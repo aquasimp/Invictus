@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build",
-    "test:ui": "node --test tests/forms.test.mjs"
+    "build": "tsc --noEmit && vite build && npm run build:worker",
+    "build:worker": "esbuild scripts/code-worker.mjs --platform=node --format=cjs --bundle --target=node24 --outfile=../target/classes/sandbox/worker.cjs && node scripts/worker-notice.mjs",
+    "test:ui": "node --test --test-concurrency=1 tests/forms.test.mjs tests/explore.test.mjs tests/platform.test.mjs",
+    "preview:explore": "node scripts/preview.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.22",
@@ -16,10 +18,13 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "playwright-core": "1.65.1",
+    "quickjs-emscripten-core": "0.32.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "7.3.8"

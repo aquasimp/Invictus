@@ -1,0 +1,174 @@
+.xp .xp-box:not(.xp-feature) > .xp-label {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 6px 10px;
+  background: var(--xp-accent);
+  color: var(--xp-ink);
+  border-radius: 99px;
+  letter-spacing: 0.1em;
+}
+.xp-workbenches,
+.xp-rounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.xp-workbenches a,
+.xp-coach-art {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 22px;
+  border-radius: 22px;
+  background: var(--xp-night-surface);
+  color: white;
+  font-size: 20px;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+}
+.xp-workbenches a:hover {
+  box-shadow: var(--cb-shadow-lift);
+  transform: translateY(-2px);
+}
+.xp-workbenches a:first-child,
+.xp-coach-art {
+  background:
+    repeating-radial-gradient(ellipse at 93% 176%, transparent 0px 10px, #16161616 11px 12px), var(--xp-accent);
+  color: var(--xp-ink);
+  border: 1px solid color-mix(in srgb, var(--xp-ink) 10%, transparent);
+}
+.xp-workbenches svg {
+  flex: none;
+}
+.xp-workbenches svg:last-child {
+  margin-left: auto;
+}
+.xp .xp-workbenches small {
+  display: block;
+  color: inherit;
+  opacity: 0.82;
+  margin-top: 5px;
+}
+.xp-coach-art {
+  min-height: 116px;
+}
+.xp-rounds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.xp-rounds span {
+  border-top: 4px solid var(--edge);
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.xp-rounds span[data-active='true'] {
+  border-color: var(--cb-primary);
+  color: var(--ink);
+  font-weight: 650;
+}
+.xp-coaching,
+.xp-case {
+  border-radius: 14px;
+  background: var(--cb-well);
+  padding: 16px;
+}
+.xp-case code {
+  display: block;
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.xp-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--xp-shade);
+  border-radius: 24px;
+  color: white;
+  padding: 22px;
+}
+.xp .xp-editor small {
+  color: var(--xp-subtle);
+}
+.xp .xp-editor textarea[aria-label] {
+  flex: auto;
+  min-height: 260px;
+  white-space: pre-wrap;
+  background: var(--xp-midnight);
+  color: var(--xp-highlight);
+  caret-color: white;
+  border-color: #ffffff20;
+  tab-size: 2;
+  font:
+    15px/1.7 Consolas,
+    monospace;
+  padding: 18px;
+}
+.xp .xp-editor button {
+  background: var(--xp-accent);
+  color: var(--xp-ink);
+}
+.xp .xp-editor button.alt {
+  background: #ffffff17;
+  color: #fff;
+}
+.xp .xp-categories a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 90px;
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+.xp .xp-categories a[aria-current] {
+  background: var(--cb-pill);
+  color: var(--cb-on-pill);
+}
+.xp details > summary {
+  cursor: pointer;
+  color: inherit;
+  font-weight: 600;
+  margin-block: 12px;
+}
+.xp details article + article {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .xp .xp-problems.xp-categories {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+  .xp .xp-problems a {
+    white-space: normal;
+    justify-content: center;
+    text-align: center;
+    border-radius: 17px;
+    padding: 9px 5px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .xp .xp-problems a svg {
+    flex: none;
+  }
+  .xp-workbenches,
+  .xp .xp-lab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xp-editor {
+    padding: 14px;
+  }
+  .xp-workbenches a {
+    padding: 18px 16px;
+    font-size: 18px;
+  }
+  .xp-rounds {
+    gap: 6px;
+  }
+  .xp-rounds span {
+    font-size: 12px;
+  }
+}

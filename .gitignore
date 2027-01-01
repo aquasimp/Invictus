@@ -5,3 +5,6 @@
 /Invictus.zip
 *.log
 /.vscode/
+/.env
+/.env.local
+/.invictus-local/
