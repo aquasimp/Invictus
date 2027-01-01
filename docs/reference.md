@@ -135,25 +135,38 @@ java -jar .\target\invictus-1.0.0.jar --server.address=127.0.0.1 --server.port=8
 
 Open [http://127.0.0.1:8181/](http://127.0.0.1:8181/). Stop with `Ctrl+C`.
 
-### Deploy a development demo to Zoho Catalyst
+### Invictus on AppSail and Sites
 
-In Catalyst **Development**, open **Serverless -> Compute -> AppSail -> Deploy from Console**. [AppSail console guide](https://docs.catalyst.zoho.com/en/serverless/help/appsail/catalyst-managed-runtimes/deploy-from-console/)
+Sites serves the frontend assets and forwards dynamic requests to Spring Boot on AppSail. The [worker](../deployment/appsail/worker.mjs) supplies a server credential and the current database version. [SiteStorage](../src/main/java/college/invictus/data/SiteStorage.java) restores a working H2 file in a temporary directory. After a change, it waits for the private bucket to confirm a conditional write before returning success. This profile overrides `INVICTUS_DB`. The ordinary standalone JAR still uses its configured database.
+
+#### Build a matched release
+
+Use a fresh checkout with JDK 21, Node 24, npm and Python 3.11+. Keep the Sites checkout separate from the build directory. Maven's `clean` goal removes everything under `target`.
+
+1. Use the existing Site and its private R2 binding `BUCKET`. Preserve its project ID and secret `INVICTUS_GATEWAY`. For a new pairing, use 32 random bytes encoded as 64 lowercase hex characters for that secret. Set `INVICTUS_GATEWAY_DIGEST` in the packaging environment to the lowercase SHA-256 hex digest of the **ASCII text** of the secret. The digest can also be reused from `invictus.site.key-digest` in a previous private release. Keep the secret and all release artifacts outside version control.
+2. Set `SITE_ORIGIN` and `APPSAIL_ORIGIN` to the two trusted HTTPS origins without trailing slashes. Verify the target AppSail service belongs to this deployment before giving it access to the Site. Set `NODE_LINUX_X64` to an extracted, checksum-verified official Node 24 Linux x64 distribution containing `bin/node` and `LICENSE`.
+3. Run the build, restart test and packager from the repository root.
 
 ```powershell
-.\mvnw.cmd clean verify
+.\mvnw.cmd --batch-mode --no-transfer-progress "-Djava.version=21" verify
 if ($LASTEXITCODE -ne 0) { throw 'Invictus build failed.' }
-Compress-Archive -Path .\target\invictus-1.0.0.jar -DestinationPath .\target\invictus-appsail.zip -Force
+node deployment/appsail/restart.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Restart test failed.' }
+python deployment/appsail/package.py --site $env:SITE_ORIGIN --appsail $env:APPSAIL_ORIGIN --node $env:NODE_LINUX_X64
+if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
 ```
 
-Select **Catalyst-Managed Runtime -> Java 25 -> Java SE**, upload `target/invictus-appsail.zip`, and set the startup command to `java -jar invictus-1.0.0.jar`. Invictus reads `X_ZOHO_CATALYST_LISTEN_PORT`, so port `9000` works out of the box.
+The [restart test](../deployment/appsail/restart.test.mjs) runs the Worker with a local bucket substitute. It registers an isolated account, submits code, stops Java, starts another process on an empty disk and checks the saved progress. It also simulates a rejected checkpoint. CI runs this test on Java 21 and the Maven suite on both Java 21 and 25.
 
-Set these environment variables in AppSail:
+#### Publish and verify
 
-| Variable | Value |
-| --- | --- |
-| `INVICTUS_ADMIN_EMAIL` | Admin login email |
-| `INVICTUS_ADMIN_PASSWORD` | Password (12+ chars, max 72 UTF-8 bytes) |
-| `INVICTUS_SECURE_COOKIES` | `true` |
-| `INVICTUS_DB` | `jdbc:h2:mem:invictus;DB_CLOSE_DELAY=-1` |
+1. In the [AppSail console](https://docs.catalyst.zoho.com/en/serverless/help/appsail/catalyst-managed-runtimes/deploy-from-console/), upload `target/appsail-release/invictus-appsail.zip` to the intended Java 21 Java SE service. Use `java -XX:TieredStopAtLevel=1 -Xmx216m -jar invictus-1.0.0.jar` for the current memory profile. The application reads `X_ZOHO_CATALYST_LISTEN_PORT`. Configure `INVICTUS_ADMIN_EMAIL`, `INVICTUS_ADMIN_PASSWORD` (12+ characters, up to 72 UTF-8 bytes) and `INVICTUS_SECURE_COOKIES=true` in that environment.
+2. Synchronize `target/appsail-release/site/` into the matching Sites source checkout. Replace the generated `public/` contents and preserve the existing `preview.jpg`, `.openai/hosting.json`, private bucket and secret. Run `node build.mjs` there, then package and publish the Worker through Sites. Pointing a new Site at a different bucket starts a separate database.
+3. Open `/explore` on the Site. Check for HTTP 200, `X-Invictus-Backend: appsail` and real sign-in. Anonymous access to `/_invictus/state` should return 404. Verify a private account can save a lesson and solve a challenge. After the [AppSail overview](https://docs.catalyst.zoho.com/en/serverless/help/appsail/console/overview/) shows zero instances, sign in again and confirm both records. Avoid repeated health requests during the idle window.
+4. Keep the previous matching release pair for rollback. Preserve the private bucket and verify schema compatibility before restoring a previous build. A 503 after a write means confirmation failed. Reload and check the result before retrying.
 
-The in-memory database resets on instance restart. For a live event with persistent H2 storage, run on a single Java host with a persistent disk and point `INVICTUS_DB` at that path. The proxy app in `deployment/slate` forwards requests to AppSail; update `appSailOrigin` in `next.config.mjs` when changing the backend URL and zip `package.json`, `package-lock.json`, `next.config.mjs`, and `pages/` at the archive root (Next.js, Node 22, `.next`).
+#### Operating limits
+
+The private bucket holds one current checkpoint. This protects against instance replacement. Keep independent backups and rehearse recovery before accepting important submissions. Sessions live in the Java process, so users may need to sign in again after a restart. Requests are serialized per instance. The working file limit is 96 MiB and the compressed checkpoint limit is 64 MiB, including attachments. For high traffic or large uploads, move state to a shared transactional database and store attachments separately.
+
+The public Site and the Catalyst environment are independent. A `.development.` backend still runs in Catalyst Development. [Catalyst Production](https://docs.catalyst.zoho.com/en/getting-started/quick-start-guide/) requires billing setup and a separate deployment. Verify the destination environment, its secrets, storage and recovery plan before changing the gateway origin. Configure and validate [external providers](platform.md) separately.

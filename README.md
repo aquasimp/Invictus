@@ -104,11 +104,11 @@ After packaging, run the [Playwright scenarios](docs/reference.md#browser-regres
 
 ## Deployment
 
-The JAR runs on Java 25. Code lab also needs Node.js 24 at runtime. The default H2 database lives under `./data`. Use a single Java instance with persistent storage for a live event. A static frontend host alone cannot run sign-in, uploads or judging.
+The default build targets Java 25. The AppSail build targets Java 21 and serves the public Site through its gateway. Code lab needs Node.js 24 at runtime. For a standalone deployment, run one Java instance with persistent storage for the default H2 database under `./data`.
 
 - [Environment variables and OAuth](docs/reference.md#configuration-and-tests)
 - [Disposable local preview](docs/reference.md#local-preview-with-disposable-data)
-- [Zoho Catalyst development deployment](docs/reference.md#deploy-a-development-demo-to-zoho-catalyst)
+- [Zoho AppSail and Sites deployment, restart checks and operating limits](docs/reference.md#invictus-on-appsail-and-sites)
 - [Dashboard and Particle Agent credits](docs/reference.md#dashboard-and-interactions)
 
 ## License
