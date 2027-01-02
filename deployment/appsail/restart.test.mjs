@@ -15,6 +15,52 @@ import worker from './worker.mjs';
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const jar = resolve(process.argv[2] ?? 'target/invictus-1.0.0.jar');
 
+test('Only read requests wait for Spring readiness, with a finite retry budget', async t => {
+  const env = {
+    INVICTUS_GATEWAY: randomBytes(32).toString('hex'),
+    BUCKET: { head: async () => ({ etag: 'version-' + calls }) },
+  };
+  let calls = 0;
+  let reply;
+  const http = globalThis.fetch;
+  globalThis.assets = {};
+  t.after(() => {
+    globalThis.fetch = http;
+    delete globalThis.assets;
+  });
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.get('X-Invictus-Version'), 'version-' + calls);
+    calls++;
+    return reply();
+  };
+  const visit = (method = 'GET') => worker.fetch(new Request('https://site.invalid/explore', { method }), env);
+  const app = { 'X-Invictus-Backend': 'appsail' };
+  const starting = () => new Response(null, { status: 503, headers: app });
+  reply = () => calls === 1 ? starting() : new Response('Ready', { headers: app });
+  const ready = await visit();
+  assert.equal(ready.status, 200);
+  assert.equal(await ready.text(), 'Ready');
+  assert.equal(ready.headers.get('X-Invictus-Startup-Retries'), '1');
+  assert.equal(calls, 2);
+  reply = starting;
+  assert.equal((await visit('POST')).status, 503);
+  assert.equal(calls, 3);
+  reply = () => new Response('Unconfirmed', { status: 503, headers: { ...app, 'Retry-After': '3' } });
+  assert.equal(await (await visit()).text(), 'Unconfirmed');
+  assert.equal(calls, 4);
+  reply = () => new Response(null, { status: 503 });
+  assert.equal((await visit()).status, 503);
+  assert.equal(calls, 5);
+  reply = starting;
+  const exhausted = await visit('HEAD');
+  assert.equal(exhausted.status, 503);
+  assert.equal(exhausted.headers.get('Retry-After'), '5');
+  assert.equal(calls, 10);
+  env.BUCKET.head = async () => null;
+  assert.equal((await visit()).status, 503);
+  assert.equal(calls, 10);
+});
+
 test('Sites restores saved work after a Java restart and rejects an unconfirmed write',
   { timeout: 120000 }, async t => {
     const key = randomBytes(32).toString('hex');
@@ -148,7 +194,11 @@ test('Sites restores saved work after a Java restart and rejects an unconfirmed 
       return payload(await request('/explore/code'), 'explore');
     }
     await request('/_invictus/state', null, 404);
+    await request('/explore', null, 503);
+    assert.equal(writes, 0);
+    env.INVICTUS_INITIALIZE_EMPTY = '1';
     await start();
+    delete env.INVICTUS_INITIALIZE_EMPTY;
     await request('/register?next=/explore');
     await request('/register', { email, password, name: 'Test Participant', next: '/explore' }, 303);
     const board = payload(await request('/explore'), 'explore');

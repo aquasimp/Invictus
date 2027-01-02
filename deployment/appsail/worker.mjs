@@ -5,6 +5,9 @@ const database='invictus/checkpoint-v1.zip';
 const cookies=/^(JSESSIONID|ZD_CSRF_TOKEN|zalb_[a-z0-9]+)=/i;
 const privateHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const no=(status)=>new Response(null,{status,headers:privateHeaders});
+const startupDelays=[350,700,1400,2400];
+const unavailable=()=>new Response('Invictus is temporarily unavailable. Please try again shortly.',
+ {status:503,headers:{...privateHeaders,'Retry-After':'5','Content-Type':'text/plain; charset=utf-8'}});
 
 async function state(request,env) {
  const auth=request.headers.get('x-invictus-storage');
@@ -24,6 +27,7 @@ async function state(request,env) {
  const length=Number(request.headers.get('content-length'));
  if(!request.body||length<1||length>64*1024*1024||!Number.isSafeInteger(length))return no(413);
  if(!/^(empty|[a-zA-Z0-9-]{8,100})$/.test(base))return no(400);
+ if(base==='empty'&&env.INVICTUS_INITIALIZE_EMPTY!=='1')return no(412);
  const onlyIf=new Headers(base==='empty'?{'If-None-Match':'*'}:{'If-Match':'"'+base+'"'});
  const next=await bucket.put(database,request.body,{onlyIf});
  if(!next)return no(412);
@@ -60,16 +64,28 @@ export default {
     headers.set('authorization',request.headers.get('authorization'));
   const jar=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>cookies.test(s));
   if(jar.length)headers.set('cookie',jar.join('; '));
-  const head=await env.BUCKET.head(database);
-  headers.set('X-Invictus-Version',head?.etag||'empty');
   headers.set('X-Invictus-Gateway',env.INVICTUS_GATEWAY);
-  let res;
+  let res,attempt=0;
   try{
-   res=await fetch(target,{method:request.method,headers,body:request.body,redirect:'manual'});
+   for(;;){
+    // Require an existing checkpoint outside the explicit first-run window.
+    const head=await env.BUCKET.head(database);
+    if(!head?.etag&&env.INVICTUS_INITIALIZE_EMPTY!=='1')return unavailable();
+    headers.set('X-Invictus-Version',head?.etag||'empty');
+    res=await fetch(target,{method:request.method,headers,body:request.body,redirect:'manual'});
+    // Tomcat can be listening before Spring publishes ApplicationReadyEvent.
+    // Storage failures have Retry-After. Never replay a write or a failed checkpoint.
+    if(res.status!==503||res.headers.get('x-invictus-backend')!=='appsail'
+       ||res.headers.has('retry-after')||request.method==='POST')break;
+    await res.body?.cancel();
+    if(attempt===startupDelays.length)return unavailable();
+    await new Promise(resolve=>setTimeout(resolve,startupDelays[attempt++]));
+   }
   }catch{
-   return new Response('Invictus is starting. Please try again shortly.',{status:503,headers:{...privateHeaders,'Retry-After':'5'}});
+   return unavailable();
   }
   const out=new Headers(res.headers);
+  out.set('X-Invictus-Startup-Retries',String(attempt));
   for(const name of ['set-cookie','x-invictus-storage','x-invictus-gateway','x-invictus-version'])out.delete(name);
   for(const c of res.headers.getSetCookie())if(cookies.test(c))out.append('set-cookie',c.replace(/;\s*domain=[^;]*/ig,''));
   const location=out.get('location');
