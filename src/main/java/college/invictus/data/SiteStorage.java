@@ -11,7 +11,9 @@ import java.security.MessageDigest;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import javax.sql.DataSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -126,7 +128,8 @@ public class SiteStorage {
     try(var c=db.getConnection();var stmt=c.createStatement();var rows=stmt.executeQuery(
         "select (select count(*) from account), (select count(*) from coding_solution)")){
       rows.next();
-      LOG.info("Restored confirmed Site checkpoint, accounts={}, coding results={}",rows.getLong(1),rows.getLong(2));
+      LOG.info("Restored confirmed Site checkpoint ({} bytes), accounts={}, coding results={}",
+          res.headers().firstValueAsLong("Content-Length").orElse(-1),rows.getLong(1),rows.getLong(2));
     }
   }
 
@@ -139,22 +142,49 @@ public class SiteStorage {
     }
   }
 
+  private static byte[] checksum(InputStream stream)throws IOException {
+    try {
+      var sha=MessageDigest.getInstance("SHA-256");
+      byte[] buffer=new byte[65536];
+      long length=0;
+      for(int n;(n=stream.read(buffer))!=-1;){
+        if((length+=n)>64L*1024*1024)throw new IOException("Checkpoint exceeds verification budget");
+        sha.update(buffer,0,n);
+      }
+      return sha.digest();
+    }catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+  }
+
   private void save(String base)throws SQLException,IOException,InterruptedException {
     version="reload"; // Never serve a write that the object store did not acknowledge.
     var archive=dir.resolve("checkpoint.zip");
     try {
-      try(var c=db.getConnection();var stmt=c.createStatement()){
-        stmt.execute("CHECKPOINT SYNC");
-        stmt.execute("BACKUP TO '"+archive.toString().replace("'","''")+"'");
+      // No requests or background writers run concurrently under the storage lock.
+      // Finish H2's on-disk commit before capturing the file for another process.
+      try(var c=db.getConnection();var stmt=c.createStatement()){stmt.execute("SHUTDOWN");}
+      if(Files.size(file)>MAX_FILE)throw new IOException("Database exceeds checkpoint budget");
+      try(var zip=new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(archive)))){
+        zip.putNextEntry(new ZipEntry("app.mv.db"));
+        Files.copy(file,zip);
+        zip.closeEntry();
       }
-      if(Files.size(file)>MAX_FILE||Files.size(archive)>64L*1024*1024)
+      if(Files.size(archive)>64L*1024*1024)
         throw new IOException("Database exceeds checkpoint budget");
+      byte[] local;
+      try(var input=Files.newInputStream(archive)){local=checksum(input);}
       var result=http.send(request().header("X-Invictus-Version",base)
           .header("Content-Type","application/octet-stream")
           .PUT(HttpRequest.BodyPublishers.ofFile(archive)).build(), HttpResponse.BodyHandlers.discarding());
       if(result.statusCode()!=200)throw new IOException("Checkpoint returned "+result.statusCode());
-      version=tag(result);
-      LOG.info("Site confirmed a database checkpoint ({} bytes)",Files.size(archive));
+      String committed=tag(result);
+      var receipt=http.send(request().GET().build(),HttpResponse.BodyHandlers.ofInputStream());
+      try(var input=receipt.body()){
+        if(receipt.statusCode()!=200||!committed.equals(tag(receipt))
+            ||!MessageDigest.isEqual(local,checksum(input)))
+          throw new IOException("Checkpoint read-back failed");
+      }
+      version=committed;
+      LOG.info("Verified stored checkpoint ({} bytes)",Files.size(archive));
     } finally {Files.deleteIfExists(archive);}
   }
 

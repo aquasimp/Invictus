@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +46,7 @@ class SiteStorageTest {
 
   @Test void requiresGatewayAndRestoresOnlyConfirmedWritesAcrossInstances() throws Exception {
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var corruptNextRead = new AtomicBoolean();
     server.createContext("/_invictus/state", request -> {
       try (request) {
         if (!key.equals(request.getRequestHeaders().getFirst("X-Invictus-Storage"))) {
@@ -65,7 +67,9 @@ class SiteStorageTest {
         } else {
           request.getResponseHeaders().set("X-Invictus-Version", current.version());
           request.sendResponseHeaders(200, current.content().length);
-          request.getResponseBody().write(current.content());
+          byte[] copy = current.content().clone();
+          if (corruptNextRead.getAndSet(false)) copy[0] ^= 1;
+          request.getResponseBody().write(copy);
         }
       }
     });
@@ -108,6 +112,17 @@ class SiteStorageTest {
             assertThat(db2.queryForList("select id from verify_state order by id", Integer.class))
                 .containsExactly(1, 2));
         assertThat(snapshot.get().version()).isEqualTo(latest);
+        corruptNextRead.set(true);
+        var unverified = run(first, "POST", latest, (req, res) -> {
+          db1.update("insert into verify_state values (4)");
+          ((HttpServletResponse) res).sendRedirect("/explore/activity");
+        });
+        assertThat(unverified.getStatus()).isEqualTo(503);
+        assertThat(unverified.getRedirectedUrl()).isNull();
+        assertThat(corruptNextRead.get()).isFalse();
+        run(first, "GET", snapshot.get().version(), (req, res) ->
+            assertThat(db1.queryForList("select id from verify_state order by id", Integer.class))
+                .containsExactly(1, 2, 4));
       } finally {
         db1.execute("shutdown");
         db2.execute("shutdown");
