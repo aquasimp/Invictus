@@ -29,6 +29,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Test and package
         run: ./mvnw --batch-mode --no-transfer-progress -Djava.version=${{ matrix.java }} clean verify
-      - name: Restore an account and solved challenge across two AppSail processes
+      - name: Check cold starts and saved work across three AppSail processes
         if: matrix.java == '21'
         run: node deployment/appsail/restart.test.mjs

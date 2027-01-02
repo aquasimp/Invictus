@@ -156,7 +156,7 @@ python deployment/appsail/package.py --site $env:SITE_ORIGIN --appsail $env:APPS
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
 ```
 
-The [restart test](../deployment/appsail/restart.test.mjs) runs the Worker with a local bucket substitute. It registers an isolated account, submits code, stops Java, starts another process on an empty disk and checks the saved progress. It also simulates a rejected checkpoint. CI runs this test on Java 21 and the Maven suite on both Java 21 and 25.
+The [restart test](../deployment/appsail/restart.test.mjs) runs the Worker with a local bucket substitute. It initializes the database, starts a fresh Java process, registers an isolated account and submits code. A third process starts on an empty disk and checks the saved progress. The tests also cover a delayed startup and rejected writes. CI runs this test on Java 21 and the Maven suite on both Java 21 and 25.
 
 #### Publish and verify
 

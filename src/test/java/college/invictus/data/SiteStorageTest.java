@@ -93,6 +93,11 @@ class SiteStorageTest {
         run(first, "POST", previous, (req, res) -> db1.update("insert into verify_state values (2)"));
         String latest = snapshot.get().version();
         assertThat(latest).isNotEqualTo(previous);
+        // A storage response for another version must not reach the handler.
+        assertThat(run(first, "GET", previous, deny).getStatus()).isEqualTo(503);
+        run(first, "GET", latest, (req, res) ->
+            assertThat(db1.queryForList("select id from verify_state order by id", Integer.class))
+                .containsExactly(1, 2));
         var conflict = run(second, "POST", previous, (req, res) -> {
           db2.update("insert into verify_state values (3)");
           ((HttpServletResponse) res).sendRedirect("/explore/activity");

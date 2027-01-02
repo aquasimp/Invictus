@@ -81,8 +81,10 @@ public class SiteStorage {
     } catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
   }
   private HttpRequest.Builder request(){
-    return HttpRequest.newBuilder(storage).timeout(Duration.ofSeconds(24))
-        .header("X-Invictus-Storage",key).header("Cache-Control","no-store");
+    // Use a fresh URL as well as cache directives for every trip through the edge.
+    URI endpoint=URI.create(storage+"?request="+java.util.UUID.randomUUID());
+    return HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(24))
+        .header("X-Invictus-Storage",key).header("Cache-Control","no-cache, no-store");
   }
   private static String tag(HttpResponse<?> result)throws IOException{
     return result.headers().firstValue("X-Invictus-Version")
@@ -101,6 +103,8 @@ public class SiteStorage {
     try(var raw=res.body()){
       if(res.statusCode()!=200)throw new IOException("Restore returned "+res.statusCode());
       current=tag(res);
+      if(expected!=null&&!current.equals(expected))
+        throw new IOException("Checkpoint changed during restore");
       if(current.equals(version))return;
       try(var zip=new ZipInputStream(raw);var out=Files.newOutputStream(next)){
         var entry=zip.getNextEntry();
@@ -119,6 +123,11 @@ public class SiteStorage {
     Files.move(next,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
     new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(db);
     version=current;
+    try(var c=db.getConnection();var stmt=c.createStatement();var rows=stmt.executeQuery(
+        "select (select count(*) from account), (select count(*) from coding_solution)")){
+      rows.next();
+      LOG.info("Restored confirmed Site checkpoint, accounts={}, coding results={}",rows.getLong(1),rows.getLong(2));
+    }
   }
 
   private long changeNumber()throws SQLException {
@@ -135,6 +144,7 @@ public class SiteStorage {
     var archive=dir.resolve("checkpoint.zip");
     try {
       try(var c=db.getConnection();var stmt=c.createStatement()){
+        stmt.execute("CHECKPOINT SYNC");
         stmt.execute("BACKUP TO '"+archive.toString().replace("'","''")+"'");
       }
       if(Files.size(file)>MAX_FILE||Files.size(archive)>64L*1024*1024)
@@ -144,6 +154,7 @@ public class SiteStorage {
           .PUT(HttpRequest.BodyPublishers.ofFile(archive)).build(), HttpResponse.BodyHandlers.discarding());
       if(result.statusCode()!=200)throw new IOException("Checkpoint returned "+result.statusCode());
       version=tag(result);
+      LOG.info("Site confirmed a database checkpoint ({} bytes)",Files.size(archive));
     } finally {Files.deleteIfExists(archive);}
   }
 

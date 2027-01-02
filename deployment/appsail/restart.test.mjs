@@ -1,4 +1,4 @@
-// Integration test for the real Sites worker and two independent Spring processes.
+// Integration test for the real Sites worker and three independent Spring processes.
 // Only the private bucket and the AppSail hostname are substituted locally.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -199,6 +199,9 @@ test('Sites restores saved work after a Java restart and rejects an unconfirmed 
     env.INVICTUS_INITIALIZE_EMPTY = '1';
     await start();
     delete env.INVICTUS_INITIALIZE_EMPTY;
+    // Exercise sign-up on a restored database as well as the first boot.
+    await stop();
+    await start();
     await request('/register?next=/explore');
     await request('/register', { email, password, name: 'Test Participant', next: '/explore' }, 303);
     const board = payload(await request('/explore'), 'explore');
